@@ -3,6 +3,13 @@ import crypto from 'crypto';
 
 export type TxClient = Prisma.TransactionClient;
 
+export class BusinessValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BusinessValidationError';
+  }
+}
+
 const PLANO_EQUIV = new Set([
   '',
   'PLANO',
@@ -405,12 +412,12 @@ export async function validateBatchLineCanBeRevertedOrMutated(
   if (opts.blockOnLinkedSalesOrWriteOff && batchIds.length > 0) {
     const { salesCount, writeOffCount } = await countBatchLinkedActivity(tx, opts.productId, batchIds);
     if (salesCount > 0) {
-      throw new Error(
+      throw new BusinessValidationError(
         `Cannot ${opts.actionDescription} ${opts.itemLabel}: batch '${opts.batchNumber}' already has ${salesCount} active customer sale(s). Process a return/refund first instead of altering inbound stock.`
       );
     }
     if (writeOffCount > 0) {
-      throw new Error(
+      throw new BusinessValidationError(
         `Cannot ${opts.actionDescription} ${opts.itemLabel}: batch '${opts.batchNumber}' has ${writeOffCount} write-off/adjustment record(s).`
       );
     }
@@ -418,13 +425,13 @@ export async function validateBatchLineCanBeRevertedOrMutated(
 
   if (opts.requiredRevertQty > 0) {
     if (matches.length === 0) {
-      throw new Error(
+      throw new BusinessValidationError(
         `Cannot ${opts.actionDescription} ${opts.itemLabel}: matching batch '${opts.batchNumber}' was not found in remaining shelf stock (already sold, transferred, or written off).`
       );
     }
     const totalBatchQty = matches.reduce((s, m) => s + Number(m.quantity || 0), 0);
     if (totalBatchQty < opts.requiredRevertQty) {
-      throw new Error(
+      throw new BusinessValidationError(
         `Cannot ${opts.actionDescription} ${opts.itemLabel}: requires reverting ${opts.requiredRevertQty} unit(s) from batch '${opts.batchNumber}', but only ${totalBatchQty} unit(s) remain in stock.`
       );
     }
@@ -770,7 +777,7 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
     req.poId
   );
   if (poRows.length === 0) {
-    throw new Error('Purchase Order record no longer exists.');
+    throw new BusinessValidationError('Purchase Order record no longer exists.');
   }
   const curTotal = Number(poRows[0].totalAmountQar || 0);
   const curPaid = Number(poRows[0].paidAmountQar || 0);
@@ -782,13 +789,13 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
 
   if (targetStatus === 'UNPAID') {
     if (curPaid > 0.01) {
-      throw new Error(
+      throw new BusinessValidationError(
         `Cannot reset Purchase Order '${req.poNumber}' to UNPAID while ${curPaid.toFixed(2)} QAR in payments is recorded.`
       );
     }
     payAmt = 0;
   } else {
-    if (payAmt < 0) throw new Error('Payment amount cannot be negative.');
+    if (payAmt < 0) throw new BusinessValidationError('Payment amount cannot be negative.');
   }
 
   let drawerDed = 0;
@@ -812,7 +819,7 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
 
       const splitSum = drawerDed + safeDed + bankDed + creditDed;
       if (Math.abs(splitSum - payAmt) > 0.05) {
-        throw new Error(
+        throw new BusinessValidationError(
           `Split amounts (Till ${drawerDed.toFixed(2)} + Safe ${safeDed.toFixed(2)} + Bank ${bankDed.toFixed(2)} + Credit ${creditDed.toFixed(2)} = ${splitSum.toFixed(2)} QAR) must match payment amount ${payAmt.toFixed(2)} QAR.`
         );
       }
@@ -831,10 +838,10 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
         `SELECT "id", COALESCE("advanceCreditBalanceQar", 0)::text AS "bal" FROM "Supplier" WHERE "id" = $1 FOR UPDATE`,
         req.supplierId
       );
-      if (supRows.length === 0) throw new Error('Supplier record no longer exists.');
+      if (supRows.length === 0) throw new BusinessValidationError('Supplier record no longer exists.');
       const curCredit = Number(supRows[0].bal || 0);
       if (curCredit + 0.001 < creditDed) {
-        throw new Error(
+        throw new BusinessValidationError(
           `Insufficient Vendor Advance Credit balance (${curCredit.toFixed(2)} QAR) for payment portion of ${creditDed.toFixed(2)} QAR.`
         );
       }
@@ -863,12 +870,12 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
       const curBank = Number(treasuryRows[0].bankBalanceQar || 0);
 
       if (bankDed > 0 && curBank + 0.001 < bankDed) {
-        throw new Error(
+        throw new BusinessValidationError(
           `Insufficient Bank balance (${curBank.toFixed(2)} QAR) for PO payment portion of ${bankDed.toFixed(2)} QAR.`
         );
       }
       if (cashDed > 0 && curCash + 0.001 < cashDed) {
-        throw new Error(
+        throw new BusinessValidationError(
           `Insufficient Company Cash balance (${curCash.toFixed(2)} QAR) for PO payment portion of ${cashDed.toFixed(2)} QAR.`
         );
       }
@@ -959,13 +966,13 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
         }
 
         if (!targetShiftId) {
-          throw new Error(
+          throw new BusinessValidationError(
             'Cannot pay from Cash Drawer: No active register shift is open. Please open a register shift with float first or pay from Safe / Bank.'
           );
         }
 
         if (drawerCash + 0.001 < drawerDed) {
-          throw new Error(
+          throw new BusinessValidationError(
             `Insufficient cash in register drawer (${drawerCash.toFixed(2)} QAR) for PO payment drawer portion of ${drawerDed.toFixed(2)} QAR.`
           );
         }

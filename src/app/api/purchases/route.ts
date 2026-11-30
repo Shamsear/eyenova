@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import {
+  BusinessValidationError,
   TxClient,
   allocateBackordersForBatchInTx,
   applyPoPaymentInTx,
@@ -43,13 +44,6 @@ function asItems(val: unknown): ApiBody[] {
 
 function asBool(val: unknown): boolean | undefined {
   return typeof val === 'boolean' ? val : undefined;
-}
-
-class BusinessValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'BusinessValidationError';
-  }
 }
 
 export async function GET() {

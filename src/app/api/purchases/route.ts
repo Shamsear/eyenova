@@ -1,903 +1,3066 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { formatQatarDate } from '@/lib/utils';
+import {
+  TxClient,
+  allocateBackordersForBatchInTx,
+  applyPoPaymentInTx,
+  buildMergedPoLines,
+  cleanOptStr,
+  computeDueDateFromTerms,
+  extractPoNumberFromNotes,
+  generateNextPoNumber,
+  incrementProductAndStoreStockInTx,
+  lockMatchingBatches,
+  normalizeCreditTerm,
+  normalizeCylKey,
+  normalizePowerKey,
+  parseAxis,
+  parseSmartDate,
+  resolveActiveStoreId,
+  upsertBatchAndStoreStockInTx,
+  validateBatchLineCanBeRevertedOrMutated,
+} from '@/lib/purchases-helpers';
 
-export async function GET(req: NextRequest) {
+type ApiBody = Record<string, unknown>;
+
+interface MappedPoPaymentDto {
+  id: string;
+  poId: string;
+  poNumber: string;
+  supplierName: string;
+  amountQar: number;
+  paymentChannel: string;
+  referenceNumber: string | null;
+  notes: string | null;
+  operatorName: string;
+  paidAt: string;
+}
+
+function asItems(val: unknown): ApiBody[] {
+  return Array.isArray(val) ? (val as ApiBody[]) : [];
+}
+
+function asBool(val: unknown): boolean | undefined {
+  return typeof val === 'boolean' ? val : undefined;
+}
+
+class BusinessValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BusinessValidationError';
+  }
+}
+
+export async function GET() {
   try {
-    const { searchParams } = new URL(req.url);
-    const q = searchParams.get('q')?.trim() || '';
+    const now = new Date();
+    // Qatar is UTC+3 — derive current month boundary cleanly in UTC+3
+    const qatarMs = now.getTime() + 3 * 60 * 60 * 1000;
+    const qatarNow = new Date(qatarMs);
+    const startOfMonthUtc = new Date(
+      Date.UTC(qatarNow.getUTCFullYear(), qatarNow.getUTCMonth(), 1) - 3 * 60 * 60 * 1000
+    );
 
-    // 1. Inbound Shipments History (SupplierPurchase)
-    const purchaseWhere: any = {};
-    if (q) {
-      purchaseWhere.OR = [
-        { supplierName: { contains: q, mode: 'insensitive' } },
-        { invoiceNumber: { contains: q, mode: 'insensitive' } },
-        { notes: { contains: q, mode: 'insensitive' } },
-      ];
-    }
-
-    const [shipmentsRaw, ordersRaw, suppliersRaw, lowStockRaw, treasuryRaw, activeShiftRaw] = await Promise.all([
+    const [
+      treasury,
+      openShiftsRaw,
+      companyProfile,
+      supplyContacts,
+      shipmentsRaw,
+      ordersRaw,
+      paymentsRaw,
+      suppliersRaw,
+      productsRaw,
+      storesRaw,
+      supplierStatsRaw,
+      poStatsRaw,
+    ] = await Promise.all([
+      prisma.companyTreasury.findFirst({ where: { id: 'COMPANY_MAIN' } }),
+      prisma.cashRegisterShift.findMany({
+        where: { status: 'OPEN' },
+        orderBy: { openedAt: 'desc' },
+      }),
+      prisma.companyProfile.findFirst(),
+      prisma.supplyContact.findMany({
+        where: { isActive: true },
+        orderBy: [{ role: 'asc' }, { name: 'asc' }],
+      }),
       prisma.supplierPurchase.findMany({
-        where: purchaseWhere,
-        include: {
-          SupplierPurchaseItem: true,
-        },
         orderBy: { receivedAt: 'desc' },
-        take: 2000,
+        take: 500,
+        include: { SupplierPurchaseItem: true },
       }),
       prisma.purchaseOrder.findMany({
+        orderBy: { orderDate: 'desc' },
+        take: 500,
         include: {
           Supplier: true,
           PurchaseOrderItem: {
+            orderBy: { createdAt: 'asc' },
             include: {
               Product: {
-                select: { id: true, titleEn: true, brandName: true, sku: true },
+                select: {
+                  id: true,
+                  titleEn: true,
+                  sku: true,
+                  barcode: true,
+                  brandName: true,
+                  productType: true,
+                  costPriceQar: true,
+                  hasPrescription: true,
+                  hasPlanoOption: true,
+                  availablePowers: true,
+                  power: true,
+                  cylinder: true,
+                  axis: true,
+                },
               },
             },
           },
         },
-        orderBy: { orderDate: 'desc' },
-        take: 2000,
+      }),
+      prisma.supplierPayment.findMany({
+        orderBy: { paidAt: 'desc' },
+        take: 1500,
       }),
       prisma.supplier.findMany({
         orderBy: { name: 'asc' },
       }),
       prisma.product.findMany({
-        where: {
-          isActive: true,
-          stockQuantity: { lte: prisma.product.fields.minStockAlert },
-        },
+        where: { isActive: true },
+        orderBy: { titleEn: 'asc' },
         include: {
           batches: {
-            where: { quantity: { gt: 0 } },
-            select: { id: true, batchNumber: true, power: true, cylinder: true, axis: true, quantity: true, expiryDate: true },
-            orderBy: { expiryDate: 'asc' },
+            select: {
+              id: true,
+              power: true,
+              quantity: true,
+              costPriceQar: true,
+              isFoc: true,
+            },
           },
         },
-        orderBy: { stockQuantity: 'asc' },
-        take: 50,
       }),
-      prisma.companyTreasury.findFirst(),
-      prisma.cashRegisterShift.findFirst({
-        where: { status: 'OPEN' },
-        orderBy: { openedAt: 'desc' },
+      prisma.store.findMany({
+        where: { isActive: true },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, name: true },
       }),
+      prisma.$queryRawUnsafe<{ keyName: string; cnt: bigint; spend: string }[]>(`
+        SELECT LOWER(TRIM("supplierName")) AS "keyName",
+               COUNT(*)::bigint AS "cnt",
+               COALESCE(SUM("totalCostQar"), 0)::text AS "spend"
+        FROM "SupplierPurchase"
+        GROUP BY LOWER(TRIM("supplierName"))
+      `),
+      prisma.$queryRawUnsafe<
+        { supplierId: string; poCount: bigint; openCount: bigint; unpaid: string }[]
+      >(`
+        SELECT "supplierId",
+               COUNT(*)::bigint AS "poCount",
+               COUNT(*) FILTER (WHERE "receivingStatus"::text IN ('DRAFT','ORDERED','PARTIALLY_RECEIVED'))::bigint AS "openCount",
+               COALESCE(SUM(CASE WHEN "receivingStatus"::text <> 'CANCELLED' THEN GREATEST(0, COALESCE("totalAmountQar",0) - COALESCE("paidAmountQar",0)) ELSE 0 END), 0)::text AS "unpaid"
+        FROM "PurchaseOrder"
+        GROUP BY "supplierId"
+      `),
     ]);
 
-    // Format Inbound Shipments History
-    const shipments = (shipmentsRaw as any[]).map((s: any) => ({
+    const openShifts = openShiftsRaw.map((sh) => {
+      const drawerCashQar =
+        Number(sh.openingFloat || 0) +
+        Number(sh.cashIn || 0) +
+        Number(sh.cashSales || 0) +
+        Number(sh.splitCashSales || 0) -
+        Number(sh.pettyCashOut || 0);
+      return {
+        id: sh.id,
+        storeId: sh.storeId,
+        cashierName: sh.cashierName,
+        openedAt: sh.openedAt.toISOString(),
+        drawerCashQar: Math.max(0, Number(drawerCashQar.toFixed(2))),
+      };
+    });
+
+    const safeCashQar = Number(treasury?.cashBalanceQar ?? 0);
+    const bankBalanceQar = Number(treasury?.bankBalanceQar ?? 0);
+    const drawerCashQar = openShifts.reduce((s, sh) => s + sh.drawerCashQar, 0);
+
+    // Map SupplierPayment history by poId and poNumber
+    const paymentsByPoId = new Map<string, MappedPoPaymentDto[]>();
+    const paymentsByPoNum = new Map<string, MappedPoPaymentDto[]>();
+    for (const pay of paymentsRaw) {
+      const dto: MappedPoPaymentDto = {
+        id: pay.id,
+        poId: pay.poId,
+        poNumber: pay.poNumber,
+        supplierName: pay.supplierName,
+        amountQar: Number(pay.amountQar || 0),
+        paymentChannel: pay.paymentChannel,
+        referenceNumber: pay.referenceNumber,
+        notes: pay.notes,
+        operatorName: pay.operatorName,
+        paidAt: pay.paidAt.toISOString(),
+      };
+      if (!paymentsByPoId.has(pay.poId)) paymentsByPoId.set(pay.poId, []);
+      paymentsByPoId.get(pay.poId)!.push(dto);
+      if (!paymentsByPoNum.has(pay.poNumber)) paymentsByPoNum.set(pay.poNumber, []);
+      paymentsByPoNum.get(pay.poNumber)!.push(dto);
+    }
+
+    const shipments = shipmentsRaw.map((s) => ({
       id: s.id,
       supplierName: s.supplierName,
-      invoiceNumber: s.invoiceNumber || 'N/A',
-      receivedAt: formatQatarDate(s.receivedAt),
-      receivedAtRaw: s.receivedAt.toISOString(),
+      invoiceNumber: s.invoiceNumber,
+      receivedAt: s.receivedAt.toISOString(),
       operatorName: s.operatorName,
-      totalCostQar: Number(s.totalCostQar),
-      itemsCount: s.itemsCount || s.SupplierPurchaseItem.reduce((acc: number, i: any) => acc + (i.quantity || 0), 0),
+      totalCostQar: Number(s.totalCostQar || 0),
+      itemsCount: s.itemsCount,
       notes: s.notes,
       deliveredByName: s.deliveredByName,
       supplierRepContact: s.supplierRepContact,
-      items: (s.SupplierPurchaseItem as any[]).map((item: any) => ({
-        id: item.id,
-        productId: item.productId,
-        productTitle: item.productTitle,
-        sku: item.sku,
-        quantity: item.quantity,
-        unitCostQar: Number(item.unitCostQar),
-        totalCostQar: Number(item.unitCostQar) * item.quantity,
-        batchNumber: item.batchNumber || 'STANDARD',
-        expiryDate: item.expiryDate ? formatQatarDate(item.expiryDate) : null,
-        power: item.power,
-        cylinder: item.cylinder,
-        axis: item.axis,
+      linkedPoNumber: extractPoNumberFromNotes(s.notes),
+      items: s.SupplierPurchaseItem.map((it) => ({
+        id: it.id,
+        purchaseId: it.purchaseId,
+        productId: it.productId,
+        productTitle: it.productTitle,
+        sku: it.sku,
+        quantity: it.quantity,
+        unitCostQar: Number(it.unitCostQar || 0),
+        isFoc: Boolean(it.isFoc) || Number(it.unitCostQar || 0) === 0,
+        batchNumber: it.batchNumber,
+        manufactureDate: it.manufactureDate ? it.manufactureDate.toISOString() : null,
+        expiryDate: it.expiryDate ? it.expiryDate.toISOString() : null,
+        power: it.power,
+        cylinder: it.cylinder,
+        axis: it.axis,
+        addPower: it.addPower,
       })),
     }));
 
-    // Format Purchase Orders
-    const orders = (ordersRaw as any[]).map((po: any) => {
-      const totalUnitsOrdered = (po.PurchaseOrderItem as any[]).reduce((sum: number, i: any) => sum + (i.orderedQuantity || 0), 0);
-      const totalUnitsReceived = (po.PurchaseOrderItem as any[]).reduce((sum: number, i: any) => sum + (i.receivedQuantity || 0), 0);
+    const orders = ordersRaw.map((po) => {
+      const brandSet = new Set<string>();
+      for (const it of po.PurchaseOrderItem) {
+        if (it.Product?.brandName?.trim()) brandSet.add(it.Product.brandName.trim());
+      }
+      const brandSummary =
+        brandSet.size > 0 ? Array.from(brandSet).join(', ') : po.Supplier?.name || '';
+
+      const payMap = new Map<string, MappedPoPaymentDto>();
+      for (const p of paymentsByPoId.get(po.id) || []) payMap.set(p.id, p);
+      for (const p of paymentsByPoNum.get(po.poNumber) || []) payMap.set(p.id, p);
+      const poPayments = Array.from(payMap.values()).sort(
+        (a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime()
+      );
 
       return {
         id: po.id,
         poNumber: po.poNumber,
         supplierId: po.supplierId,
-        supplierName: po.Supplier?.name || 'Authorized Distributor',
-        supplierContact: po.Supplier?.phone || po.Supplier?.email || null,
-        orderDate: formatQatarDate(po.orderDate),
-        orderDateRaw: po.orderDate.toISOString(),
-        expectedDeliveryDate: po.expectedDeliveryDate ? formatQatarDate(po.expectedDeliveryDate) : null,
-        expectedDeliveryDateRaw: po.expectedDeliveryDate ? po.expectedDeliveryDate.toISOString().slice(0, 10) : null,
-        totalAmountQar: Number(po.totalAmountQar),
-        receivingStatus: po.receivingStatus, // ORDERED | FULLY_RECEIVED | PARTIALLY_RECEIVED | CANCELLED
+        supplierName: po.Supplier?.name || 'Unknown Vendor',
+        supplierCreditTerms: po.Supplier?.creditTerms || 'COD',
+        supplierAdvanceCreditQar: Number(po.Supplier?.advanceCreditBalanceQar ?? 0),
+        supplierInvoiceNumber: po.supplierInvoiceNumber,
+        storeId: po.storeId,
+        receivingStatus: po.receivingStatus,
         paymentStatus: po.paymentStatus,
+        currency: po.currency,
+        exchangeRate: Number(po.exchangeRate || 1),
+        subtotalQar: Number(po.subtotalQar || 0),
+        taxQar: Number(po.taxQar || 0),
+        totalAmountQar: Number(po.totalAmountQar || 0),
+        paidAmountQar: Number(po.paidAmountQar || 0),
+        cashPaidQar: Number(po.cashPaidQar ?? 0),
+        bankPaidQar: Number(po.bankPaidQar ?? 0),
+        creditPaidQar: Number(po.creditPaidQar ?? 0),
+        paymentChannel: po.paymentChannel,
+        orderDate: po.orderDate.toISOString(),
+        expectedDeliveryDate: po.expectedDeliveryDate ? po.expectedDeliveryDate.toISOString() : null,
+        receivedDate: po.receivedDate ? po.receivedDate.toISOString() : null,
+        paymentDueDate: po.paymentDueDate ? po.paymentDueDate.toISOString() : null,
         notes: po.notes,
         createdByName: po.createdByName,
-        totalUnitsOrdered,
-        totalUnitsReceived,
-        items: (po.PurchaseOrderItem as any[]).map((i: any) => ({
-          id: i.id,
-          productId: i.productId,
-          productTitle: i.Product?.titleEn || 'Optical Product',
-          brandName: i.Product?.brandName || '',
-          sku: i.Product?.sku || '',
-          orderedQuantity: i.orderedQuantity,
-          receivedQuantity: i.receivedQuantity,
-          unitCostQar: Number(i.unitCostQar),
-          totalCostQar: Number(i.totalCostQar),
-          power: i.power,
-          cylinder: i.cylinder,
-          axis: i.axis,
+        deliveredByName: po.deliveredByName,
+        supplierRepContact: po.supplierRepContact,
+        brandSummary,
+        payments: poPayments,
+        items: po.PurchaseOrderItem.map((it) => ({
+          id: it.id,
+          purchaseOrderId: it.purchaseOrderId,
+          productId: it.productId,
+          productTitle: it.Product?.titleEn || 'Product',
+          sku: it.Product?.sku || null,
+          barcode: it.Product?.barcode || null,
+          brandName: it.Product?.brandName || null,
+          productType: it.Product?.productType || 'OTHER',
+          power: it.power,
+          cylinder: it.cylinder,
+          axis: it.axis,
+          isFoc: Boolean(it.isFoc),
+          orderedQuantity: it.orderedQuantity,
+          receivedQuantity: it.receivedQuantity,
+          unitCostOriginal: Number(it.unitCostOriginal || 0),
+          unitCostQar: Number(it.unitCostQar || 0),
+          totalCostQar: Number(it.totalCostQar || 0),
+          batchNumber: it.batchNumber,
+          manufactureDate: it.manufactureDate ? it.manufactureDate.toISOString() : null,
+          expiryDate: it.expiryDate ? it.expiryDate.toISOString() : null,
         })),
       };
     });
 
-    // Format Suppliers List
-    const suppliers = (suppliersRaw as any[]).map((sup: any) => ({
-      id: sup.id,
-      name: sup.name,
-      contactPerson: sup.contactPerson || '',
-      phone: sup.phone || '',
-      email: sup.email || '',
-      creditTerms: sup.creditTerms,
-      advanceCreditBalanceQar: Number(sup.advanceCreditBalanceQar),
-      notes: sup.notes || '',
-      isMultiBrand: sup.isMultiBrand,
-    }));
+    const supStatMap = new Map<string, { count: number; spend: number }>();
+    for (const r of supplierStatsRaw) {
+      supStatMap.set(r.keyName, { count: Number(r.cnt || 0), spend: Number(r.spend || 0) });
+    }
+    const poStatMap = new Map<string, { poCount: number; openCount: number; unpaid: number }>();
+    for (const r of poStatsRaw) {
+      poStatMap.set(r.supplierId, {
+        poCount: Number(r.poCount || 0),
+        openCount: Number(r.openCount || 0),
+        unpaid: Number(r.unpaid || 0),
+      });
+    }
 
-    // Low stock reorder list
-    const lowStock = (lowStockRaw as any[]).map((p: any) => {
-      const batchWithPower = p.batches?.find((b: any) => b.power && b.power !== 'Plano (0.00)') || p.batches?.[0];
-      const effectivePower = p.power ? String(p.power) : (batchWithPower?.power || (p.hasPlanoOption ? 'Plano (0.00)' : (p.availablePowers?.[0] || null)));
-      const effectiveCylinder = p.cylinder ? String(p.cylinder) : (batchWithPower?.cylinder || null);
-      const effectiveAxis = p.axis ?? (batchWithPower?.axis ?? null);
-
+    const suppliers = suppliersRaw.map((sup) => {
+      const sStat = supStatMap.get(sup.name.trim().toLowerCase()) || { count: 0, spend: 0 };
+      const pStat = poStatMap.get(sup.id) || { poCount: 0, openCount: 0, unpaid: 0 };
       return {
-        id: p.id,
-        title: p.titleEn,
-        titleEn: p.titleEn,
-        titleAr: p.titleAr,
-        brand: p.brandName || 'EyeNova',
-        brandName: p.brandName || 'EyeNova',
-        sku: p.sku,
-        barcode: p.barcode,
-        currentStock: p.stockQuantity ?? 0,
-        stockQuantity: p.stockQuantity ?? 0,
-        minStockAlert: p.minStockAlert ?? 3,
-        suggestedReorder: Math.max(20, (p.minStockAlert * 2) - p.stockQuantity),
-        estimatedCostQar: Number(p.costPriceQar || (Number(p.basePriceQar) * 0.5)),
-        costEstimateQar: Number(p.costPriceQar || (Number(p.basePriceQar) * 0.5)),
-        power: effectivePower,
-        cylinder: effectiveCylinder,
-        axis: effectiveAxis,
-        addPower: p.addPower ?? null,
-        availablePowers: Array.isArray(p.availablePowers) ? p.availablePowers : [],
-        hasPlanoOption: p.hasPlanoOption ?? true,
+        id: sup.id,
+        name: sup.name,
+        contactPerson: sup.contactPerson,
+        phone: sup.phone,
+        email: sup.email,
+        currency: sup.currency,
+        creditTerms: sup.creditTerms,
+        advanceCreditBalanceQar: Number(sup.advanceCreditBalanceQar ?? 0),
+        isMultiBrand: sup.isMultiBrand,
+        notes: sup.notes,
+        shipmentCount: sStat.count,
+        totalSpendQar: sStat.spend,
+        poCount: pStat.poCount,
+        openPoCount: pStat.openCount,
+        unpaidBalanceQar: pStat.unpaid,
       };
     });
 
-    // Calculate totals
-    const totalInboundVolume = shipments.reduce((sum: number, s: any) => sum + s.totalCostQar, 0);
-    const totalUnitsReceived = shipments.reduce((sum: number, s: any) => sum + s.itemsCount, 0);
+    // Low-stock Radar matching POS GetLowStockReorderListAsync (per-power batches + non-batched products)
+    let totalInventoryCostValue = 0;
+    const lowStock: {
+      productId: string;
+      titleEn: string;
+      sku: string | null;
+      barcode: string | null;
+      brandName: string | null;
+      power: string | null;
+      currentStock: number;
+      minStockAlert: number;
+      costPriceQar: number;
+      basePriceQar: number;
+    }[] = [];
+
+    const products = productsRaw.map((p) => {
+      const prodCost = Number(p.costPriceQar || 0);
+      totalInventoryCostValue += Math.max(0, p.stockQuantity) * prodCost;
+
+      const powerMap = new Map<string, number>();
+      let hasPowerBatches = false;
+      for (const b of p.batches) {
+        if (b.power && b.power.trim()) {
+          hasPowerBatches = true;
+          const pKey = b.power.trim();
+          powerMap.set(pKey, (powerMap.get(pKey) || 0) + Number(b.quantity || 0));
+        }
+      }
+
+      if (hasPowerBatches) {
+        for (const [pwr, qty] of powerMap.entries()) {
+          if (qty <= p.minStockAlert) {
+            lowStock.push({
+              productId: p.id,
+              titleEn: p.titleEn,
+              sku: p.sku,
+              barcode: p.barcode,
+              brandName: p.brandName,
+              power: pwr,
+              currentStock: qty,
+              minStockAlert: p.minStockAlert,
+              costPriceQar: prodCost,
+              basePriceQar: Number(p.basePriceQar || 0),
+            });
+          }
+        }
+      } else if (p.stockQuantity <= p.minStockAlert) {
+        lowStock.push({
+          productId: p.id,
+          titleEn: p.titleEn,
+          sku: p.sku,
+          barcode: p.barcode,
+          brandName: p.brandName,
+          power: p.power != null ? String(p.power) : null,
+          currentStock: p.stockQuantity,
+          minStockAlert: p.minStockAlert,
+          costPriceQar: prodCost,
+          basePriceQar: Number(p.basePriceQar || 0),
+        });
+      }
+
+      return {
+        id: p.id,
+        titleEn: p.titleEn,
+        sku: p.sku,
+        barcode: p.barcode,
+        brandName: p.brandName,
+        productType: p.productType,
+        costPriceQar: prodCost,
+        basePriceQar: Number(p.basePriceQar || 0),
+        stockQuantity: p.stockQuantity,
+        minStockAlert: p.minStockAlert,
+        hasPrescription: p.hasPrescription,
+        hasPlanoOption: p.hasPlanoOption,
+        availablePowers: p.availablePowers || [],
+        power: p.power != null ? String(p.power) : null,
+        cylinder: p.cylinder != null ? String(p.cylinder) : null,
+        axis: p.axis,
+      };
+    });
+
+    lowStock.sort((a, b) => a.currentStock - b.currentStock || a.titleEn.localeCompare(b.titleEn));
+
+    const pendingPosCount = Array.from(poStatMap.values()).reduce((s, r) => s + r.openCount, 0);
+    const totalUnpaidDebtQar = Array.from(poStatMap.values()).reduce((s, r) => s + r.unpaid, 0);
+    const shipmentsThisMonth = shipmentsRaw.filter((s) => s.receivedAt >= startOfMonthUtc).length;
 
     return NextResponse.json({
       shipments,
       orders,
       suppliers,
+      supplyContacts,
       lowStock,
+      products,
+      stores: storesRaw,
+      openShifts,
+      companyProfile: companyProfile
+        ? {
+            nameEn: companyProfile.nameEn,
+            addressEn: companyProfile.addressEn,
+            phone: companyProfile.phone,
+            email: companyProfile.email,
+            website: companyProfile.website,
+          }
+        : null,
       kpis: {
-        totalInboundVolume,
-        totalUnitsReceived,
-        lowStockAlertCount: lowStock.length,
-        bankBalance: Number(treasuryRaw?.bankBalanceQar ?? 500),
-        safeCashBalance: Number(treasuryRaw?.cashBalanceQar ?? 500),
-        tillDrawerCash: activeShiftRaw
-          ? Number(activeShiftRaw.openingFloat) + Number(activeShiftRaw.cashSales) - Number(activeShiftRaw.pettyCashOut)
-          : 500,
+        totalInventoryCostValue: Number(totalInventoryCostValue.toFixed(2)),
+        lowStockCount: lowStock.length,
+        pendingPosCount,
+        totalUnpaidDebtQar: Number(totalUnpaidDebtQar.toFixed(2)),
+        shipmentsThisMonth,
+        totalSuppliers: suppliers.length,
+        treasury: {
+          safeCashQar: Number(safeCashQar.toFixed(2)),
+          bankBalanceQar: Number(bankBalanceQar.toFixed(2)),
+          drawerCashQar: Number(drawerCashQar.toFixed(2)),
+          totalLiquidityQar: Number((safeCashQar + bankBalanceQar).toFixed(2)),
+        },
       },
     });
-  } catch (error: any) {
-    console.error('Error fetching purchases data:', error);
-    return NextResponse.json({ error: error.message || 'Failed to fetch purchases data' }, { status: 500 });
+  } catch (error) {
+    console.error('Error loading purchases data:', error);
+    return NextResponse.json({ error: 'Failed to load purchases & procurement data.' }, { status: 500 });
   }
-}
-
-function mergeDuplicatePoItems(rawItems: any[]) {
-  if (!Array.isArray(rawItems)) return [];
-  const merged: any[] = [];
-  for (const it of rawItems) {
-    const pwr = it.power || null;
-    const cyl = it.cylinder || null;
-    const ax = it.axis ? parseInt(it.axis, 10) : null;
-    const existing = merged.find(
-      (m) =>
-        m.productId === it.productId &&
-        (m.power || null) === pwr &&
-        (m.cylinder || null) === cyl &&
-        (m.axis ?? null) === ax
-    );
-    if (existing) {
-      existing.quantity = parseInt(existing.quantity || '0', 10) + parseInt(it.quantity || '1', 10);
-      existing.receivedQuantity = parseInt(existing.receivedQuantity || '0', 10) + parseInt(it.receivedQuantity || '0', 10);
-      existing.unitCostQar = Number(it.unitCostQar || existing.unitCostQar || 0);
-      existing.totalCostQar = existing.quantity * existing.unitCostQar;
-    } else {
-      merged.push({
-        ...it,
-        quantity: parseInt(it.quantity || '1', 10),
-        receivedQuantity: parseInt(it.receivedQuantity || '0', 10),
-        unitCostQar: Number(it.unitCostQar || 0),
-        totalCostQar: parseInt(it.quantity || '1', 10) * Number(it.unitCostQar || 0),
-        power: pwr,
-        cylinder: cyl,
-        axis: ax,
-      });
-    }
-  }
-  return merged;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action } = body;
+    const action = String(body?.action || '').trim().toUpperCase();
 
-    // ----------------------------------------------------
-    // ACTION 1: CREATE_PO (Draft Official Purchase Order)
-    // ----------------------------------------------------
-    if (action === 'CREATE_PO') {
-      const {
-        poNumber,
-        supplierId,
-        orderDate,
-        expectedDeliveryDate,
-        notes,
-        createdByName,
-        items, // array of { productId, power, cylinder, axis, quantity, unitCostQar }
-      } = body;
+    switch (action) {
+      case 'CREATE_PO':
+        return NextResponse.json(await handleCreatePo(body), { status: 201 });
+      case 'UPDATE_PO':
+        return NextResponse.json(await handleUpdatePo(body));
+      case 'DELETE_PO':
+        return NextResponse.json(await handleDeletePo(body));
+      case 'RECEIVE_PO':
+        return NextResponse.json(await handleReceivePo(body));
+      case 'PAY_PO':
+        return NextResponse.json(await handlePayPo(body));
+      case 'ADD_SUPPLY_CONTACT':
+        return NextResponse.json(await handleAddSupplyContact(body), { status: 201 });
+      case 'DIRECT_INBOUND':
+        return NextResponse.json(await handleDirectInbound(body), { status: 201 });
+      case 'UPDATE_SHIPMENT':
+        return NextResponse.json(await handleUpdateShipment(body));
+      case 'DELETE_SHIPMENT':
+        return NextResponse.json(await handleDeleteShipment(body));
+      case 'CREATE_SUPPLIER':
+        return NextResponse.json(await handleCreateSupplier(body), { status: 201 });
+      case 'UPDATE_SUPPLIER':
+        return NextResponse.json(await handleUpdateSupplier(body));
+      case 'DELETE_SUPPLIER':
+        return NextResponse.json(await handleDeleteSupplier(body));
+      default:
+        return NextResponse.json({ error: `Unsupported purchases action '${action}'.` }, { status: 400 });
+    }
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Operation failed.';
+    if (error instanceof BusinessValidationError) {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
+    console.error('Error in POST /api/purchases:', error);
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
 
-      if (!supplierId || !items || items.length === 0) {
-        return NextResponse.json({ error: 'Please select a supplier and add at least one line item.' }, { status: 400 });
-      }
+async function handleCreatePo(body: ApiBody) {
+  const supplierId = cleanOptStr(body.supplierId);
+  if (!supplierId) throw new BusinessValidationError('Please select a supplier.');
+  const rawItems = asItems(body.items);
+  if (rawItems.length === 0) throw new BusinessValidationError('Purchase Order must contain at least one item.');
 
-      // Auto-generate PO number if not provided
-      let finalPoNumber = poNumber?.trim();
-      if (!finalPoNumber) {
-        const count = await prisma.purchaseOrder.count();
-        finalPoNumber = `PO-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
-      }
+  const exchangeRate = Math.max(0.0001, Number(body.exchangeRate || 1));
+  const currency = cleanOptStr(body.currency)?.toUpperCase() || 'QAR';
+  const requestedStatus = cleanOptStr(body.receivingStatus)?.toUpperCase() === 'DRAFT' ? 'DRAFT' : 'ORDERED';
 
-      const mergedItems = mergeDuplicatePoItems(items);
-      const totalCost = mergedItems.reduce(
-        (sum: number, it: any) => sum + Number(it.quantity || 1) * Number(it.unitCostQar || 0),
-        0
-      );
+  const { lines, error: mergeErr } = buildMergedPoLines(rawItems, exchangeRate);
+  if (mergeErr) throw new BusinessValidationError(mergeErr);
+  if (lines.length === 0) throw new BusinessValidationError('No valid line items supplied.');
 
-      const newPo = await prisma.purchaseOrder.create({
+  const orderDateParsed = parseSmartDate(body.orderDate);
+  if (orderDateParsed.error) throw new BusinessValidationError(orderDateParsed.error);
+  const expDelParsed = parseSmartDate(body.expectedDeliveryDate);
+  if (expDelParsed.error) throw new BusinessValidationError(expDelParsed.error);
+
+  const taxQar = Math.max(0, Number(body.taxQar || 0));
+  const subtotalQar = Number(lines.reduce((s, l) => s + l.totalCostQar, 0).toFixed(2));
+  const totalAmountQar = Number((subtotalQar + taxQar).toFixed(2));
+  const operatorName = cleanOptStr(body.operatorName) || cleanOptStr(body.createdByName) || 'Admin';
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const supplier = await tx.supplier.findUnique({ where: { id: supplierId } });
+      if (!supplier) throw new BusinessValidationError('Selected supplier no longer exists.');
+
+      const storeId = await resolveActiveStoreId(tx, cleanOptStr(body.storeId));
+      const poNumber = await generateNextPoNumber(tx);
+      const poId = crypto.randomUUID();
+      const orderDate = orderDateParsed.date ?? new Date();
+      const dueParsed = parseSmartDate(body.paymentDueDate);
+      const paymentDueDate = dueParsed.date ?? computeDueDateFromTerms(orderDate, supplier.creditTerms);
+
+      await tx.purchaseOrder.create({
         data: {
-          id: `PO-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          poNumber: finalPoNumber,
-          supplierId,
-          orderDate: orderDate ? new Date(orderDate) : new Date(),
-          expectedDeliveryDate: expectedDeliveryDate ? new Date(expectedDeliveryDate) : null,
-          receivingStatus: 'ORDERED',
+          id: poId,
+          poNumber,
+          supplierId: supplier.id,
+          supplierInvoiceNumber: cleanOptStr(body.supplierInvoiceNumber),
+          storeId,
+          receivingStatus: requestedStatus,
           paymentStatus: 'UNPAID',
-          currency: 'QAR',
-          exchangeRate: 1,
-          subtotalQar: totalCost,
-          totalAmountQar: totalCost,
-          notes: notes || null,
-          createdByName: createdByName || 'Staff Cashier',
-          PurchaseOrderItem: {
-            create: mergedItems.map((it: any) => ({
-              id: `POI-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              productId: it.productId,
-              power: it.power || null,
-              cylinder: it.cylinder || null,
-              axis: it.axis ? parseInt(it.axis, 10) : null,
-              orderedQuantity: parseInt(it.quantity || '1', 10),
-              receivedQuantity: 0,
-              unitCostOriginal: Number(it.unitCostQar || 0),
-              unitCostQar: Number(it.unitCostQar || 0),
-              totalCostQar: Number(it.quantity || 1) * Number(it.unitCostQar || 0),
-            })),
-          },
-        },
-        include: {
-          Supplier: true,
-          PurchaseOrderItem: true,
+          currency,
+          exchangeRate,
+          subtotalQar,
+          taxQar,
+          totalAmountQar,
+          paidAmountQar: 0,
+          cashPaidQar: 0,
+          bankPaidQar: 0,
+          creditPaidQar: 0,
+          orderDate,
+          expectedDeliveryDate: expDelParsed.date,
+          paymentDueDate,
+          notes: cleanOptStr(body.notes),
+          createdByName: operatorName,
+          deliveredByName: cleanOptStr(body.deliveredByName),
+          supplierRepContact: cleanOptStr(body.supplierRepContact),
         },
       });
 
-      return NextResponse.json({ success: true, po: newPo });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 2: RECEIVE_PO (Receive Stock against Official PO)
-    // ----------------------------------------------------
-    if (action === 'RECEIVE_PO') {
-      const {
-        poId,
-        deliveryNoteNumber,
-        deliveredByName,
-        supplierRepContact,
-        paymentChannel,
-        payFromTreasury,
-        operatorName,
-      } = body;
-
-      if (!poId) {
-        return NextResponse.json({ error: 'Purchase Order ID is required' }, { status: 400 });
-      }
-
-      const po = await prisma.purchaseOrder.findUnique({
-        where: { id: poId },
-        include: {
-          Supplier: true,
-          PurchaseOrderItem: {
-            include: { Product: true },
-          },
-        },
+      const productIds = Array.from(new Set(lines.map((l) => l.productId)));
+      const foundProducts = await tx.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, titleEn: true },
       });
-
-      if (!po) {
-        return NextResponse.json({ error: 'Purchase Order not found.' }, { status: 404 });
-      }
-
-      // 1. Update PO status to FULLY_RECEIVED
-      await prisma.purchaseOrder.update({
-        where: { id: poId },
-        data: {
-          receivingStatus: 'FULLY_RECEIVED',
-          receivedDate: new Date(),
-          deliveredByName: deliveredByName || null,
-          supplierRepContact: supplierRepContact || null,
-          paymentChannel: paymentChannel || 'BANK',
-        },
-      });
-
-      // 2. Increment stock quantities on products and mark items received
-      let totalUnits = 0;
-      for (const item of po.PurchaseOrderItem) {
-        const qty = item.orderedQuantity;
-        totalUnits += qty;
-
-        // Increment Product Catalog stock
-        await prisma.product.update({
-          where: { id: item.productId },
-          data: {
-            stockQuantity: { increment: qty },
-          },
-        });
-
-        // Update PO item
-        await prisma.purchaseOrderItem.update({
-          where: { id: item.id },
-          data: { receivedQuantity: qty },
-        });
-
-        // Register batch in ProductBatch table and sync StoreStock & Product
-        try {
-          const newBatch = await prisma.productBatch.create({
-            data: {
-              id: `PB-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              productId: item.productId,
-              storeId: 'STORE-MAIN',
-              batchNumber: item.batchNumber || `LOT-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}`,
-              expiryDate: new Date(Date.now() + 365 * 2 * 24 * 3600 * 1000),
-              quantity: qty,
-              costPriceQar: item.unitCostQar,
-              power: item.power || null,
-              cylinder: item.cylinder || null,
-              axis: item.axis ?? null,
-            },
-          });
-
-          // Check for open/unfulfilled customer orders waiting for this lens specification
-          let remainingBatchQty = qty;
-          const openOrders = await prisma.order.findMany({
-            where: {
-              orderStatus: { in: ['CONFIRMED', 'ORDER_PLACED', 'PROCESSING', 'PENDING', 'AWAITING_STOCK'] },
-              items: {
-                some: {
-                  productId: item.productId,
-                  OR: [
-                    { batchId: null },
-                    { batchId: '' },
-                    { batchId: 'NON_BATCHED' },
-                    { isBackorder: true },
-                  ],
-                },
-              },
-            },
-            include: {
-              items: {
-                where: {
-                  productId: item.productId,
-                  OR: [
-                    { batchId: null },
-                    { batchId: '' },
-                    { batchId: 'NON_BATCHED' },
-                    { isBackorder: true },
-                  ],
-                },
-              },
-            },
-            orderBy: { createdAt: 'asc' },
-          });
-
-          for (const ord of openOrders) {
-            if (remainingBatchQty <= 0) break;
-            for (const oItem of ord.items) {
-              if (remainingBatchQty <= 0) break;
-              // Check optical match
-              let isMatch = true;
-              if (item.power !== null && item.power !== undefined) {
-                const itemPwr = parseFloat(String(item.power).replace('+', ''));
-                const oPwr = oItem.power !== null && oItem.power !== undefined ? Number(oItem.power) : null;
-                if (oPwr === null || isNaN(itemPwr) || Math.abs(itemPwr - oPwr) >= 0.001) isMatch = false;
-              }
-              if (isMatch && item.cylinder !== null && item.cylinder !== undefined) {
-                const itemCyl = parseFloat(String(item.cylinder).replace('+', ''));
-                const oCyl = oItem.cylinder !== null && oItem.cylinder !== undefined ? Number(oItem.cylinder) : null;
-                if (oCyl === null || isNaN(itemCyl) || Math.abs(itemCyl - oCyl) >= 0.001) isMatch = false;
-              }
-              if (isMatch && item.axis !== null && item.axis !== undefined) {
-                if (oItem.axis === null || oItem.axis === undefined || Number(oItem.axis) !== Number(item.axis)) isMatch = false;
-              }
-
-              if (isMatch) {
-                // Auto-allocate this batch to the waiting customer order
-                await prisma.orderItem.update({
-                  where: { id: oItem.id },
-                  data: {
-                    batchId: newBatch.id,
-                    allocatedBatchId: newBatch.id,
-                    isBackorder: false,
-                    costPriceQar: item.unitCostQar,
-                    grossProfitQar: Number(oItem.totalPriceQar) - (Number(item.unitCostQar) * oItem.quantity),
-                  },
-                });
-
-                // Deduct from shelf batch so walk-ins don't see or buy it
-                const allocatedQty = Math.min(remainingBatchQty, oItem.quantity);
-                remainingBatchQty -= allocatedQty;
-              }
-            }
-          }
-
-          if (remainingBatchQty !== qty) {
-            await prisma.productBatch.update({
-              where: { id: newBatch.id },
-              data: {
-                quantity: remainingBatchQty,
-                status: remainingBatchQty === 0 ? 'DEPLETED' : 'ACTIVE',
-                updatedAt: new Date(),
-              },
-            });
-          }
-
-          const allBatches = await prisma.productBatch.findMany({
-            where: {
-              productId: item.productId,
-              status: 'ACTIVE',
-              quantity: { gt: 0 },
-            },
-          });
-          const totalStock = allBatches.reduce((s, b) => s + (b.quantity || 0), 0);
-          await prisma.product.update({ where: { id: item.productId }, data: { stockQuantity: totalStock } });
-          await prisma.storeStock.updateMany({ where: { productId: item.productId }, data: { stockQuantity: totalStock } });
-        } catch (e) {
-          console.warn('Batch registration warning:', e);
+      const validIds = new Set(foundProducts.map((p) => p.id));
+      for (const l of lines) {
+        if (!validIds.has(l.productId)) {
+          throw new BusinessValidationError(`Product '${l.productId}' was not found in catalog.`);
         }
-      }
-
-      // 3. Create SupplierPurchase (Inbound History Record)
-      const purchaseRecord = await prisma.supplierPurchase.create({
-        data: {
-          id: `SP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          supplierName: po.Supplier.name,
-          invoiceNumber: deliveryNoteNumber || po.poNumber,
-          operatorName: operatorName || po.createdByName || 'Staff Cashier',
-          totalCostQar: po.totalAmountQar,
-          itemsCount: totalUnits,
-          notes: `Received against PO ${po.poNumber}`,
-          deliveredByName: deliveredByName || null,
-          supplierRepContact: supplierRepContact || null,
-          SupplierPurchaseItem: {
-            create: po.PurchaseOrderItem.map((i) => ({
-              id: `SPI-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              productId: i.productId,
-              productTitle: i.Product?.titleEn || 'Optical Product',
-              sku: i.Product?.sku || null,
-              quantity: i.orderedQuantity,
-              unitCostQar: i.unitCostQar,
-              batchNumber: `LOT-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}`,
-              expiryDate: new Date(Date.now() + 365 * 2 * 24 * 3600 * 1000), // 2 years default
-              power: i.power,
-              cylinder: i.cylinder,
-              axis: i.axis,
-            })),
-          },
-        },
-      });
-
-      // 4. Record payment if payFromTreasury is true
-      if (payFromTreasury) {
-        await prisma.supplierPayment.create({
+        await tx.purchaseOrderItem.create({
           data: {
-            id: `SPAY-${Date.now()}`,
-            poId: po.id,
-            poNumber: po.poNumber,
-            supplierName: po.Supplier.name,
-            amountQar: po.totalAmountQar,
-            paymentChannel: paymentChannel || 'BANK',
-            operatorName: operatorName || 'Cashier',
-            notes: `Treasury settlement for received PO ${po.poNumber}`,
+            id: crypto.randomUUID(),
+            purchaseOrderId: poId,
+            productId: l.productId,
+            power: l.power,
+            cylinder: l.cylinder,
+            axis: l.axis,
+            isFoc: l.isFoc,
+            orderedQuantity: l.orderedQuantity,
+            receivedQuantity: 0,
+            unitCostOriginal: l.unitCostOriginal,
+            unitCostQar: l.unitCostQar,
+            totalCostQar: l.totalCostQar,
+            batchNumber: l.batchNumber,
+            expiryDate: l.expiryDate,
+            manufactureDate: l.manufactureDate,
           },
         });
       }
 
-      return NextResponse.json({ success: true, purchase: purchaseRecord });
-    }
+      return { id: poId, poNumber, receivingStatus: requestedStatus };
+    },
+    { timeout: 25000 }
+  );
+}
 
-    // ----------------------------------------------------
-    // ACTION 3: DIRECT_INBOUND (Stock-in without prior PO)
-    // ----------------------------------------------------
-    if (action === 'DIRECT_INBOUND') {
-      const {
-        supplierName,
-        invoiceNumber,
-        productId,
-        quantity,
-        focQuantity,
-        unitCostPrice,
-        batchNumber,
-        expiryDate,
-        power,
-        cylinder,
-        axis,
-        operatorName,
-        deliveredByName,
-        supplierRepContact,
-      } = body;
+async function handleUpdatePo(body: ApiBody) {
+  const poId = cleanOptStr(body.poId);
+  if (!poId) throw new BusinessValidationError('Purchase Order ID is required.');
+  const supplierId = cleanOptStr(body.supplierId);
+  if (!supplierId) throw new BusinessValidationError('Supplier must be selected.');
+  const rawItems = asItems(body.items);
+  if (rawItems.length === 0) throw new BusinessValidationError('Purchase Order must contain at least one item.');
 
-      if (!supplierName || !productId || !quantity || !unitCostPrice) {
-        return NextResponse.json({ error: 'Supplier, Product, Quantity and Unit Cost are required.' }, { status: 400 });
-      }
+  const exchangeRate = Math.max(0.0001, Number(body.exchangeRate || 1));
+  const currency = cleanOptStr(body.currency)?.toUpperCase() || 'QAR';
+  const requestedStatusRaw = cleanOptStr(body.receivingStatus)?.toUpperCase();
+  const orderDateParsed = parseSmartDate(body.orderDate);
+  if (orderDateParsed.error) throw new BusinessValidationError(orderDateParsed.error);
+  const expDelParsed = parseSmartDate(body.expectedDeliveryDate);
+  if (expDelParsed.error) throw new BusinessValidationError(expDelParsed.error);
 
-      const product = await prisma.product.findUnique({
-        where: { id: productId },
-      });
+  const { lines, error: mergeErr } = buildMergedPoLines(rawItems, exchangeRate);
+  if (mergeErr) throw new BusinessValidationError(mergeErr);
+  if (lines.length === 0) throw new BusinessValidationError('Purchase Order must contain at least one valid item.');
 
-      if (!product) {
-        return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
-      }
+  const taxQar = Math.max(0, Number(body.taxQar || 0));
+  const subtotalQar = Number(lines.reduce((s, l) => s + l.totalCostQar, 0).toFixed(2));
+  const totalAmountQar = Number((subtotalQar + taxQar).toFixed(2));
 
-      const qty = parseInt(quantity, 10);
-      const foc = focQuantity ? parseInt(focQuantity, 10) : 0;
-      const totalUnits = qty + foc;
-      const cost = parseFloat(unitCostPrice);
-      const totalCost = cost * qty;
-
-      // 1. Increment product stock quantity
-      await prisma.product.update({
-        where: { id: productId },
-        data: {
-          stockQuantity: { increment: totalUnits },
-        },
-      });
-
-      // 2. Parse expiry date or default to 2 years
-      let parsedExpiry: Date | null = null;
-      if (expiryDate) {
-        const parts = expiryDate.split('-');
-        if (parts.length === 3) {
-          // dd-MM-yyyy
-          parsedExpiry = new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-        } else {
-          parsedExpiry = new Date(expiryDate);
-        }
-      }
-      if (!parsedExpiry || isNaN(parsedExpiry.getTime())) {
-        parsedExpiry = new Date(Date.now() + 365 * 2 * 24 * 3600 * 1000);
-      }
-
-      // 3. Create SupplierPurchase Record
-      const shipment = await prisma.supplierPurchase.create({
-        data: {
-          id: `SP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          supplierName: supplierName.trim(),
-          invoiceNumber: invoiceNumber?.trim() || `DN-${Date.now().toString().slice(-6)}`,
-          operatorName: operatorName || 'Staff Cashier',
-          totalCostQar: totalCost,
-          itemsCount: totalUnits,
-          notes: `Direct stock-in: ${product.titleEn} (${totalUnits} units)`,
-          deliveredByName: deliveredByName || null,
-          supplierRepContact: supplierRepContact || null,
-          SupplierPurchaseItem: {
-            create: [
-              {
-                id: `SPI-${Date.now()}`,
-                productId: product.id,
-                productTitle: product.titleEn,
-                sku: product.sku,
-                quantity: totalUnits,
-                unitCostQar: cost,
-                batchNumber: batchNumber || `LOT-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}`,
-                expiryDate: parsedExpiry,
-                power: power || null,
-                cylinder: cylinder || null,
-                axis: axis ? parseInt(axis, 10) : null,
-              },
-            ],
-          },
-        },
-      });
-
-      // Register batch in ProductBatch table and sync StoreStock & Product
-      try {
-        await prisma.productBatch.create({
-          data: {
-            id: `PB-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            productId: product.id,
-            storeId: 'STORE-MAIN',
-            batchNumber: batchNumber || `LOT-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}`,
-            expiryDate: parsedExpiry,
-            quantity: totalUnits,
-            costPriceQar: cost,
-            power: power || null,
-            cylinder: cylinder || null,
-            axis: axis ? parseInt(axis, 10) : null,
-          },
-        });
-        const allBatches = await prisma.productBatch.findMany({ where: { productId: product.id } });
-        const totalStock = allBatches.reduce((s, b) => s + (b.quantity || 0), 0);
-        await prisma.product.update({ where: { id: product.id }, data: { stockQuantity: totalStock } });
-        await prisma.storeStock.updateMany({ where: { productId: product.id }, data: { stockQuantity: totalStock } });
-      } catch (e) {
-        console.warn('Batch registration warning:', e);
-      }
-
-      return NextResponse.json({ success: true, shipment });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 4: CREATE_SUPPLIER (Register Optical Vendor)
-    // ----------------------------------------------------
-    if (action === 'CREATE_SUPPLIER') {
-      const { name, contactPerson, phone, email, creditTerms, notes, isMultiBrand } = body;
-
-      if (!name) {
-        return NextResponse.json({ error: 'Vendor name is required.' }, { status: 400 });
-      }
-
-      const supplier = await prisma.supplier.create({
-        data: {
-          id: `SUP-${Date.now()}`,
-          name: name.trim(),
-          contactPerson: contactPerson?.trim() || null,
-          phone: phone?.trim() || null,
-          email: email?.trim() || null,
-          creditTerms: creditTerms || 'COD',
-          notes: notes?.trim() || null,
-          isMultiBrand: isMultiBrand !== undefined ? Boolean(isMultiBrand) : false,
-        },
-      });
-
-      return NextResponse.json({ success: true, supplier });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 5: UPDATE_PO (Edit Official Purchase Order)
-    // ----------------------------------------------------
-    if (action === 'UPDATE_PO') {
-      const {
-        poId,
-        poNumber,
-        supplierId,
-        supplierInvoiceNumber,
-        orderDate,
-        expectedDeliveryDate,
-        notes,
-        receivingStatus,
-        items,
-      } = body;
-
-      if (!poId) {
-        return NextResponse.json({ error: 'Purchase Order ID is required.' }, { status: 400 });
-      }
-
-      const mergedItems = items && Array.isArray(items) ? mergeDuplicatePoItems(items) : null;
-      const totalCost = (mergedItems || []).reduce(
-        (sum: number, it: any) => sum + Number(it.quantity || 1) * Number(it.unitCostQar || 0),
-        0
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const poRows = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          poNumber: string;
+          receivingStatus: string;
+          paidAmountQar: string;
+          supplierId: string;
+          storeId: string | null;
+        }[]
+      >(
+        `SELECT "id", "poNumber", "receivingStatus"::text AS "receivingStatus", COALESCE("paidAmountQar", 0)::text AS "paidAmountQar", "supplierId", "storeId"
+         FROM "PurchaseOrder" WHERE "id" = $1 FOR UPDATE`,
+        poId
       );
+      if (poRows.length === 0) throw new BusinessValidationError('Purchase Order record no longer exists.');
+      const dbPo = poRows[0];
+      const dbPaidAmount = Number(dbPo.paidAmountQar || 0);
 
-      // Recreate line items if updated items list is provided
-      if (mergedItems) {
-        await prisma.purchaseOrderItem.deleteMany({
-          where: { purchaseOrderId: poId },
-        });
-      }
-
-      const updatedPo = await prisma.purchaseOrder.update({
-        where: { id: poId },
-        data: {
-          poNumber: poNumber?.trim() || undefined,
-          supplierId: supplierId || undefined,
-          supplierInvoiceNumber: supplierInvoiceNumber !== undefined ? (supplierInvoiceNumber?.trim() || null) : undefined,
-          orderDate: orderDate ? new Date(orderDate) : undefined,
-          expectedDeliveryDate: expectedDeliveryDate ? new Date(expectedDeliveryDate) : null,
-          receivingStatus: receivingStatus || undefined,
-          subtotalQar: mergedItems ? totalCost : undefined,
-          totalAmountQar: mergedItems ? totalCost : undefined,
-          notes: notes !== undefined ? (notes?.trim() || null) : undefined,
-          updatedAt: new Date(),
-          ...(mergedItems
-            ? {
-                PurchaseOrderItem: {
-                  create: mergedItems.map((it: any) => ({
-                    id: `POI-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                    productId: it.productId,
-                    power: it.power || null,
-                    cylinder: it.cylinder || null,
-                    axis: it.axis ? parseInt(it.axis, 10) : null,
-                    orderedQuantity: parseInt(it.quantity || '1', 10),
-                    receivedQuantity: parseInt(it.receivedQuantity || '0', 10),
-                    unitCostOriginal: Number(it.unitCostQar || 0),
-                    unitCostQar: Number(it.unitCostQar || 0),
-                    totalCostQar: Number(it.quantity || 1) * Number(it.unitCostQar || 0),
-                  })),
-                },
-              }
-            : {}),
-        },
-        include: {
-          Supplier: true,
-          PurchaseOrderItem: true,
-        },
-      });
-
-      return NextResponse.json({ success: true, po: updatedPo });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 6: DELETE_PO (Delete Purchase Order)
-    // ----------------------------------------------------
-    if (action === 'DELETE_PO') {
-      const { poId } = body;
-      if (!poId) return NextResponse.json({ error: 'PO ID is required.' }, { status: 400 });
-
-      const po = await prisma.purchaseOrder.findUnique({ where: { id: poId } });
-      if (!po) return NextResponse.json({ error: 'Purchase order not found.' }, { status: 404 });
-      if (po.receivingStatus === 'FULLY_RECEIVED') {
-        return NextResponse.json({ error: 'Cannot delete a fully received purchase order.' }, { status: 400 });
-      }
-
-      await prisma.purchaseOrder.delete({ where: { id: poId } });
-      return NextResponse.json({ success: true, message: 'Purchase order deleted successfully.' });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 7: UPDATE_SHIPMENT (Edit Inbound Shipment / GRN)
-    // ----------------------------------------------------
-    if (action === 'UPDATE_SHIPMENT') {
-      const {
-        shipmentId,
-        invoiceNumber,
-        receivedAt,
-        deliveredByName,
-        supplierRepContact,
-        notes,
-      } = body;
-
-      if (!shipmentId) {
-        return NextResponse.json({ error: 'Shipment ID is required.' }, { status: 400 });
-      }
-
-      const existingShipment = await prisma.supplierPurchase.findUnique({
-        where: { id: shipmentId },
-        select: { notes: true },
-      });
-
-      if (!existingShipment) {
-        return NextResponse.json({ error: 'Shipment not found.' }, { status: 404 });
-      }
-
-      let finalNotes = notes !== undefined ? (notes?.trim() || null) : undefined;
-      // Preserve "Received against PO ..." tag if existing notes had it and new notes does not include it
-      if (finalNotes !== undefined && existingShipment.notes && existingShipment.notes.includes('Received against PO')) {
-        const poTagMatch = existingShipment.notes.match(/Received against PO\s+([A-Za-z0-9\-_]+)/i);
-        if (poTagMatch && (!finalNotes || !finalNotes.includes(poTagMatch[0]))) {
-          finalNotes = finalNotes ? `${finalNotes} | ${poTagMatch[0]}` : poTagMatch[0];
-        }
-      }
-
-      const updated = await prisma.supplierPurchase.update({
-        where: { id: shipmentId },
-        data: {
-          invoiceNumber: invoiceNumber !== undefined ? (invoiceNumber?.trim() || null) : undefined,
-          receivedAt: receivedAt ? new Date(receivedAt) : undefined,
-          deliveredByName: deliveredByName !== undefined ? (deliveredByName?.trim() || null) : undefined,
-          supplierRepContact: supplierRepContact !== undefined ? (supplierRepContact?.trim() || null) : undefined,
-          notes: finalNotes,
-        },
-      });
-
-      return NextResponse.json({ success: true, shipment: updated });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 8: DELETE_SHIPMENT (Delete Inbound Shipment / GRN)
-    // ----------------------------------------------------
-    if (action === 'DELETE_SHIPMENT') {
-      const { shipmentId } = body;
-      if (!shipmentId) return NextResponse.json({ error: 'Shipment ID is required.' }, { status: 400 });
-
-      await prisma.supplierPurchase.delete({ where: { id: shipmentId } });
-      return NextResponse.json({ success: true, message: 'Inbound shipment deleted successfully.' });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 9: UPDATE_SUPPLIER (Edit Optical Vendor)
-    // ----------------------------------------------------
-    if (action === 'UPDATE_SUPPLIER') {
-      const {
-        supplierId,
-        name,
-        contactPerson,
-        phone,
-        email,
-        creditTerms,
-        notes,
-        isMultiBrand,
-      } = body;
-
-      if (!supplierId || !name) {
-        return NextResponse.json({ error: 'Supplier ID and Name are required.' }, { status: 400 });
-      }
-
-      const updated = await prisma.supplier.update({
-        where: { id: supplierId },
-        data: {
-          name: name.trim(),
-          contactPerson: contactPerson !== undefined ? (contactPerson?.trim() || null) : undefined,
-          phone: phone !== undefined ? (phone?.trim() || null) : undefined,
-          email: email !== undefined ? (email?.trim() || null) : undefined,
-          creditTerms: creditTerms || undefined,
-          notes: notes !== undefined ? (notes?.trim() || null) : undefined,
-          isMultiBrand: isMultiBrand !== undefined ? Boolean(isMultiBrand) : undefined,
-          updatedAt: new Date(),
-        },
-      });
-
-      return NextResponse.json({ success: true, supplier: updated });
-    }
-
-    // ----------------------------------------------------
-    // ACTION 10: DELETE_SUPPLIER (Delete Optical Vendor)
-    // ----------------------------------------------------
-    if (action === 'DELETE_SUPPLIER') {
-      const { supplierId } = body;
-      if (!supplierId) return NextResponse.json({ error: 'Supplier ID is required.' }, { status: 400 });
-
-      const linkedOrders = await prisma.purchaseOrder.count({ where: { supplierId } });
-      if (linkedOrders > 0) {
-        return NextResponse.json(
-          { error: `Cannot delete supplier with ${linkedOrders} linked purchase order(s).` },
-          { status: 400 }
+      if (requestedStatusRaw === 'DRAFT' && dbPo.receivingStatus !== 'DRAFT') {
+        throw new BusinessValidationError(
+          `Cannot revert Purchase Order '${dbPo.poNumber}' from '${dbPo.receivingStatus}' back to 'DRAFT'.`
         );
       }
 
-      await prisma.supplier.delete({ where: { id: supplierId } });
-      return NextResponse.json({ success: true, message: 'Supplier deleted successfully.' });
+      const payRows = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+        `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
+        poId,
+        dbPo.poNumber
+      );
+      const payCount = Number(payRows[0]?.cnt ?? 0);
+
+      const retRows = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+        `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
+        dbPo.poNumber
+      );
+      const retCount = Number(retRows[0]?.cnt ?? 0);
+
+      const existingRows = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          orderedQuantity: number;
+          receivedQuantity: number;
+          productId: string;
+          power: string | null;
+          cylinder: string | null;
+          axis: number | null;
+          batchNumber: string | null;
+          expiryDate: Date | null;
+          unitCostQar: string;
+          isFoc: boolean;
+        }[]
+      >(
+        `SELECT "id", "orderedQuantity", "receivedQuantity", "productId", "power", "cylinder", "axis", "batchNumber", "expiryDate", COALESCE("unitCostQar", 0)::text AS "unitCostQar", COALESCE("isFoc", false) AS "isFoc"
+         FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1 FOR UPDATE`,
+        poId
+      );
+      const existingMap = new Map(existingRows.map((r) => [r.id, r]));
+
+      const productIds = Array.from(
+        new Set([...lines.map((l) => l.productId), ...existingRows.map((r) => r.productId)])
+      );
+      const prodRows = await tx.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, titleEn: true, sku: true, stockQuantity: true },
+      });
+      const prodMap = new Map(prodRows.map((p) => [p.id, p]));
+
+      const hasReceived = existingRows.some((r) => r.receivedQuantity > 0);
+      if (hasReceived && requestedStatusRaw === 'DRAFT') {
+        throw new BusinessValidationError(
+          `Cannot save Purchase Order '${dbPo.poNumber}' as DRAFT because units have already been received.`
+        );
+      }
+      if (dbPo.supplierId !== supplierId && (hasReceived || dbPaidAmount > 0 || payCount > 0 || retCount > 0)) {
+        throw new BusinessValidationError(
+          `Cannot change supplier on Purchase Order '${dbPo.poNumber}' after items have been received or payments/returns recorded.`
+        );
+      }
+
+      const submittedIds = new Set(lines.filter((l) => l.id).map((l) => l.id!));
+      for (const old of existingRows) {
+        if (!submittedIds.has(old.id) && old.receivedQuantity > 0) {
+          const title = prodMap.get(old.productId)?.titleEn || old.productId;
+          throw new BusinessValidationError(
+            `Cannot remove '${title}' because ${old.receivedQuantity} unit(s) have already been received.`
+          );
+        }
+      }
+
+      for (const l of lines) {
+        if (l.id && existingMap.has(l.id)) {
+          const old = existingMap.get(l.id)!;
+          if (l.orderedQuantity < old.receivedQuantity) {
+            const title = prodMap.get(l.productId)?.titleEn || l.productId;
+            throw new BusinessValidationError(
+              `Ordered quantity for '${title}' (${l.orderedQuantity}) cannot be less than already received quantity (${old.receivedQuantity}).`
+            );
+          }
+        } else if (!l.id) {
+          l.id = crypto.randomUUID();
+        }
+      }
+
+      if (totalAmountQar + 0.01 < dbPaidAmount) {
+        throw new BusinessValidationError(
+          `Cannot reduce Purchase Order total (${totalAmountQar.toFixed(2)} QAR) below already paid amount (${dbPaidAmount.toFixed(2)} QAR).`
+        );
+      }
+
+      const targetStoreId = await resolveActiveStoreId(tx, cleanOptStr(body.storeId) ?? dbPo.storeId);
+      const hasPaymentsOrReturns = dbPaidAmount > 0 || payCount > 0 || retCount > 0;
+
+      if (hasReceived) {
+        for (const l of lines) {
+          const old = l.id ? existingMap.get(l.id) : undefined;
+          if (old && old.receivedQuantity > 0) {
+            const title = prodMap.get(l.productId)?.titleEn || prodMap.get(old.productId)?.titleEn || 'item';
+            const prodChanged = old.productId !== l.productId;
+            const powerChanged = normalizePowerKey(old.power) !== normalizePowerKey(l.power);
+            const cylChanged = normalizeCylKey(old.cylinder) !== normalizeCylKey(l.cylinder);
+            const axChanged = (old.axis ?? null) !== (l.axis ?? null);
+            const focChanged = old.isFoc !== l.isFoc;
+            const batchChanged =
+              (old.batchNumber?.trim() || '').toUpperCase() !== (l.batchNumber?.trim() || '').toUpperCase();
+            const costChanged = Math.abs(Number(old.unitCostQar) - l.unitCostQar) > 0.001;
+
+            if (hasPaymentsOrReturns && (prodChanged || costChanged || focChanged)) {
+              throw new BusinessValidationError(
+                `Cannot change product, unit cost, or FOC status on received item '${title}' because PO '${dbPo.poNumber}' already has recorded payment(s) or return note(s).`
+              );
+            }
+
+            const requiresBatchShift = prodChanged || powerChanged || cylChanged || axChanged || focChanged || batchChanged;
+            if (requiresBatchShift || costChanged) {
+              await validateBatchLineCanBeRevertedOrMutated(tx, {
+                productId: old.productId,
+                batchNumber: old.batchNumber,
+                power: old.power,
+                cylinder: old.cylinder,
+                axis: old.axis,
+                isFoc: old.isFoc,
+                storeId: targetStoreId,
+                requiredRevertQty: requiresBatchShift && old.batchNumber?.trim() ? old.receivedQuantity : 0,
+                blockOnLinkedSalesOrWriteOff: true,
+                itemLabel: `'${title}'`,
+                actionDescription: 'edit received PO line',
+              });
+
+              if (prodChanged) {
+                const oldProdStock = prodMap.get(old.productId)?.stockQuantity ?? 0;
+                if (oldProdStock < old.receivedQuantity) {
+                  throw new BusinessValidationError(
+                    `Cannot reassign product on received item '${title}': only ${oldProdStock} unit(s) remain in stock vs ${old.receivedQuantity} received.`
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Compute appropriate receivingStatus
+      let nextRecStatus = requestedStatusRaw || dbPo.receivingStatus;
+      if (hasReceived) {
+        const totOrd = lines.reduce((s, l) => s + l.orderedQuantity, 0);
+        const totRec = existingRows.reduce(
+          (s, r) => (submittedIds.has(r.id) ? s + r.receivedQuantity : s),
+          0
+        );
+        nextRecStatus = totRec === 0 ? 'ORDERED' : totRec >= totOrd ? 'FULLY_RECEIVED' : 'PARTIALLY_RECEIVED';
+      } else if (nextRecStatus !== 'DRAFT' && nextRecStatus !== 'CANCELLED') {
+        nextRecStatus = 'ORDERED';
+      }
+
+      // Delete removed unreceived items
+      const keepIds = Array.from(submittedIds);
+      await tx.$executeRawUnsafe(
+        `DELETE FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1 AND "receivedQuantity" = 0 AND NOT ("id" = ANY($2::text[]))`,
+        poId,
+        keepIds
+      );
+
+      // Update PO header
+      const supplier = await tx.supplier.findUnique({ where: { id: supplierId } });
+      if (!supplier) throw new BusinessValidationError('Selected supplier no longer exists.');
+      const nextPayStatus =
+        totalAmountQar > 0 && dbPaidAmount >= totalAmountQar
+          ? 'PAID'
+          : dbPaidAmount > 0
+          ? 'PARTIALLY_PAID'
+          : 'UNPAID';
+
+      await tx.$executeRawUnsafe(
+        `
+        UPDATE "PurchaseOrder"
+        SET "supplierId" = $1,
+            "supplierInvoiceNumber" = $2,
+            "receivingStatus" = $3::"PoReceivingStatus",
+            "paymentStatus" = $4::"PoPaymentStatus",
+            "currency" = $5,
+            "exchangeRate" = $6,
+            "subtotalQar" = $7,
+            "taxQar" = $8,
+            "totalAmountQar" = $9,
+            "orderDate" = COALESCE($10::timestamptz, "orderDate"),
+            "expectedDeliveryDate" = $11::timestamptz,
+            "notes" = $12,
+            "updatedAt" = now()
+        WHERE "id" = $13
+        `,
+        supplierId,
+        cleanOptStr(body.supplierInvoiceNumber),
+        nextRecStatus,
+        nextPayStatus,
+        currency,
+        exchangeRate,
+        subtotalQar,
+        taxQar,
+        totalAmountQar,
+        orderDateParsed.date,
+        expDelParsed.date,
+        cleanOptStr(body.notes),
+        poId
+      );
+
+      // Upsert PO items
+      for (const l of lines) {
+        if (l.id && existingMap.has(l.id)) {
+          await tx.$executeRawUnsafe(
+            `
+            UPDATE "PurchaseOrderItem"
+            SET "productId" = $1,
+                "power" = $2,
+                "cylinder" = $3,
+                "axis" = $4::int,
+                "isFoc" = $5,
+                "orderedQuantity" = $6,
+                "unitCostOriginal" = $7,
+                "unitCostQar" = $8,
+                "totalCostQar" = $9,
+                "batchNumber" = COALESCE($10, "batchNumber"),
+                "expiryDate" = COALESCE($11::date, "expiryDate"),
+                "manufactureDate" = COALESCE($12::date, "manufactureDate")
+            WHERE "id" = $13
+            `,
+            l.productId,
+            l.power,
+            l.cylinder,
+            l.axis,
+            l.isFoc,
+            l.orderedQuantity,
+            l.unitCostOriginal,
+            l.unitCostQar,
+            l.totalCostQar,
+            l.batchNumber,
+            l.expiryDate,
+            l.manufactureDate,
+            l.id
+          );
+        } else {
+          await tx.purchaseOrderItem.create({
+            data: {
+              id: l.id || crypto.randomUUID(),
+              purchaseOrderId: poId,
+              productId: l.productId,
+              power: l.power,
+              cylinder: l.cylinder,
+              axis: l.axis,
+              isFoc: l.isFoc,
+              orderedQuantity: l.orderedQuantity,
+              receivedQuantity: 0,
+              unitCostOriginal: l.unitCostOriginal,
+              unitCostQar: l.unitCostQar,
+              totalCostQar: l.totalCostQar,
+              batchNumber: l.batchNumber,
+              expiryDate: l.expiryDate,
+              manufactureDate: l.manufactureDate,
+            },
+          });
+        }
+      }
+
+      // Cascade received item spec/lot/cost updates to SupplierPurchaseItem & ProductBatch
+      if (hasReceived) {
+        const spRows = await tx.$queryRawUnsafe<{ id: string }[]>(
+          `SELECT "id" FROM "SupplierPurchase" WHERE "notes" LIKE '%' || $1 || '%' ORDER BY "receivedAt" DESC LIMIT 1`,
+          dbPo.poNumber
+        );
+        const supPurchaseId = spRows[0]?.id ?? null;
+
+        for (const l of lines) {
+          const old = l.id ? existingMap.get(l.id) : undefined;
+          if (!old || old.receivedQuantity <= 0) continue;
+
+          const prodChanged = old.productId !== l.productId;
+          const powerChanged = normalizePowerKey(old.power) !== normalizePowerKey(l.power);
+          const cylChanged = normalizeCylKey(old.cylinder) !== normalizeCylKey(l.cylinder);
+          const axChanged = (old.axis ?? null) !== (l.axis ?? null);
+          const focChanged = old.isFoc !== l.isFoc;
+          const batchChanged =
+            (old.batchNumber?.trim() || '').toUpperCase() !== (l.batchNumber?.trim() || '').toUpperCase();
+          const expChanged =
+            (old.expiryDate ? old.expiryDate.toISOString().slice(0, 10) : '') !==
+            (l.expiryDate ? l.expiryDate.toISOString().slice(0, 10) : '');
+          const costChanged = Math.abs(Number(old.unitCostQar) - l.unitCostQar) > 0.001;
+
+          const newProd = prodMap.get(l.productId);
+          if (prodChanged || powerChanged || cylChanged || axChanged || focChanged) {
+            if (supPurchaseId) {
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "SupplierPurchaseItem"
+                SET "productId" = $1, "productTitle" = $2, "sku" = $3,
+                    "power" = $4, "cylinder" = $5, "axis" = $6::int, "isFoc" = $7,
+                    "batchNumber" = COALESCE($8, "batchNumber"),
+                    "expiryDate" = COALESCE($9::timestamptz, "expiryDate"),
+                    "unitCostQar" = $10
+                WHERE "purchaseId" = $11
+                  AND "productId" = $12
+                  AND COALESCE(TRIM("power"), '') = COALESCE(TRIM($13), '')
+                  AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($14), '')
+                  AND COALESCE("axis", -1) = COALESCE($15::int, -1)
+                  AND COALESCE("isFoc", false) = $16
+                  AND (COALESCE(TRIM("batchNumber"), '') = COALESCE(TRIM($17), '') OR $17 IS NULL)
+                `,
+                l.productId,
+                newProd?.titleEn || 'Product',
+                newProd?.sku || null,
+                l.power,
+                l.cylinder,
+                l.axis,
+                l.isFoc,
+                l.batchNumber,
+                l.expiryDate,
+                l.isFoc ? 0 : l.unitCostQar,
+                supPurchaseId,
+                old.productId,
+                old.power,
+                old.cylinder,
+                old.axis,
+                old.isFoc,
+                old.batchNumber
+              );
+            }
+
+            if (old.batchNumber?.trim()) {
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "ProductBatch"
+                SET "quantity" = "quantity" - $1,
+                    "status" = CASE WHEN "quantity" - $1 <= 0 THEN 'DEPLETED' ELSE "status" END,
+                    "updatedAt" = now()
+                WHERE "productId" = $2
+                  AND TRIM(UPPER("batchNumber")) = TRIM(UPPER($3))
+                  AND (
+                    COALESCE(TRIM("power"), '') = COALESCE(TRIM($4), '')
+                    OR (
+                      COALESCE(TRIM("power"), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                      AND COALESCE(TRIM($4), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                    )
+                  )
+                  AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($5), '')
+                  AND COALESCE("axis", -1) = COALESCE($6::int, -1)
+                  AND COALESCE("isFoc", false) = $7
+                  AND ("storeId" = $8 OR "storeId" IS NULL)
+                `,
+                old.receivedQuantity,
+                old.productId,
+                old.batchNumber.trim(),
+                old.power,
+                old.cylinder,
+                old.axis,
+                old.isFoc,
+                targetStoreId
+              );
+            }
+
+            await upsertBatchAndStoreStockInTx(tx, {
+              productId: l.productId,
+              storeId: targetStoreId,
+              batchNumber: l.batchNumber || old.batchNumber || '',
+              quantity: old.receivedQuantity,
+              unitCostQar: l.isFoc ? 0 : l.unitCostQar,
+              isFoc: l.isFoc,
+              power: l.power,
+              cylinder: l.cylinder,
+              axis: l.axis,
+              manufactureDate: l.manufactureDate,
+              expiryDate: l.expiryDate ?? old.expiryDate,
+            });
+
+            if (prodChanged) {
+              await incrementProductAndStoreStockInTx(tx, {
+                productId: old.productId,
+                storeId: targetStoreId,
+                quantityDelta: -old.receivedQuantity,
+              });
+              await incrementProductAndStoreStockInTx(tx, {
+                productId: l.productId,
+                storeId: targetStoreId,
+                quantityDelta: old.receivedQuantity,
+                unitCostQar: l.unitCostQar,
+                isFoc: l.isFoc,
+              });
+            }
+          } else if (batchChanged || expChanged || costChanged) {
+            if (supPurchaseId) {
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "SupplierPurchaseItem"
+                SET "batchNumber" = COALESCE($1, "batchNumber"),
+                    "expiryDate" = COALESCE($2::timestamptz, "expiryDate"),
+                    "unitCostQar" = $3
+                WHERE "purchaseId" = $4
+                  AND "productId" = $5
+                  AND COALESCE(TRIM("power"), '') = COALESCE(TRIM($6), '')
+                  AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($7), '')
+                  AND COALESCE("axis", -1) = COALESCE($8::int, -1)
+                  AND COALESCE("isFoc", false) = $9
+                `,
+                l.batchNumber,
+                l.expiryDate,
+                l.isFoc ? 0 : l.unitCostQar,
+                supPurchaseId,
+                l.productId,
+                l.power,
+                l.cylinder,
+                l.axis,
+                l.isFoc
+              );
+            }
+            if (old.batchNumber?.trim()) {
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "ProductBatch"
+                SET "batchNumber" = COALESCE($1, "batchNumber"),
+                    "expiryDate" = COALESCE($2::date, "expiryDate"),
+                    "costPriceQar" = CASE WHEN $3 THEN 0.00 WHEN $4 > 0 THEN $4 ELSE "costPriceQar" END,
+                    "updatedAt" = now()
+                WHERE "productId" = $5
+                  AND TRIM(UPPER("batchNumber")) = TRIM(UPPER($6))
+                  AND (
+                    COALESCE(TRIM("power"), '') = COALESCE(TRIM($7), '')
+                    OR (
+                      COALESCE(TRIM("power"), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                      AND COALESCE(TRIM($7), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                    )
+                  )
+                  AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($8), '')
+                  AND COALESCE("axis", -1) = COALESCE($9::int, -1)
+                  AND COALESCE("isFoc", false) = $3
+                `,
+                l.batchNumber,
+                l.expiryDate,
+                l.isFoc,
+                l.unitCostQar,
+                l.productId,
+                old.batchNumber.trim(),
+                l.power,
+                l.cylinder,
+                l.axis
+              );
+            }
+          }
+        }
+      }
+
+      return { id: poId, poNumber: dbPo.poNumber, receivingStatus: nextRecStatus };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handleDeletePo(body: ApiBody) {
+  const poId = cleanOptStr(body.poId);
+  if (!poId) throw new BusinessValidationError('Purchase Order ID is required.');
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const poRows = await tx.$queryRawUnsafe<
+        { id: string; poNumber: string; paidAmountQar: string; receivingStatus: string }[]
+      >(
+        `SELECT "id", "poNumber", COALESCE("paidAmountQar", 0)::text AS "paidAmountQar", "receivingStatus"::text AS "receivingStatus"
+         FROM "PurchaseOrder" WHERE "id" = $1 FOR UPDATE`,
+        poId
+      );
+      if (poRows.length === 0) return { success: true };
+      const po = poRows[0];
+
+      const paidAmt = Number(po.paidAmountQar || 0);
+      if (paidAmt > 0.01) {
+        throw new BusinessValidationError(
+          `Cannot delete Purchase Order '${po.poNumber}': ${paidAmt.toFixed(2)} QAR in payments is already recorded.`
+        );
+      }
+
+      const [payCnt, spCnt, retCnt, recItems] = await Promise.all([
+        tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
+          poId,
+          po.poNumber
+        ),
+        tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPurchase" WHERE "notes" LIKE '%' || $1 || '%'`,
+          po.poNumber
+        ),
+        tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
+          po.poNumber
+        ),
+        tx.$queryRawUnsafe<{ recSum: bigint }[]>(
+          `SELECT COALESCE(SUM("receivedQuantity"), 0)::bigint AS "recSum" FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1`,
+          poId
+        ),
+      ]);
+
+      if (Number(payCnt[0]?.cnt ?? 0) > 0) {
+        throw new BusinessValidationError(
+          `Cannot delete Purchase Order '${po.poNumber}': linked supplier payment record(s) exist.`
+        );
+      }
+      if (Number(spCnt[0]?.cnt ?? 0) > 0 || Number(recItems[0]?.recSum ?? 0) > 0) {
+        throw new BusinessValidationError(
+          `Cannot delete Purchase Order '${po.poNumber}': items have already been received (${Number(recItems[0]?.recSum ?? 0)} units). Delete the inbound shipment(s) first.`
+        );
+      }
+      if (Number(retCnt[0]?.cnt ?? 0) > 0) {
+        throw new BusinessValidationError(
+          `Cannot delete Purchase Order '${po.poNumber}': linked supplier return note(s) exist.`
+        );
+      }
+
+      await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: poId } });
+      await tx.purchaseOrder.delete({ where: { id: poId } });
+      return { success: true, deletedPoNumber: po.poNumber };
+    },
+    { timeout: 15000 }
+  );
+}
+
+async function handleReceivePo(body: ApiBody) {
+  const poId = cleanOptStr(body.poId);
+  if (!poId) throw new BusinessValidationError('Purchase Order ID is required.');
+  const rawItems = asItems(body.items);
+
+  const activeLines: {
+    poItemId: string | null;
+    productId: string;
+    receivingNowQuantity: number;
+    unitCostQar: number;
+    isFoc: boolean;
+    power: string | null;
+    cylinder: string | null;
+    axis: number | null;
+    batchNumber: string;
+    expiryDate: Date | null;
+    manufactureDate: Date | null;
+  }[] = [];
+
+  for (const raw of rawItems) {
+    const qty = Number(raw.receivingNowQuantity ?? 0);
+    if (!Number.isFinite(qty) || qty < 0) {
+      throw new BusinessValidationError('Receiving quantity cannot be negative.');
+    }
+    if (qty === 0) continue;
+
+    const expParsed = parseSmartDate(raw.expiryDate);
+    if (expParsed.error) throw new BusinessValidationError(expParsed.error);
+    const mfgParsed = parseSmartDate(raw.manufactureDate);
+    if (mfgParsed.error) throw new BusinessValidationError(mfgParsed.error);
+
+    const productId = cleanOptStr(raw.productId);
+    if (!productId) throw new BusinessValidationError('Each received item must specify a product.');
+
+    const isFoc = Boolean(raw.isFoc);
+    const unitCostQar = isFoc ? 0 : Math.max(0, Number(raw.unitCostQar || 0));
+    const batchNum =
+      cleanOptStr(raw.batchNumber) || `LOT-${new Date().toISOString().slice(0, 7).replace('-', '')}`;
+
+    activeLines.push({
+      poItemId: cleanOptStr(raw.poItemId) || cleanOptStr(raw.id),
+      productId,
+      receivingNowQuantity: Math.floor(qty),
+      unitCostQar,
+      isFoc,
+      power: cleanOptStr(raw.power),
+      cylinder: cleanOptStr(raw.cylinder),
+      axis: parseAxis(raw.axis),
+      batchNumber: batchNum,
+      expiryDate: expParsed.date,
+      manufactureDate: mfgParsed.date,
+    });
+  }
+
+  const paymentStatusInput = (cleanOptStr(body.paymentStatus) || 'UNPAID').toUpperCase() as
+    | 'UNPAID'
+    | 'PARTIALLY_PAID'
+    | 'PAID';
+  const dueParsed = parseSmartDate(body.paymentDueDate);
+  if (dueParsed.error) throw new BusinessValidationError(dueParsed.error);
+
+  const operatorName = cleanOptStr(body.operatorName) || 'Admin';
+  const invoiceNumber = cleanOptStr(body.supplierInvoiceNumber) || cleanOptStr(body.invoiceNumber);
+  const deliveredByName = cleanOptStr(body.deliveredByName);
+  const supplierRepContact = cleanOptStr(body.supplierRepContact);
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const poRows = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          poNumber: string;
+          supplierId: string;
+          storeId: string | null;
+          receivingStatus: string;
+          supplierName: string;
+        }[]
+      >(
+        `SELECT po."id", po."poNumber", po."supplierId", po."storeId", po."receivingStatus"::text AS "receivingStatus", s."name" AS "supplierName"
+         FROM "PurchaseOrder" po
+         JOIN "Supplier" s ON s."id" = po."supplierId"
+         WHERE po."id" = $1 FOR UPDATE OF po`,
+        poId
+      );
+      if (poRows.length === 0) throw new BusinessValidationError('Purchase Order record no longer exists.');
+      const po = poRows[0];
+      if (po.receivingStatus === 'CANCELLED') {
+        throw new BusinessValidationError(`Cannot receive stock for cancelled PO '${po.poNumber}'.`);
+      }
+
+      const existingItems = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT "id" FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1 FOR UPDATE`,
+        poId
+      );
+      const validPoItemIds = new Set(existingItems.map((e) => e.id));
+
+      const storeId = await resolveActiveStoreId(tx, cleanOptStr(body.storeId) ?? po.storeId);
+      const prodIds = Array.from(new Set(activeLines.map((l) => l.productId)));
+      const products = await tx.product.findMany({
+        where: { id: { in: prodIds } },
+        select: { id: true, titleEn: true, sku: true },
+      });
+      const prodMap = new Map(products.map((p) => [p.id, p]));
+
+      let totalReceivedUnits = 0;
+      let totalReceivedCostQar = 0;
+      const allocatedBatches: {
+        line: (typeof activeLines)[number];
+        batchId: string;
+        title: string;
+        sku: string | null;
+      }[] = [];
+
+      for (const line of activeLines) {
+        const prod = prodMap.get(line.productId);
+        if (!prod) throw new BusinessValidationError(`Product '${line.productId}' was not found.`);
+
+        totalReceivedUnits += line.receivingNowQuantity;
+        if (!line.isFoc) {
+          totalReceivedCostQar += line.receivingNowQuantity * line.unitCostQar;
+        }
+
+        if (line.poItemId && validPoItemIds.has(line.poItemId)) {
+          await tx.$executeRawUnsafe(
+            `
+            UPDATE "PurchaseOrderItem"
+            SET "receivedQuantity" = "receivedQuantity" + $1,
+                "batchNumber" = COALESCE($2, "batchNumber"),
+                "expiryDate" = COALESCE($3::date, "expiryDate"),
+                "manufactureDate" = COALESCE($4::date, "manufactureDate")
+            WHERE "id" = $5
+            `,
+            line.receivingNowQuantity,
+            line.batchNumber,
+            line.expiryDate,
+            line.manufactureDate,
+            line.poItemId
+          );
+        }
+
+        const batchId = await upsertBatchAndStoreStockInTx(tx, {
+          productId: line.productId,
+          storeId,
+          batchNumber: line.batchNumber,
+          quantity: line.receivingNowQuantity,
+          unitCostQar: line.unitCostQar,
+          isFoc: line.isFoc,
+          power: line.power,
+          cylinder: line.cylinder,
+          axis: line.axis,
+          manufactureDate: line.manufactureDate,
+          expiryDate: line.expiryDate,
+        });
+
+        await incrementProductAndStoreStockInTx(tx, {
+          productId: line.productId,
+          storeId,
+          quantityDelta: line.receivingNowQuantity,
+          unitCostQar: line.unitCostQar,
+          isFoc: line.isFoc,
+        });
+
+        allocatedBatches.push({
+          line,
+          batchId,
+          title: prod.titleEn,
+          sku: prod.sku,
+        });
+      }
+
+      for (const alloc of allocatedBatches) {
+        await allocateBackordersForBatchInTx(tx, {
+          productId: alloc.line.productId,
+          productTitle: alloc.title,
+          batchId: alloc.batchId,
+          batchNumber: alloc.line.batchNumber,
+          storeId,
+          availableQty: alloc.line.receivingNowQuantity,
+          unitCostQar: alloc.line.unitCostQar,
+          isFoc: alloc.line.isFoc,
+          power: alloc.line.power,
+          cylinder: alloc.line.cylinder,
+          axis: alloc.line.axis,
+          poNumber: po.poNumber,
+        });
+      }
+
+      const sumRows = await tx.$queryRawUnsafe<{ totalOrd: bigint; totalRec: bigint }[]>(
+        `SELECT COALESCE(SUM("orderedQuantity"), 0)::bigint AS "totalOrd", COALESCE(SUM("receivedQuantity"), 0)::bigint AS "totalRec"
+         FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1`,
+        poId
+      );
+      const totalOrd = Number(sumRows[0]?.totalOrd ?? 0);
+      const totalRec = Number(sumRows[0]?.totalRec ?? 0);
+      const newRecStatus =
+        totalRec === 0 ? po.receivingStatus : totalRec >= totalOrd ? 'FULLY_RECEIVED' : 'PARTIALLY_RECEIVED';
+
+      await tx.$executeRawUnsafe(
+        `
+        UPDATE "PurchaseOrder"
+        SET "receivingStatus" = $1::"PoReceivingStatus",
+            "receivedDate" = CASE WHEN $2 > 0 THEN now() ELSE "receivedDate" END,
+            "supplierInvoiceNumber" = COALESCE($3, "supplierInvoiceNumber"),
+            "deliveredByName" = COALESCE($4, "deliveredByName"),
+            "supplierRepContact" = COALESCE($5, "supplierRepContact"),
+            "updatedAt" = now()
+        WHERE "id" = $6
+        `,
+        newRecStatus,
+        totalReceivedUnits,
+        invoiceNumber,
+        deliveredByName,
+        supplierRepContact,
+        poId
+      );
+
+      let supPurchaseId: string | null = null;
+      if (totalReceivedUnits > 0 && allocatedBatches.length > 0) {
+        supPurchaseId = crypto.randomUUID();
+        await tx.supplierPurchase.create({
+          data: {
+            id: supPurchaseId,
+            supplierName: po.supplierName,
+            invoiceNumber,
+            receivedAt: new Date(),
+            operatorName,
+            totalCostQar: Number(totalReceivedCostQar.toFixed(2)),
+            itemsCount: totalReceivedUnits,
+            notes: `Received against PO ${po.poNumber}`,
+            deliveredByName,
+            supplierRepContact,
+          },
+        });
+
+        for (const item of allocatedBatches) {
+          await tx.supplierPurchaseItem.create({
+            data: {
+              id: crypto.randomUUID(),
+              purchaseId: supPurchaseId,
+              productId: item.line.productId,
+              productTitle: item.title,
+              sku: item.sku,
+              quantity: item.line.receivingNowQuantity,
+              unitCostQar: item.line.isFoc ? 0 : item.line.unitCostQar,
+              isFoc: item.line.isFoc,
+              batchNumber: item.line.batchNumber,
+              manufactureDate: item.line.manufactureDate,
+              expiryDate: item.line.expiryDate,
+              power: item.line.power,
+              cylinder: item.line.cylinder,
+              axis: item.line.axis,
+            },
+          });
+        }
+      }
+
+      if (deliveredByName) {
+        await tx.$executeRawUnsafe(
+          `
+          INSERT INTO "SupplyContact" ("id", "name", "phone", "role", "companyOrSupplier", "isActive", "createdAt", "updatedAt")
+          SELECT $1, $2, $3, 'DELIVERY_REP', $4, true, now(), now()
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "SupplyContact" WHERE LOWER(TRIM("name")) = LOWER(TRIM($2))
+          )
+          `,
+          crypto.randomUUID(),
+          deliveredByName,
+          supplierRepContact,
+          po.supplierName
+        );
+      }
+
+      const paymentAmt =
+        Number(body.paymentAmountQar || 0) > 0
+          ? Number(body.paymentAmountQar)
+          : paymentStatusInput === 'PAID'
+          ? Number(totalReceivedCostQar.toFixed(2))
+          : 0;
+
+      if ((paymentStatusInput === 'PAID' || paymentStatusInput === 'PARTIALLY_PAID') && paymentAmt > 0) {
+        await applyPoPaymentInTx(tx, {
+          poId,
+          poNumber: po.poNumber,
+          supplierId: po.supplierId,
+          supplierName: po.supplierName,
+          targetPaymentStatus: paymentStatusInput,
+          paymentAmountQar: paymentAmt,
+          paymentChannel: cleanOptStr(body.paymentChannel) || 'BANK',
+          drawerPartQar: Number(body.drawerPartQar || 0),
+          safePartQar: Number(body.safePartQar || 0),
+          bankPartQar: Number(body.bankPartQar || 0),
+          creditPartQar: Number(body.creditPartQar || 0),
+          cashPartQar: Number(body.cashPartQar || 0),
+          cashSource: cleanOptStr(body.cashSource) ?? undefined,
+          deductFromTreasury: asBool(body.payFromTreasury) ?? asBool(body.deductFromTreasury),
+          shiftId: cleanOptStr(body.shiftId),
+          referenceNumber: cleanOptStr(body.paymentReference) || cleanOptStr(body.referenceNumber),
+          notes: cleanOptStr(body.paymentNotes),
+          paymentDueDate: dueParsed.date,
+          operatorName,
+          auditPrefix: `Inbound receipt payment (${totalReceivedUnits} units)`,
+          paymentRecordNote: 'Inbound Receipt Settlement',
+        });
+      } else if (dueParsed.date) {
+        await tx.$executeRawUnsafe(
+          `UPDATE "PurchaseOrder" SET "paymentDueDate" = $1::timestamptz, "updatedAt" = now() WHERE "id" = $2`,
+          dueParsed.date,
+          poId
+        );
+      }
+
+      return {
+        id: poId,
+        poNumber: po.poNumber,
+        receivingStatus: newRecStatus,
+        supPurchaseId,
+        totalReceivedUnits,
+        totalReceivedCostQar: Number(totalReceivedCostQar.toFixed(2)),
+      };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handlePayPo(body: ApiBody) {
+  const poId = cleanOptStr(body.poId);
+  if (!poId) throw new BusinessValidationError('Purchase Order ID is required.');
+
+  const targetStatusRaw = (cleanOptStr(body.targetPaymentStatus) || 'PAID').toUpperCase();
+  const targetPaymentStatus: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID' =
+    targetStatusRaw === 'UNPAID'
+      ? 'UNPAID'
+      : targetStatusRaw === 'PARTIALLY_PAID'
+      ? 'PARTIALLY_PAID'
+      : 'PAID';
+
+  const dueParsed = parseSmartDate(body.paymentDueDate);
+  if (dueParsed.error) throw new BusinessValidationError(dueParsed.error);
+  const operatorName = cleanOptStr(body.operatorName) || 'Admin';
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const po = await tx.purchaseOrder.findUnique({
+        where: { id: poId },
+        include: { Supplier: true },
+      });
+      if (!po) throw new BusinessValidationError('Purchase Order record no longer exists.');
+
+      const remainingDue = Math.max(0, Number(po.totalAmountQar) - Number(po.paidAmountQar));
+      const payAmt =
+        targetPaymentStatus === 'UNPAID'
+          ? 0
+          : body.paymentAmountQar !== undefined && body.paymentAmountQar !== null
+          ? Number(body.paymentAmountQar)
+          : remainingDue;
+
+      if (targetPaymentStatus !== 'UNPAID' && (!Number.isFinite(payAmt) || payAmt <= 0)) {
+        throw new BusinessValidationError('Payment amount must be greater than 0.00 QAR.');
+      }
+
+      await applyPoPaymentInTx(tx, {
+        poId: po.id,
+        poNumber: po.poNumber,
+        supplierId: po.supplierId,
+        supplierName: po.Supplier?.name || 'Supplier',
+        targetPaymentStatus,
+        paymentAmountQar: payAmt,
+        paymentChannel: cleanOptStr(body.paymentChannel) || 'BANK',
+        drawerPartQar: Number(body.drawerPartQar || 0),
+        safePartQar: Number(body.safePartQar || 0),
+        bankPartQar: Number(body.bankPartQar || 0),
+        creditPartQar: Number(body.creditPartQar || 0),
+        cashPartQar: Number(body.cashPartQar || 0),
+        cashSource: cleanOptStr(body.cashSource) ?? undefined,
+        deductFromTreasury: asBool(body.deductFromTreasury),
+        shiftId: cleanOptStr(body.shiftId),
+        referenceNumber: cleanOptStr(body.referenceNumber),
+        notes: cleanOptStr(body.notes),
+        paymentDueDate: dueParsed.date,
+        operatorName,
+        auditPrefix: 'PO Payment',
+        paymentRecordNote: 'PO Settlement',
+      });
+
+      return { success: true, poId: po.id, poNumber: po.poNumber };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handleAddSupplyContact(body: ApiBody) {
+  const name = cleanOptStr(body.name);
+  if (!name) throw new BusinessValidationError('Contact name is required.');
+  const phone = cleanOptStr(body.phone);
+  const role = cleanOptStr(body.role) || 'DELIVERY_REP';
+  const companyOrSupplier = cleanOptStr(body.companyOrSupplier);
+  const notes = cleanOptStr(body.notes);
+
+  const contact = await prisma.supplyContact.create({
+    data: {
+      id: crypto.randomUUID(),
+      name,
+      phone,
+      role,
+      companyOrSupplier,
+      notes,
+      isActive: true,
+    },
+  });
+  return { contact };
+}
+
+async function handleDirectInbound(body: ApiBody) {
+  const supplierName = cleanOptStr(body.supplierName);
+  if (!supplierName) throw new BusinessValidationError('Supplier / Vendor name is required.');
+
+  const invoiceNumber = cleanOptStr(body.invoiceNumber);
+  const notes = cleanOptStr(body.notes);
+  const deliveredByName = cleanOptStr(body.deliveredByName);
+  const supplierRepContact = cleanOptStr(body.supplierRepContact);
+  const operatorName = cleanOptStr(body.operatorName) || 'Admin';
+  const payFromTreasury = Boolean(body.payFromTreasury);
+  const paymentChannel = (cleanOptStr(body.paymentChannel) || 'BANK').toUpperCase();
+  const shiftId = cleanOptStr(body.shiftId);
+
+  const rawItemsInput: ApiBody[] =
+    Array.isArray(body.items) && body.items.length > 0 ? (body.items as ApiBody[]) : [body];
+  const expandedLines: {
+    productId: string;
+    quantity: number;
+    unitCostQar: number;
+    isFoc: boolean;
+    power: string | null;
+    cylinder: string | null;
+    axis: number | null;
+    batchNumber: string;
+    manufactureDate: Date | null;
+    expiryDate: Date | null;
+  }[] = [];
+
+  for (const raw of rawItemsInput) {
+    const productId = cleanOptStr(raw.productId);
+    if (!productId) throw new BusinessValidationError('Product is required for each inbound item.');
+
+    const billedQty = Number(raw.quantity ?? 0);
+    const focQty = Number(raw.focQuantity ?? 0);
+    const explicitFoc = Boolean(raw.isFoc);
+    if (billedQty < 0 || focQty < 0 || (billedQty === 0 && focQty === 0)) {
+      throw new BusinessValidationError('Each inbound line must have a positive quantity.');
     }
 
-    return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
-  } catch (error: any) {
-    console.error('Error handling purchase POST action:', error);
-    return NextResponse.json({ error: error.message || 'Operation failed' }, { status: 500 });
+    const expParsed = parseSmartDate(raw.expiryDate);
+    if (expParsed.error) throw new BusinessValidationError(expParsed.error);
+    const mfgParsed = parseSmartDate(raw.manufactureDate);
+    if (mfgParsed.error) throw new BusinessValidationError(mfgParsed.error);
+
+    const unitCostQar = Math.max(0, Number(raw.unitCostQar || 0));
+    const batchNumber =
+      cleanOptStr(raw.batchNumber) || `LOT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
+    const power = cleanOptStr(raw.power);
+    const cylinder = cleanOptStr(raw.cylinder);
+    const axis = parseAxis(raw.axis);
+
+    if (explicitFoc) {
+      expandedLines.push({
+        productId,
+        quantity: Math.floor(billedQty || focQty),
+        unitCostQar: 0,
+        isFoc: true,
+        power,
+        cylinder,
+        axis,
+        batchNumber,
+        manufactureDate: mfgParsed.date,
+        expiryDate: expParsed.date,
+      });
+    } else {
+      if (billedQty > 0) {
+        expandedLines.push({
+          productId,
+          quantity: Math.floor(billedQty),
+          unitCostQar,
+          isFoc: false,
+          power,
+          cylinder,
+          axis,
+          batchNumber,
+          manufactureDate: mfgParsed.date,
+          expiryDate: expParsed.date,
+        });
+      }
+      if (focQty > 0) {
+        expandedLines.push({
+          productId,
+          quantity: Math.floor(focQty),
+          unitCostQar: 0,
+          isFoc: true,
+          power,
+          cylinder,
+          axis,
+          batchNumber,
+          manufactureDate: mfgParsed.date,
+          expiryDate: expParsed.date,
+        });
+      }
+    }
   }
+
+  const totalUnits = expandedLines.reduce((s, l) => s + l.quantity, 0);
+  const totalCostQar = Number(
+    expandedLines.reduce((s, l) => s + (l.isFoc ? 0 : l.quantity * l.unitCostQar), 0).toFixed(2)
+  );
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const storeId = await resolveActiveStoreId(tx, cleanOptStr(body.storeId));
+      const prodIds = Array.from(new Set(expandedLines.map((l) => l.productId)));
+      const products = await tx.product.findMany({
+        where: { id: { in: prodIds } },
+        select: { id: true, titleEn: true, sku: true },
+      });
+      const prodMap = new Map(products.map((p) => [p.id, p]));
+
+      const purchaseId = crypto.randomUUID();
+      await tx.supplierPurchase.create({
+        data: {
+          id: purchaseId,
+          supplierName,
+          invoiceNumber,
+          receivedAt: new Date(),
+          operatorName,
+          totalCostQar,
+          itemsCount: totalUnits,
+          notes,
+          deliveredByName,
+          supplierRepContact,
+        },
+      });
+
+      for (const l of expandedLines) {
+        const prod = prodMap.get(l.productId);
+        if (!prod) throw new BusinessValidationError(`Product '${l.productId}' was not found.`);
+
+        await tx.supplierPurchaseItem.create({
+          data: {
+            id: crypto.randomUUID(),
+            purchaseId,
+            productId: l.productId,
+            productTitle: prod.titleEn,
+            sku: prod.sku,
+            quantity: l.quantity,
+            unitCostQar: l.isFoc ? 0 : l.unitCostQar,
+            isFoc: l.isFoc,
+            batchNumber: l.batchNumber,
+            manufactureDate: l.manufactureDate,
+            expiryDate: l.expiryDate,
+            power: l.power,
+            cylinder: l.cylinder,
+            axis: l.axis,
+          },
+        });
+
+        await incrementProductAndStoreStockInTx(tx, {
+          productId: l.productId,
+          storeId,
+          quantityDelta: l.quantity,
+          unitCostQar: l.unitCostQar,
+          isFoc: l.isFoc,
+        });
+
+        await upsertBatchAndStoreStockInTx(tx, {
+          productId: l.productId,
+          storeId,
+          batchNumber: l.batchNumber,
+          quantity: l.quantity,
+          unitCostQar: l.unitCostQar,
+          isFoc: l.isFoc,
+          power: l.power,
+          cylinder: l.cylinder,
+          axis: l.axis,
+          manufactureDate: l.manufactureDate,
+          expiryDate: l.expiryDate,
+        });
+      }
+
+      if (deliveredByName) {
+        await tx.$executeRawUnsafe(
+          `
+          INSERT INTO "SupplyContact" ("id", "name", "phone", "role", "companyOrSupplier", "isActive", "createdAt", "updatedAt")
+          SELECT $1, $2, $3, 'DELIVERY_REP', $4, true, now(), now()
+          WHERE NOT EXISTS (SELECT 1 FROM "SupplyContact" WHERE LOWER(TRIM("name")) = LOWER(TRIM($2)))
+          `,
+          crypto.randomUUID(),
+          deliveredByName,
+          supplierRepContact,
+          supplierName
+        );
+      }
+
+      if (payFromTreasury && totalCostQar > 0) {
+        let treasuryRows = await tx.$queryRawUnsafe<
+          { balanceQar: string; cashBalanceQar: string; bankBalanceQar: string }[]
+        >(
+          `SELECT COALESCE("balanceQar", 0)::text AS "balanceQar", COALESCE("cashBalanceQar", 0)::text AS "cashBalanceQar", COALESCE("bankBalanceQar", 0)::text AS "bankBalanceQar" FROM "CompanyTreasury" WHERE "id" = 'COMPANY_MAIN' FOR UPDATE`
+        );
+        if (treasuryRows.length === 0) {
+          await tx.$executeRawUnsafe(
+            `INSERT INTO "CompanyTreasury" ("id", "cashBalanceQar", "bankBalanceQar", "balanceQar", "lastUpdated") VALUES ('COMPANY_MAIN', 0, 0, 0, now())`
+          );
+          treasuryRows = [{ balanceQar: '0', cashBalanceQar: '0', bankBalanceQar: '0' }];
+        }
+
+        const curTotal = Number(treasuryRows[0].balanceQar || 0);
+        const curCash = Number(treasuryRows[0].cashBalanceQar || 0);
+        const curBank = Number(treasuryRows[0].bankBalanceQar || 0);
+
+        const isBank = paymentChannel === 'BANK';
+        const isDrawer = paymentChannel === 'CASH_DRAWER';
+        const cashDeduct = isBank ? 0 : totalCostQar;
+        const bankDeduct = isBank ? totalCostQar : 0;
+
+        if (bankDeduct > curBank + 0.001) {
+          throw new BusinessValidationError(
+            `Insufficient Bank balance (${curBank.toFixed(2)} QAR) for direct inbound total ${bankDeduct.toFixed(2)} QAR.`
+          );
+        }
+        if (cashDeduct > curCash + 0.001) {
+          throw new BusinessValidationError(
+            `Insufficient Company Cash balance (${curCash.toFixed(2)} QAR) for direct inbound total ${cashDeduct.toFixed(2)} QAR.`
+          );
+        }
+
+        const newCash = curCash - cashDeduct;
+        const newBank = curBank - bankDeduct;
+        const balAfter = newCash + newBank;
+
+        await tx.$executeRawUnsafe(
+          `UPDATE "CompanyTreasury" SET "balanceQar" = $1, "cashBalanceQar" = $2, "bankBalanceQar" = $3, "lastUpdated" = now() WHERE "id" = 'COMPANY_MAIN'`,
+          balAfter,
+          newCash,
+          newBank
+        );
+
+        if (isDrawer) {
+          let targetShiftId = shiftId;
+          let drawerCash = 0;
+          if (!targetShiftId) {
+            const shifts = await tx.$queryRawUnsafe<{ id: string; cash: string }[]>(
+              `SELECT "id", ("openingFloat" + COALESCE("cashIn", 0.00) + "cashSales" + "splitCashSales" - "pettyCashOut")::text AS "cash"
+               FROM "CashRegisterShift" WHERE "status" = 'OPEN' ORDER BY "openedAt" DESC LIMIT 1 FOR UPDATE`
+            );
+            if (shifts.length > 0) {
+              targetShiftId = shifts[0].id;
+              drawerCash = Number(shifts[0].cash || 0);
+            }
+          } else {
+            const shifts = await tx.$queryRawUnsafe<{ cash: string }[]>(
+              `SELECT ("openingFloat" + COALESCE("cashIn", 0.00) + "cashSales" + "splitCashSales" - "pettyCashOut")::text AS "cash"
+               FROM "CashRegisterShift" WHERE "id" = $1 FOR UPDATE`,
+              targetShiftId
+            );
+            if (shifts.length > 0) drawerCash = Number(shifts[0].cash || 0);
+          }
+          if (!targetShiftId) {
+            throw new BusinessValidationError('Cannot pay from Cash Drawer: no open register shift found.');
+          }
+          if (drawerCash + 0.001 < cashDeduct) {
+            throw new BusinessValidationError(
+              `Insufficient Cash Drawer balance (${drawerCash.toFixed(2)} QAR) for ${cashDeduct.toFixed(2)} QAR.`
+            );
+          }
+          await tx.$executeRawUnsafe(
+            `UPDATE "CashRegisterShift" SET "pettyCashOut" = "pettyCashOut" + $1, "pettyCashReason" = CASE WHEN COALESCE("pettyCashReason",'') = '' THEN $2 ELSE "pettyCashReason" || '; ' || $2 END WHERE "id" = $3`,
+            cashDeduct,
+            `Direct Inbound: ${invoiceNumber || purchaseId}`,
+            targetShiftId
+          );
+        }
+
+        await tx.$executeRawUnsafe(
+          `
+          INSERT INTO "FinancialAuditLedger"
+            ("id", "timestamp", "txType", "amountQar", "balanceBeforeQar", "balanceAfterQar", "profitImpactQar",
+             "paymentChannel", "cashAmountQar", "bankAmountQar", "cashBalanceAfterQar", "bankBalanceAfterQar",
+             "referenceType", "referenceId", "operatorName", "notes")
+          VALUES ($1, now(), 'PO_PAYMENT'::"FinancialTxType", $2, $3, $4, 0.00,
+                  $5, $6, $7, $8, $9, 'PURCHASE_ORDER', $10, $11, $12)
+          `,
+          crypto.randomUUID(),
+          -totalCostQar,
+          curTotal,
+          balAfter,
+          paymentChannel,
+          -cashDeduct,
+          -bankDeduct,
+          newCash,
+          newBank,
+          invoiceNumber || purchaseId,
+          operatorName,
+          `Supplier Inbound: ${supplierName} (Inv: ${invoiceNumber || 'Direct'})`
+        );
+      }
+
+      return { id: purchaseId, totalUnits, totalCostQar };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handleUpdateShipment(body: ApiBody) {
+  const shipmentId = cleanOptStr(body.shipmentId) || cleanOptStr(body.id);
+  if (!shipmentId) throw new BusinessValidationError('Shipment ID is required.');
+
+  const receivedAtParsed = parseSmartDate(body.receivedAt);
+  if (receivedAtParsed.error) throw new BusinessValidationError(receivedAtParsed.error);
+
+  const hasItemsPayload = Array.isArray(body.items);
+  const rawShipItems = asItems(body.items);
+  const parsedItems: {
+    id: string;
+    isNew: boolean;
+    productId: string;
+    productTitle: string;
+    sku: string | null;
+    quantity: number;
+    unitCostQar: number;
+    isFoc: boolean;
+    batchNumber: string | null;
+    manufactureDate: Date | null;
+    expiryDate: Date | null;
+    power: string | null;
+    cylinder: string | null;
+    axis: number | null;
+  }[] = [];
+
+  if (hasItemsPayload) {
+    if (rawShipItems.length === 0) {
+      throw new BusinessValidationError(
+        'Shipment must contain at least one item. Delete the shipment instead if there are no items.'
+      );
+    }
+    for (const raw of rawShipItems) {
+      const titleLabel = cleanOptStr(raw.productTitle) || 'item';
+      const qty = Number(raw.quantity ?? 0);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        throw new BusinessValidationError(`Quantity for '${titleLabel}' must be greater than 0.`);
+      }
+      const isFoc = Boolean(raw.isFoc);
+      const cost = isFoc ? 0 : Number(raw.unitCostQar ?? 0);
+      if (!Number.isFinite(cost) || cost < 0) {
+        throw new BusinessValidationError(`Unit cost for '${titleLabel}' cannot be negative.`);
+      }
+      const expParsed = parseSmartDate(raw.expiryDate);
+      if (expParsed.error) throw new BusinessValidationError(expParsed.error);
+      const mfgParsed = parseSmartDate(raw.manufactureDate);
+      if (mfgParsed.error) throw new BusinessValidationError(mfgParsed.error);
+
+      const rawId = cleanOptStr(raw.id);
+      parsedItems.push({
+        id: rawId || crypto.randomUUID(),
+        isNew: !rawId || raw.isNew === true,
+        productId: cleanOptStr(raw.productId) || '',
+        productTitle: cleanOptStr(raw.productTitle) || 'Product',
+        sku: cleanOptStr(raw.sku),
+        quantity: Math.floor(qty),
+        unitCostQar: cost,
+        isFoc,
+        batchNumber: cleanOptStr(raw.batchNumber),
+        manufactureDate: mfgParsed.date,
+        expiryDate: expParsed.date,
+        power: cleanOptStr(raw.power),
+        cylinder: cleanOptStr(raw.cylinder),
+        axis: parseAxis(raw.axis),
+      });
+    }
+  }
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const spRows = await tx.$queryRawUnsafe<
+        { notes: string | null; invoiceNumber: string | null; totalCostQar: string; supplierName: string }[]
+      >(
+        `SELECT "notes", "invoiceNumber", COALESCE("totalCostQar", 0)::text AS "totalCostQar", "supplierName"
+         FROM "SupplierPurchase" WHERE "id" = $1 FOR UPDATE`,
+        shipmentId
+      );
+      if (spRows.length === 0) throw new BusinessValidationError('Inbound shipment record no longer exists.');
+      const orig = spRows[0];
+
+      const poNum = extractPoNumberFromNotes(`${orig.notes ?? ''} ${body.notes ?? ''}`);
+      let linkedPoId: string | null = null;
+      let poPaidAmount = 0;
+      let linkedPoStoreId: string | null = null;
+
+      if (poNum) {
+        const poRows = await tx.$queryRawUnsafe<{ id: string; paid: string; storeId: string | null }[]>(
+          `SELECT "id", COALESCE("paidAmountQar", 0)::text AS "paid", "storeId" FROM "PurchaseOrder" WHERE "poNumber" = $1 LIMIT 1 FOR UPDATE`,
+          poNum
+        );
+        if (poRows.length > 0) {
+          linkedPoId = poRows[0].id;
+          poPaidAmount = Number(poRows[0].paid || 0);
+          linkedPoStoreId = poRows[0].storeId;
+        }
+      }
+
+      const activeStoreId = await resolveActiveStoreId(tx, linkedPoStoreId);
+      const nextInvoice =
+        body.invoiceNumber !== undefined ? cleanOptStr(body.invoiceNumber) : orig.invoiceNumber;
+      const nextSupplierName = cleanOptStr(body.supplierName) || orig.supplierName;
+      let preservedNotes = body.notes !== undefined ? cleanOptStr(body.notes) || '' : orig.notes || '';
+      if (poNum && !preservedNotes.toUpperCase().includes(`RECEIVED AGAINST PO ${poNum.toUpperCase()}`)) {
+        preservedNotes = preservedNotes
+          ? `Received against PO ${poNum} | ${preservedNotes}`
+          : `Received against PO ${poNum}`;
+      }
+
+      // Metadata-only fast path if caller didn't submit items[]
+      if (!hasItemsPayload) {
+        await tx.$executeRawUnsafe(
+          `
+          UPDATE "SupplierPurchase"
+          SET "supplierName" = $1,
+              "invoiceNumber" = $2,
+              "receivedAt" = COALESCE($3::timestamptz, "receivedAt"),
+              "deliveredByName" = $4,
+              "supplierRepContact" = $5,
+              "notes" = $6
+          WHERE "id" = $7
+          `,
+          nextSupplierName,
+          nextInvoice,
+          receivedAtParsed.date,
+          cleanOptStr(body.deliveredByName),
+          cleanOptStr(body.supplierRepContact),
+          preservedNotes || null,
+          shipmentId
+        );
+        return { success: true, shipmentId };
+      }
+
+      // Full item-level update with POS parity
+      let paymentCount = 0;
+      if (linkedPoId) {
+        const pCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
+          linkedPoId,
+          poNum
+        );
+        paymentCount = Number(pCnt[0]?.cnt ?? 0);
+      } else {
+        const lCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "FinancialAuditLedger"
+           WHERE "txType"::text = 'PO_PAYMENT' AND "referenceType" = 'PURCHASE_ORDER'
+             AND ("referenceId" = $1 OR ($2::text IS NOT NULL AND "referenceId" = $2 AND "notes" LIKE 'Supplier Inbound:%'))`,
+          shipmentId,
+          orig.invoiceNumber
+        );
+        paymentCount = Number(lCnt[0]?.cnt ?? 0);
+      }
+
+      let supplierReturnCount = 0;
+      if (poNum) {
+        const rCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
+          poNum
+        );
+        supplierReturnCount = Number(rCnt[0]?.cnt ?? 0);
+      }
+
+      const oldRows = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          productId: string;
+          quantity: number;
+          power: string | null;
+          batchNumber: string | null;
+          expiryDate: Date | null;
+          unitCostQar: string;
+          isFoc: boolean;
+          cylinder: string | null;
+          axis: number | null;
+          productTitle: string;
+        }[]
+      >(
+        `SELECT "id", "productId", "quantity", "power", "batchNumber", "expiryDate",
+                COALESCE("unitCostQar", 0)::text AS "unitCostQar", COALESCE("isFoc", false) AS "isFoc",
+                "cylinder", "axis", COALESCE("productTitle", "productId") AS "productTitle"
+         FROM "SupplierPurchaseItem" WHERE "purchaseId" = $1 FOR UPDATE`,
+        shipmentId
+      );
+      const oldMap = new Map(oldRows.map((o) => [o.id, o]));
+
+      const totalUnits = parsedItems.reduce((s, i) => s + i.quantity, 0);
+      const totalCost = Number(
+        parsedItems.reduce((s, i) => s + (i.isFoc ? 0 : i.quantity * i.unitCostQar), 0).toFixed(2)
+      );
+
+      const hasRecordedPayments = poPaidAmount > 0 || paymentCount > 0;
+      let hasFinancialOrQtyChange =
+        Math.abs(totalCost - Number(orig.totalCostQar || 0)) > 0.01 || parsedItems.length !== oldRows.length;
+      if (!hasFinancialOrQtyChange) {
+        for (const it of parsedItems) {
+          const old = oldMap.get(it.id);
+          if (
+            !old ||
+            old.quantity !== it.quantity ||
+            Math.abs(Number(old.unitCostQar) - it.unitCostQar) > 0.001 ||
+            old.isFoc !== it.isFoc ||
+            old.productId !== it.productId ||
+            normalizePowerKey(old.power) !== normalizePowerKey(it.power)
+          ) {
+            hasFinancialOrQtyChange = true;
+            break;
+          }
+        }
+      }
+
+      if (hasRecordedPayments && hasFinancialOrQtyChange) {
+        throw new BusinessValidationError(
+          'Cannot modify quantities, unit costs, FOC status, or items on an inbound shipment that already has recorded payment(s).'
+        );
+      }
+
+      const netProductDelta = new Map<string, number>();
+      const batchDecreaseTotals = new Map<
+        string,
+        {
+          qty: number;
+          productId: string;
+          batchNumber: string;
+          power: string | null;
+          cylinder: string | null;
+          axis: number | null;
+          isFoc: boolean;
+          label: string;
+        }
+      >();
+
+      const addBatchRevert = (
+        productId: string,
+        batchNumber: string | null,
+        power: string | null,
+        cylinder: string | null,
+        axis: number | null,
+        isFoc: boolean,
+        qty: number,
+        label: string
+      ) => {
+        if (qty <= 0 || !batchNumber?.trim()) return;
+        const key = `${productId}|${batchNumber.trim().toUpperCase()}|${normalizePowerKey(power)}|${normalizeCylKey(cylinder)}|${axis ?? -1}|${isFoc ? 1 : 0}`;
+        const prev = batchDecreaseTotals.get(key);
+        if (prev) prev.qty += qty;
+        else {
+          batchDecreaseTotals.set(key, {
+            qty,
+            productId,
+            batchNumber: batchNumber.trim(),
+            power,
+            cylinder,
+            axis,
+            isFoc,
+            label,
+          });
+        }
+      };
+
+      const submittedIds = new Set<string>();
+      for (const it of parsedItems) {
+        if (oldMap.has(it.id)) {
+          submittedIds.add(it.id);
+          const old = oldMap.get(it.id)!;
+          it.isNew = false;
+          const deltaQty = it.quantity - old.quantity;
+          netProductDelta.set(it.productId, (netProductDelta.get(it.productId) || 0) + deltaQty);
+
+          const batchChanged =
+            (old.batchNumber?.trim() || '').toUpperCase() !== (it.batchNumber?.trim() || '').toUpperCase();
+          const costOrFocChanged =
+            Math.abs(Number(old.unitCostQar) - it.unitCostQar) > 0.001 || old.isFoc !== it.isFoc;
+          const prodOrSpecChanged =
+            old.productId !== it.productId ||
+            normalizePowerKey(old.power) !== normalizePowerKey(it.power) ||
+            normalizeCylKey(old.cylinder) !== normalizeCylKey(it.cylinder) ||
+            (old.axis ?? null) !== (it.axis ?? null);
+
+          if (supplierReturnCount > 0 && (deltaQty < 0 || prodOrSpecChanged)) {
+            throw new BusinessValidationError(
+              `Cannot reduce quantity or change item '${old.productTitle}': linked PO already has ${supplierReturnCount} supplier return note(s).`
+            );
+          }
+
+          if (deltaQty < 0) {
+            addBatchRevert(
+              old.productId,
+              old.batchNumber,
+              old.power,
+              old.cylinder,
+              old.axis,
+              old.isFoc,
+              -deltaQty,
+              `'${old.productTitle}'`
+            );
+          }
+
+          if (deltaQty < 0 || batchChanged || costOrFocChanged || prodOrSpecChanged) {
+            await validateBatchLineCanBeRevertedOrMutated(tx, {
+              productId: old.productId,
+              batchNumber: old.batchNumber,
+              power: old.power,
+              cylinder: old.cylinder,
+              axis: old.axis,
+              isFoc: old.isFoc,
+              storeId: activeStoreId,
+              requiredRevertQty: batchChanged ? old.quantity : 0,
+              blockOnLinkedSalesOrWriteOff: true,
+              itemLabel: `'${old.productTitle}'`,
+              actionDescription: 'edit inbound line',
+            });
+          }
+        } else {
+          it.isNew = true;
+          netProductDelta.set(it.productId, (netProductDelta.get(it.productId) || 0) + it.quantity);
+        }
+      }
+
+      for (const old of oldRows) {
+        if (!submittedIds.has(old.id)) {
+          if (supplierReturnCount > 0) {
+            throw new BusinessValidationError(
+              `Cannot remove '${old.productTitle}': linked PO already has ${supplierReturnCount} supplier return note(s).`
+            );
+          }
+          netProductDelta.set(old.productId, (netProductDelta.get(old.productId) || 0) - old.quantity);
+          addBatchRevert(
+            old.productId,
+            old.batchNumber,
+            old.power,
+            old.cylinder,
+            old.axis,
+            old.isFoc,
+            old.quantity,
+            `'${old.productTitle}'`
+          );
+          await validateBatchLineCanBeRevertedOrMutated(tx, {
+            productId: old.productId,
+            batchNumber: old.batchNumber,
+            power: old.power,
+            cylinder: old.cylinder,
+            axis: old.axis,
+            isFoc: old.isFoc,
+            storeId: activeStoreId,
+            requiredRevertQty: 0,
+            blockOnLinkedSalesOrWriteOff: true,
+            itemLabel: `'${old.productTitle}'`,
+            actionDescription: 'remove inbound line',
+          });
+        }
+      }
+
+      for (const grp of batchDecreaseTotals.values()) {
+        await validateBatchLineCanBeRevertedOrMutated(tx, {
+          productId: grp.productId,
+          batchNumber: grp.batchNumber,
+          power: grp.power,
+          cylinder: grp.cylinder,
+          axis: grp.axis,
+          isFoc: grp.isFoc,
+          storeId: activeStoreId,
+          requiredRevertQty: grp.qty,
+          blockOnLinkedSalesOrWriteOff: true,
+          itemLabel: grp.label,
+          actionDescription: 'reduce or remove inbound line',
+        });
+      }
+
+      for (const [pid, delta] of netProductDelta.entries()) {
+        if (delta < 0) {
+          const prodRows = await tx.$queryRawUnsafe<{ titleEn: string; stockQuantity: number }[]>(
+            `SELECT "titleEn", COALESCE("stockQuantity", 0) AS "stockQuantity" FROM "Product" WHERE "id" = $1 FOR UPDATE`,
+            pid
+          );
+          if (prodRows.length > 0 && prodRows[0].stockQuantity < -delta) {
+            throw new BusinessValidationError(
+              `Cannot reduce or remove '${prodRows[0].titleEn}': requires reverting ${-delta} unit(s), but only ${prodRows[0].stockQuantity} unit(s) remain in product stock.`
+            );
+          }
+        }
+      }
+
+      // Apply updates
+      await tx.$executeRawUnsafe(
+        `
+        UPDATE "SupplierPurchase"
+        SET "supplierName" = $1,
+            "invoiceNumber" = $2,
+            "receivedAt" = COALESCE($3::timestamptz, "receivedAt"),
+            "deliveredByName" = $4,
+            "supplierRepContact" = $5,
+            "notes" = $6,
+            "itemsCount" = $7,
+            "totalCostQar" = $8
+        WHERE "id" = $9
+        `,
+        nextSupplierName,
+        nextInvoice,
+        receivedAtParsed.date,
+        cleanOptStr(body.deliveredByName),
+        cleanOptStr(body.supplierRepContact),
+        preservedNotes || null,
+        totalUnits,
+        totalCost,
+        shipmentId
+      );
+
+      for (const it of parsedItems) {
+        const old = oldMap.get(it.id);
+        const deltaQty = old ? it.quantity - old.quantity : it.quantity;
+
+        if (!old) {
+          await tx.supplierPurchaseItem.create({
+            data: {
+              id: it.id,
+              purchaseId: shipmentId,
+              productId: it.productId,
+              productTitle: it.productTitle,
+              sku: it.sku,
+              quantity: it.quantity,
+              unitCostQar: it.isFoc ? 0 : it.unitCostQar,
+              isFoc: it.isFoc,
+              batchNumber: it.batchNumber,
+              expiryDate: it.expiryDate,
+              manufactureDate: it.manufactureDate,
+              power: it.power,
+              cylinder: it.cylinder,
+              axis: it.axis,
+            },
+          });
+
+          if (it.batchNumber || it.expiryDate || it.power) {
+            await upsertBatchAndStoreStockInTx(tx, {
+              productId: it.productId,
+              storeId: activeStoreId,
+              batchNumber: it.batchNumber || `LOT-${new Date().toISOString().slice(0, 7).replace('-', '')}`,
+              quantity: it.quantity,
+              unitCostQar: it.unitCostQar,
+              isFoc: it.isFoc,
+              power: it.power,
+              cylinder: it.cylinder,
+              axis: it.axis,
+              manufactureDate: it.manufactureDate,
+              expiryDate: it.expiryDate,
+            });
+          }
+
+          await incrementProductAndStoreStockInTx(tx, {
+            productId: it.productId,
+            storeId: activeStoreId,
+            quantityDelta: it.quantity,
+            unitCostQar: it.unitCostQar,
+            isFoc: it.isFoc,
+          });
+        } else {
+          await tx.$executeRawUnsafe(
+            `
+            UPDATE "SupplierPurchaseItem"
+            SET "quantity" = $1,
+                "unitCostQar" = $2,
+                "isFoc" = $3,
+                "batchNumber" = $4,
+                "expiryDate" = $5::timestamptz,
+                "manufactureDate" = $6::timestamptz
+            WHERE "id" = $7
+            `,
+            it.quantity,
+            it.isFoc ? 0 : it.unitCostQar,
+            it.isFoc,
+            it.batchNumber,
+            it.expiryDate,
+            it.manufactureDate,
+            it.id
+          );
+
+          const batchChanged =
+            (old.batchNumber?.trim() || '').toUpperCase() !== (it.batchNumber?.trim() || '').toUpperCase();
+          const specOrFocChanged =
+            old.isFoc !== it.isFoc ||
+            old.productId !== it.productId ||
+            normalizePowerKey(old.power) !== normalizePowerKey(it.power);
+
+          if ((batchChanged || specOrFocChanged) && old.batchNumber?.trim()) {
+            const oldMatches = await lockMatchingBatches(tx, {
+              productId: old.productId,
+              batchNumber: old.batchNumber,
+              power: old.power,
+              cylinder: old.cylinder,
+              axis: old.axis,
+              isFoc: old.isFoc,
+              storeId: activeStoreId,
+            });
+            const oldBatchQty = oldMatches.reduce((s, b) => s + Number(b.quantity || 0), 0);
+
+            if (oldMatches.length > 0 && oldBatchQty <= old.quantity && !specOrFocChanged) {
+              // Dedicated batch row owned by this line — safe to rename in place
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "ProductBatch"
+                SET "quantity" = GREATEST(0, "quantity" + $1),
+                    "batchNumber" = COALESCE($2, "batchNumber"),
+                    "expiryDate" = $3::date,
+                    "manufactureDate" = $4::date,
+                    "costPriceQar" = CASE WHEN $5 THEN 0.00 ELSE $6 END,
+                    "isFoc" = $5,
+                    "status" = CASE WHEN "quantity" + $1 <= 0 THEN 'DEPLETED' ELSE 'ACTIVE' END,
+                    "updatedAt" = now()
+                WHERE "id" = $7
+                `,
+                deltaQty,
+                it.batchNumber?.trim() || old.batchNumber,
+                it.expiryDate,
+                it.manufactureDate,
+                it.isFoc,
+                it.unitCostQar,
+                oldMatches[0].id
+              );
+            } else {
+              // Shared batch or FOC/spec shift — revert old qty from old batch and add new qty into target batch
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "ProductBatch"
+                SET "quantity" = GREATEST(0, "quantity" - $1),
+                    "status" = CASE WHEN "quantity" - $1 <= 0 THEN 'DEPLETED' ELSE "status" END,
+                    "updatedAt" = now()
+                WHERE "productId" = $2
+                  AND TRIM(UPPER("batchNumber")) = TRIM(UPPER($3))
+                  AND COALESCE(TRIM("power"), '') = COALESCE(TRIM($4), '')
+                  AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($5), '')
+                  AND COALESCE("axis", -1) = COALESCE($6::int, -1)
+                  AND COALESCE("isFoc", false) = $7
+                  AND ("storeId" = $8 OR "storeId" IS NULL)
+                `,
+                old.quantity,
+                old.productId,
+                old.batchNumber.trim(),
+                old.power,
+                old.cylinder,
+                old.axis,
+                old.isFoc,
+                activeStoreId
+              );
+              await upsertBatchAndStoreStockInTx(tx, {
+                productId: it.productId,
+                storeId: activeStoreId,
+                batchNumber: it.batchNumber || old.batchNumber,
+                quantity: it.quantity,
+                unitCostQar: it.unitCostQar,
+                isFoc: it.isFoc,
+                power: it.power,
+                cylinder: it.cylinder,
+                axis: it.axis,
+                manufactureDate: it.manufactureDate,
+                expiryDate: it.expiryDate,
+              });
+            }
+          } else if (old.batchNumber?.trim() || it.batchNumber?.trim()) {
+            const effBatch = it.batchNumber?.trim() || old.batchNumber?.trim() || '';
+            const matches = await lockMatchingBatches(tx, {
+              productId: it.productId,
+              batchNumber: effBatch,
+              power: it.power,
+              cylinder: it.cylinder,
+              axis: it.axis,
+              isFoc: it.isFoc,
+              storeId: activeStoreId,
+            });
+            if (matches.length > 0) {
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "ProductBatch"
+                SET "quantity" = GREATEST(0, "quantity" + $1),
+                    "expiryDate" = COALESCE($2::date, "expiryDate"),
+                    "manufactureDate" = COALESCE($3::date, "manufactureDate"),
+                    "costPriceQar" = CASE WHEN $4 THEN 0.00 WHEN $5 > 0 THEN $5 ELSE "costPriceQar" END,
+                    "status" = CASE WHEN "quantity" + $1 <= 0 THEN 'DEPLETED' ELSE 'ACTIVE' END,
+                    "updatedAt" = now()
+                WHERE "id" = $6
+                `,
+                deltaQty,
+                it.expiryDate,
+                it.manufactureDate,
+                it.isFoc,
+                it.unitCostQar,
+                matches[0].id
+              );
+            } else {
+              await upsertBatchAndStoreStockInTx(tx, {
+                productId: it.productId,
+                storeId: activeStoreId,
+                batchNumber: effBatch,
+                quantity: it.quantity,
+                unitCostQar: it.unitCostQar,
+                isFoc: it.isFoc,
+                power: it.power,
+                cylinder: it.cylinder,
+                axis: it.axis,
+                manufactureDate: it.manufactureDate,
+                expiryDate: it.expiryDate,
+              });
+            }
+          }
+
+          if (deltaQty !== 0) {
+            await incrementProductAndStoreStockInTx(tx, {
+              productId: it.productId,
+              storeId: activeStoreId,
+              quantityDelta: deltaQty,
+              unitCostQar: it.unitCostQar,
+              isFoc: it.isFoc,
+            });
+
+            if (linkedPoId) {
+              await tx.$executeRawUnsafe(
+                `
+                UPDATE "PurchaseOrderItem"
+                SET "receivedQuantity" = GREATEST(0, "receivedQuantity" + $1)
+                WHERE "purchaseOrderId" = $2
+                  AND "productId" = $3
+                  AND COALESCE(TRIM("power"), '') = COALESCE(TRIM($4), '')
+                  AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($5), '')
+                  AND COALESCE("axis", -1) = COALESCE($6::int, -1)
+                  AND COALESCE("isFoc", false) = $7
+                `,
+                deltaQty,
+                linkedPoId,
+                it.productId,
+                it.power,
+                it.cylinder,
+                it.axis,
+                it.isFoc
+              );
+            }
+          }
+        }
+      }
+
+      // Remove deleted lines and revert their stock/batches
+      for (const old of oldRows) {
+        if (submittedIds.has(old.id)) continue;
+
+        await incrementProductAndStoreStockInTx(tx, {
+          productId: old.productId,
+          storeId: activeStoreId,
+          quantityDelta: -old.quantity,
+        });
+
+        if (old.batchNumber?.trim()) {
+          await tx.$executeRawUnsafe(
+            `
+            UPDATE "ProductBatch"
+            SET "quantity" = GREATEST(0, "quantity" - $1),
+                "status" = CASE WHEN "quantity" - $1 <= 0 THEN 'DEPLETED' ELSE "status" END,
+                "updatedAt" = now()
+            WHERE "productId" = $2
+              AND TRIM(UPPER("batchNumber")) = TRIM(UPPER($3))
+              AND (
+                COALESCE(TRIM("power"), '') = COALESCE(TRIM($4), '')
+                OR (
+                  COALESCE(TRIM("power"), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                  AND COALESCE(TRIM($4), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                )
+              )
+              AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($5), '')
+              AND COALESCE("axis", -1) = COALESCE($6::int, -1)
+              AND COALESCE("isFoc", false) = $7
+              AND ("storeId" = $8 OR "storeId" IS NULL)
+            `,
+            old.quantity,
+            old.productId,
+            old.batchNumber.trim(),
+            old.power,
+            old.cylinder,
+            old.axis,
+            old.isFoc,
+            activeStoreId
+          );
+        }
+
+        if (linkedPoId) {
+          await tx.$executeRawUnsafe(
+            `
+            UPDATE "PurchaseOrderItem"
+            SET "receivedQuantity" = GREATEST(0, "receivedQuantity" - $1)
+            WHERE "purchaseOrderId" = $2
+              AND "productId" = $3
+              AND COALESCE(TRIM("power"), '') = COALESCE(TRIM($4), '')
+              AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($5), '')
+              AND COALESCE("axis", -1) = COALESCE($6::int, -1)
+              AND COALESCE("isFoc", false) = $7
+            `,
+            old.quantity,
+            linkedPoId,
+            old.productId,
+            old.power,
+            old.cylinder,
+            old.axis,
+            old.isFoc
+          );
+        }
+
+        await tx.supplierPurchaseItem.delete({ where: { id: old.id } });
+      }
+
+      if (linkedPoId) {
+        const sumRows = await tx.$queryRawUnsafe<{ totalOrd: bigint; totalRec: bigint }[]>(
+          `SELECT COALESCE(SUM("orderedQuantity"), 0)::bigint AS "totalOrd", COALESCE(SUM("receivedQuantity"), 0)::bigint AS "totalRec"
+           FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1`,
+          linkedPoId
+        );
+        const totalOrd = Number(sumRows[0]?.totalOrd ?? 0);
+        const totalRec = Number(sumRows[0]?.totalRec ?? 0);
+        const newPoStatus = totalRec === 0 ? 'ORDERED' : totalRec >= totalOrd ? 'FULLY_RECEIVED' : 'PARTIALLY_RECEIVED';
+        await tx.$executeRawUnsafe(
+          `UPDATE "PurchaseOrder" SET "receivingStatus" = $1::"PoReceivingStatus", "updatedAt" = now() WHERE "id" = $2`,
+          newPoStatus,
+          linkedPoId
+        );
+      }
+
+      return { success: true, shipmentId };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handleDeleteShipment(body: ApiBody) {
+  const shipmentId = cleanOptStr(body.shipmentId) || cleanOptStr(body.id);
+  if (!shipmentId) throw new BusinessValidationError('Shipment ID is required.');
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const spRows = await tx.$queryRawUnsafe<
+        { notes: string | null; supplierName: string; invoiceNumber: string | null }[]
+      >(
+        `SELECT "notes", "supplierName", "invoiceNumber" FROM "SupplierPurchase" WHERE "id" = $1 FOR UPDATE`,
+        shipmentId
+      );
+      if (spRows.length === 0) return { success: true };
+      const sp = spRows[0];
+
+      const poNumber = extractPoNumberFromNotes(sp.notes);
+      let linkedPoId: string | null = null;
+      let poPaidAmount = 0;
+      let linkedPoStoreId: string | null = null;
+
+      if (poNumber) {
+        const poRows = await tx.$queryRawUnsafe<{ id: string; paid: string; storeId: string | null }[]>(
+          `SELECT "id", COALESCE("paidAmountQar", 0)::text AS "paid", "storeId" FROM "PurchaseOrder" WHERE "poNumber" = $1 LIMIT 1 FOR UPDATE`,
+          poNumber
+        );
+        if (poRows.length > 0) {
+          linkedPoId = poRows[0].id;
+          poPaidAmount = Number(poRows[0].paid || 0);
+          linkedPoStoreId = poRows[0].storeId;
+        }
+      }
+
+      if (poPaidAmount > 0.01) {
+        throw new BusinessValidationError(
+          `Cannot delete inbound shipment: linked Purchase Order '${poNumber}' already has recorded payment(s) of ${poPaidAmount.toFixed(2)} QAR.`
+        );
+      }
+
+      if (linkedPoId && poNumber) {
+        const [payCnt, retCnt] = await Promise.all([
+          tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+            `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
+            linkedPoId,
+            poNumber
+          ),
+          tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+            `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
+            poNumber
+          ),
+        ]);
+        if (Number(payCnt[0]?.cnt ?? 0) > 0) {
+          throw new BusinessValidationError(
+            `Cannot delete inbound shipment: linked Purchase Order '${poNumber}' has ${Number(payCnt[0].cnt)} supplier payment record(s).`
+          );
+        }
+        if (Number(retCnt[0]?.cnt ?? 0) > 0) {
+          throw new BusinessValidationError(
+            `Cannot delete inbound shipment: linked Purchase Order '${poNumber}' has ${Number(retCnt[0].cnt)} supplier return note(s).`
+          );
+        }
+      } else {
+        const ledCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "FinancialAuditLedger"
+           WHERE "txType"::text = 'PO_PAYMENT' AND "referenceType" = 'PURCHASE_ORDER'
+             AND ("referenceId" = $1 OR ($2::text IS NOT NULL AND "referenceId" = $2 AND "notes" LIKE 'Supplier Inbound:%'))`,
+          shipmentId,
+          sp.invoiceNumber
+        );
+        if (Number(ledCnt[0]?.cnt ?? 0) > 0) {
+          throw new BusinessValidationError(
+            'Cannot delete inbound shipment because it was paid directly from Company Treasury. Create a Supplier Return or reverse via Treasury instead.'
+          );
+        }
+      }
+
+      const items = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          productId: string;
+          productTitle: string;
+          quantity: number;
+          batchNumber: string | null;
+          power: string | null;
+          cylinder: string | null;
+          axis: number | null;
+          isFoc: boolean;
+        }[]
+      >(
+        `SELECT "id", "productId", COALESCE("productTitle", "productId") AS "productTitle", "quantity",
+                "batchNumber", "power", "cylinder", "axis", COALESCE("isFoc", false) AS "isFoc"
+         FROM "SupplierPurchaseItem" WHERE "purchaseId" = $1 FOR UPDATE`,
+        shipmentId
+      );
+
+      const productTotals = new Map<string, { title: string; qty: number }>();
+      const batchTotals = new Map<
+        string,
+        {
+          productId: string;
+          batch: string;
+          power: string | null;
+          cylinder: string | null;
+          axis: number | null;
+          isFoc: boolean;
+          title: string;
+          qty: number;
+        }
+      >();
+
+      for (const it of items) {
+        const prevP = productTotals.get(it.productId);
+        if (prevP) prevP.qty += it.quantity;
+        else productTotals.set(it.productId, { title: it.productTitle, qty: it.quantity });
+
+        if (it.batchNumber?.trim()) {
+          const bKey = `${it.productId}|${it.batchNumber.trim().toUpperCase()}|${normalizePowerKey(it.power)}|${normalizeCylKey(it.cylinder)}|${it.axis ?? -1}|${it.isFoc ? 1 : 0}`;
+          const prevB = batchTotals.get(bKey);
+          if (prevB) prevB.qty += it.quantity;
+          else {
+            batchTotals.set(bKey, {
+              productId: it.productId,
+              batch: it.batchNumber.trim(),
+              power: it.power,
+              cylinder: it.cylinder,
+              axis: it.axis,
+              isFoc: it.isFoc,
+              title: it.productTitle,
+              qty: it.quantity,
+            });
+          }
+        }
+      }
+
+      for (const [pid, pt] of productTotals.entries()) {
+        if (pt.qty <= 0) continue;
+        const prodRows = await tx.$queryRawUnsafe<{ titleEn: string; stockQuantity: number }[]>(
+          `SELECT COALESCE("titleEn", $2) AS "titleEn", COALESCE("stockQuantity", 0) AS "stockQuantity" FROM "Product" WHERE "id" = $1 FOR UPDATE`,
+          pid,
+          pt.title
+        );
+        if (prodRows.length > 0 && prodRows[0].stockQuantity < pt.qty) {
+          throw new BusinessValidationError(
+            `Cannot delete inbound shipment: '${prodRows[0].titleEn}' requires reverting ${pt.qty} unit(s), but only ${prodRows[0].stockQuantity} unit(s) remain in stock (units were already sold or adjusted).`
+          );
+        }
+      }
+
+      const activeStoreId = await resolveActiveStoreId(tx, linkedPoStoreId);
+      for (const bt of batchTotals.values()) {
+        if (bt.qty <= 0) continue;
+        await validateBatchLineCanBeRevertedOrMutated(tx, {
+          productId: bt.productId,
+          batchNumber: bt.batch,
+          power: bt.power,
+          cylinder: bt.cylinder,
+          axis: bt.axis,
+          isFoc: bt.isFoc,
+          storeId: activeStoreId,
+          requiredRevertQty: bt.qty,
+          blockOnLinkedSalesOrWriteOff: true,
+          itemLabel: `'${bt.title}'`,
+          actionDescription: 'delete inbound shipment',
+        });
+      }
+
+      // Execute reversals
+      for (const [pid, pt] of productTotals.entries()) {
+        if (pt.qty <= 0) continue;
+        await incrementProductAndStoreStockInTx(tx, {
+          productId: pid,
+          storeId: activeStoreId,
+          quantityDelta: -pt.qty,
+        });
+      }
+
+      for (const bt of batchTotals.values()) {
+        if (bt.qty <= 0) continue;
+        await tx.$executeRawUnsafe(
+          `
+          UPDATE "ProductBatch"
+          SET "quantity" = "quantity" - $1,
+              "status" = CASE WHEN "quantity" - $1 <= 0 THEN 'DEPLETED' ELSE "status" END,
+              "updatedAt" = now()
+          WHERE "productId" = $2
+            AND TRIM(UPPER("batchNumber")) = TRIM(UPPER($3))
+            AND (
+              COALESCE(TRIM("power"), '') = COALESCE(TRIM($4), '')
+              OR (
+                COALESCE(TRIM("power"), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+                AND COALESCE(TRIM($4), '') IN ('Plano (0.00)', 'Plano', '0.00', '0', '+0.00', '')
+              )
+            )
+            AND COALESCE(TRIM("cylinder"), '') = COALESCE(TRIM($5), '')
+            AND COALESCE("axis", -1) = COALESCE($6::int, -1)
+            AND COALESCE("isFoc", false) = $7
+            AND ("storeId" = $8 OR "storeId" IS NULL)
+          `,
+          bt.qty,
+          bt.productId,
+          bt.batch,
+          bt.power,
+          bt.cylinder,
+          bt.axis,
+          bt.isFoc,
+          activeStoreId
+        );
+      }
+
+      if (linkedPoId) {
+        const poItems = await tx.$queryRawUnsafe<
+          {
+            id: string;
+            productId: string;
+            power: string | null;
+            cylinder: string | null;
+            axis: number | null;
+            isFoc: boolean;
+            receivedQuantity: number;
+          }[]
+        >(
+          `SELECT "id", "productId", "power", "cylinder", "axis", COALESCE("isFoc", false) AS "isFoc", "receivedQuantity"
+           FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1 FOR UPDATE`,
+          linkedPoId
+        );
+
+        for (const it of items) {
+          if (it.quantity <= 0) continue;
+          let rem = it.quantity;
+          let matches = poItems.filter(
+            (p) =>
+              p.productId === it.productId &&
+              normalizePowerKey(p.power) === normalizePowerKey(it.power) &&
+              normalizeCylKey(p.cylinder) === normalizeCylKey(it.cylinder) &&
+              (p.axis ?? null) === (it.axis ?? null) &&
+              p.isFoc === it.isFoc
+          );
+          if (matches.length === 0) {
+            matches = poItems.filter(
+              (p) =>
+                p.productId === it.productId &&
+                normalizePowerKey(p.power) === normalizePowerKey(it.power) &&
+                p.isFoc === it.isFoc
+            );
+          }
+          if (matches.length === 0) {
+            matches = poItems.filter((p) => p.productId === it.productId);
+          }
+
+          for (const m of matches) {
+            if (rem <= 0) break;
+            const deduct = Math.min(rem, m.receivedQuantity);
+            if (deduct > 0) {
+              await tx.$executeRawUnsafe(
+                `UPDATE "PurchaseOrderItem" SET "receivedQuantity" = GREATEST(0, "receivedQuantity" - $1) WHERE "id" = $2`,
+                deduct,
+                m.id
+              );
+              m.receivedQuantity -= deduct;
+              rem -= deduct;
+            }
+          }
+        }
+      }
+
+      await tx.supplierPurchaseItem.deleteMany({ where: { purchaseId: shipmentId } });
+      await tx.supplierPurchase.delete({ where: { id: shipmentId } });
+
+      if (linkedPoId) {
+        const sumRows = await tx.$queryRawUnsafe<{ totalOrd: bigint; totalRec: bigint }[]>(
+          `SELECT COALESCE(SUM("orderedQuantity"), 0)::bigint AS "totalOrd", COALESCE(SUM("receivedQuantity"), 0)::bigint AS "totalRec"
+           FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1`,
+          linkedPoId
+        );
+        const totalOrd = Number(sumRows[0]?.totalOrd ?? 0);
+        const totalRec = Number(sumRows[0]?.totalRec ?? 0);
+        const newPoStatus =
+          totalRec === 0 ? 'ORDERED' : totalRec >= totalOrd ? 'FULLY_RECEIVED' : 'PARTIALLY_RECEIVED';
+        await tx.$executeRawUnsafe(
+          `UPDATE "PurchaseOrder" SET "receivingStatus" = $1::"PoReceivingStatus", "updatedAt" = now() WHERE "id" = $2`,
+          newPoStatus,
+          linkedPoId
+        );
+      }
+
+      return { success: true, shipmentId };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handleCreateSupplier(body: ApiBody) {
+  const name = cleanOptStr(body.name);
+  if (!name) throw new BusinessValidationError('Supplier / Vendor name is required.');
+  const creditTerms = normalizeCreditTerm(body.creditTerms);
+  const advanceCredit = Math.max(0, Number(body.advanceCreditBalanceQar || 0));
+
+  const supplier = await prisma.supplier.upsert({
+    where: { name },
+    create: {
+      id: crypto.randomUUID(),
+      name,
+      contactPerson: cleanOptStr(body.contactPerson),
+      phone: cleanOptStr(body.phone),
+      email: cleanOptStr(body.email),
+      currency: cleanOptStr(body.currency)?.toUpperCase() || 'QAR',
+      creditTerms,
+      advanceCreditBalanceQar: advanceCredit,
+      isMultiBrand: Boolean(body.isMultiBrand),
+      notes: cleanOptStr(body.notes),
+    },
+    update: {
+      contactPerson: cleanOptStr(body.contactPerson),
+      phone: cleanOptStr(body.phone),
+      email: cleanOptStr(body.email),
+      currency: cleanOptStr(body.currency)?.toUpperCase() || 'QAR',
+      creditTerms,
+      isMultiBrand: Boolean(body.isMultiBrand),
+      notes: cleanOptStr(body.notes),
+    },
+  });
+
+  return { supplier };
+}
+
+async function handleUpdateSupplier(body: ApiBody) {
+  const id = cleanOptStr(body.id) || cleanOptStr(body.supplierId);
+  if (!id) throw new BusinessValidationError('Supplier ID is required.');
+  const cleanName = cleanOptStr(body.name);
+  if (!cleanName) throw new BusinessValidationError('Supplier name is required.');
+  const nextCreditBal = Number(body.advanceCreditBalanceQar ?? 0);
+  if (!Number.isFinite(nextCreditBal) || nextCreditBal < 0) {
+    throw new BusinessValidationError('Supplier advance credit balance cannot be negative.');
+  }
+  const creditTerms = normalizeCreditTerm(body.creditTerms);
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const existingRows = await tx.$queryRawUnsafe<{ name: string; bal: string }[]>(
+        `SELECT "name", COALESCE("advanceCreditBalanceQar", 0)::text AS "bal" FROM "Supplier" WHERE "id" = $1 FOR UPDATE`,
+        id
+      );
+      if (existingRows.length === 0) throw new BusinessValidationError('Supplier record no longer exists.');
+      const oldName = existingRows[0].name;
+      const oldCreditBal = Number(existingRows[0].bal || 0);
+
+      const dup = await tx.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT "id" FROM "Supplier" WHERE LOWER(TRIM("name")) = LOWER(TRIM($1)) AND "id" <> $2 LIMIT 1`,
+        cleanName,
+        id
+      );
+      if (dup.length > 0) {
+        throw new BusinessValidationError(`Another supplier named '${cleanName}' already exists.`);
+      }
+
+      const counts = await tx.$queryRawUnsafe<
+        { poCount: bigint; spCount: bigint; payCount: bigint; retCount: bigint }[]
+      >(
+        `
+        SELECT
+          (SELECT COUNT(*)::bigint FROM "PurchaseOrder" WHERE "supplierId" = $1) AS "poCount",
+          (SELECT COUNT(*)::bigint FROM "SupplierPurchase" WHERE LOWER(TRIM("supplierName")) = LOWER(TRIM($2))) AS "spCount",
+          (SELECT COUNT(*)::bigint FROM "SupplierPayment" WHERE LOWER(TRIM("supplierName")) = LOWER(TRIM($2))) AS "payCount",
+          (SELECT COUNT(*)::bigint FROM "SupplierReturn" WHERE "supplierId" = $1 OR LOWER(TRIM("supplierName")) = LOWER(TRIM($2))) AS "retCount"
+        `,
+        id,
+        oldName
+      );
+      const { poCount, spCount, payCount, retCount } = counts[0];
+      const hasHistory =
+        Number(poCount) > 0 || Number(spCount) > 0 || Number(payCount) > 0 || Number(retCount) > 0;
+
+      if (hasHistory && oldName.trim().toLowerCase() !== cleanName.toLowerCase()) {
+        throw new BusinessValidationError(
+          `Cannot rename supplier '${oldName}' to '${cleanName}' because ${poCount} PO(s), ${spCount} inbound shipment(s), ${payCount} payment(s), and ${retCount} return note(s) are linked to this supplier name.`
+        );
+      }
+
+      if (hasHistory && Math.abs(oldCreditBal - nextCreditBal) > 0.01) {
+        throw new BusinessValidationError(
+          `Cannot manually overwrite advance credit balance (${oldCreditBal.toFixed(2)} QAR -> ${nextCreditBal.toFixed(2)} QAR) once POs, payments, or supplier returns exist. Use Supplier Return / Payment settlements instead.`
+        );
+      }
+
+      const supplier = await tx.supplier.update({
+        where: { id },
+        data: {
+          name: cleanName,
+          contactPerson: cleanOptStr(body.contactPerson),
+          phone: cleanOptStr(body.phone),
+          email: cleanOptStr(body.email),
+          currency: cleanOptStr(body.currency)?.toUpperCase() || 'QAR',
+          creditTerms,
+          advanceCreditBalanceQar: nextCreditBal,
+          isMultiBrand: Boolean(body.isMultiBrand),
+          notes: cleanOptStr(body.notes),
+        },
+      });
+      return { supplier };
+    },
+    { timeout: 15000 }
+  );
+}
+
+async function handleDeleteSupplier(body: ApiBody) {
+  const id = cleanOptStr(body.id) || cleanOptStr(body.supplierId);
+  if (!id) throw new BusinessValidationError('Supplier ID is required.');
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const existingRows = await tx.$queryRawUnsafe<{ name: string; bal: string }[]>(
+        `SELECT "name", COALESCE("advanceCreditBalanceQar", 0)::text AS "bal" FROM "Supplier" WHERE "id" = $1 FOR UPDATE`,
+        id
+      );
+      if (existingRows.length === 0) return { success: true };
+      const dbName = existingRows[0].name;
+      const creditBal = Number(existingRows[0].bal || 0);
+
+      if (creditBal > 0.01) {
+        throw new BusinessValidationError(
+          `Cannot delete supplier '${dbName}': has remaining advance credit balance of ${creditBal.toFixed(2)} QAR.`
+        );
+      }
+
+      const counts = await tx.$queryRawUnsafe<
+        { poCount: bigint; spCount: bigint; payCount: bigint; retCount: bigint }[]
+      >(
+        `
+        SELECT
+          (SELECT COUNT(*)::bigint FROM "PurchaseOrder" WHERE "supplierId" = $1) AS "poCount",
+          (SELECT COUNT(*)::bigint FROM "SupplierPurchase" WHERE LOWER(TRIM("supplierName")) = LOWER(TRIM($2))) AS "spCount",
+          (SELECT COUNT(*)::bigint FROM "SupplierPayment" WHERE LOWER(TRIM("supplierName")) = LOWER(TRIM($2))) AS "payCount",
+          (SELECT COUNT(*)::bigint FROM "SupplierReturn" WHERE "supplierId" = $1 OR LOWER(TRIM("supplierName")) = LOWER(TRIM($2))) AS "retCount"
+        `,
+        id,
+        dbName
+      );
+      const { poCount, spCount, payCount, retCount } = counts[0];
+      if (Number(poCount) > 0 || Number(spCount) > 0 || Number(payCount) > 0 || Number(retCount) > 0) {
+        throw new BusinessValidationError(
+          `Cannot delete supplier '${dbName}': linked to ${poCount} Purchase Order(s), ${spCount} inbound shipment(s), ${payCount} payment(s), and ${retCount} return note(s).`
+        );
+      }
+
+      await tx.supplier.delete({ where: { id } });
+      return { success: true };
+    },
+    { timeout: 15000 }
+  );
 }

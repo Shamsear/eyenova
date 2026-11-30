@@ -56,16 +56,134 @@ export async function GET() {
       Date.UTC(qatarNow.getUTCFullYear(), qatarNow.getUTCMonth(), 1) - 3 * 60 * 60 * 1000
     );
 
-    const treasury = await prisma.companyTreasury.findFirst({ where: { id: 'COMPANY_MAIN' } });
-    const openShiftsRaw = await prisma.cashRegisterShift.findMany({
-      where: { status: 'OPEN' },
-      orderBy: { openedAt: 'desc' },
-    });
-    const companyProfile = await prisma.companyProfile.findFirst();
-    const supplyContacts = await prisma.supplyContact.findMany({
-      where: { isActive: true },
-      orderBy: [{ role: 'asc' }, { name: 'asc' }],
-    });
+    interface MetaBundleRow {
+      treasury: { cashBalanceQar: number; bankBalanceQar: number } | null;
+      openShifts: {
+        id: string;
+        storeId: string;
+        cashierName: string;
+        openedAt: string;
+        drawerCashQar: number;
+      }[];
+      companyProfile: {
+        nameEn: string | null;
+        addressEn: string | null;
+        phone: string | null;
+        email: string | null;
+        website: string | null;
+      } | null;
+      supplyContacts: {
+        id: string;
+        name: string;
+        phone: string | null;
+        role: string;
+        companyOrSupplier: string | null;
+        notes: string | null;
+      }[];
+      stores: { id: string; name: string }[];
+      suppliers: {
+        id: string;
+        name: string;
+        contactPerson: string | null;
+        phone: string | null;
+        email: string | null;
+        currency: string;
+        creditTerms: string;
+        advanceCreditBalanceQar: number;
+        isMultiBrand: boolean;
+        notes: string | null;
+        shipmentCount: number;
+        totalSpendQar: number;
+        poCount: number;
+        openPoCount: number;
+        unpaidBalanceQar: number;
+      }[];
+    }
+
+    const metaRows = await prisma.$queryRawUnsafe<MetaBundleRow[]>(`
+      WITH sp_stats AS (
+        SELECT LOWER(TRIM("supplierName")) AS "keyName",
+               COUNT(*)::int AS "cnt",
+               COALESCE(SUM("totalCostQar"), 0)::float8 AS "spend"
+        FROM "SupplierPurchase"
+        GROUP BY LOWER(TRIM("supplierName"))
+      ),
+      po_stats AS (
+        SELECT "supplierId",
+               COUNT(*)::int AS "poCount",
+               COUNT(*) FILTER (WHERE "receivingStatus"::text IN ('DRAFT','ORDERED','PARTIALLY_RECEIVED'))::int AS "openCount",
+               COALESCE(SUM(CASE WHEN "receivingStatus"::text <> 'CANCELLED' THEN GREATEST(0, COALESCE("totalAmountQar",0) - COALESCE("paidAmountQar",0)) ELSE 0 END), 0)::float8 AS "unpaid"
+        FROM "PurchaseOrder"
+        GROUP BY "supplierId"
+      )
+      SELECT
+        (SELECT json_build_object(
+           'cashBalanceQar', COALESCE("cashBalanceQar", 0)::float8,
+           'bankBalanceQar', COALESCE("bankBalanceQar", 0)::float8
+         ) FROM "CompanyTreasury" WHERE "id" = 'COMPANY_MAIN' LIMIT 1) AS "treasury",
+        COALESCE((
+          SELECT json_agg(row_to_json(sh_row))
+          FROM (
+            SELECT "id", "storeId", "cashierName", "openedAt",
+                   GREATEST(0, ROUND(("openingFloat" + COALESCE("cashIn", 0) + "cashSales" + "splitCashSales" - "pettyCashOut")::numeric, 2))::float8 AS "drawerCashQar"
+            FROM "CashRegisterShift"
+            WHERE "status" = 'OPEN'
+            ORDER BY "openedAt" DESC
+          ) sh_row
+        ), '[]'::json) AS "openShifts",
+        (SELECT json_build_object(
+           'nameEn', "nameEn", 'addressEn', "addressEn", 'phone', "phone", 'email', "email", 'website', "website"
+         ) FROM "CompanyProfile" LIMIT 1) AS "companyProfile",
+        COALESCE((
+          SELECT json_agg(row_to_json(sc_row))
+          FROM (
+            SELECT "id", "name", "phone", "role", "companyOrSupplier", "notes"
+            FROM "SupplyContact"
+            WHERE "isActive" = true
+            ORDER BY "role" ASC, "name" ASC
+          ) sc_row
+        ), '[]'::json) AS "supplyContacts",
+        COALESCE((
+          SELECT json_agg(row_to_json(st_row))
+          FROM (
+            SELECT "id", "name" FROM "Store" WHERE "isActive" = true ORDER BY "createdAt" ASC
+          ) st_row
+        ), '[]'::json) AS "stores",
+        COALESCE((
+          SELECT json_agg(row_to_json(sup_row))
+          FROM (
+            SELECT s."id", s."name", s."contactPerson", s."phone", s."email", s."currency",
+                   s."creditTerms"::text AS "creditTerms",
+                   COALESCE(s."advanceCreditBalanceQar", 0)::float8 AS "advanceCreditBalanceQar",
+                   s."isMultiBrand", s."notes",
+                   COALESCE(sp."cnt", 0) AS "shipmentCount",
+                   COALESCE(sp."spend", 0)::float8 AS "totalSpendQar",
+                   COALESCE(ps."poCount", 0) AS "poCount",
+                   COALESCE(ps."openCount", 0) AS "openPoCount",
+                   COALESCE(ps."unpaid", 0)::float8 AS "unpaidBalanceQar"
+            FROM "Supplier" s
+            LEFT JOIN sp_stats sp ON sp."keyName" = LOWER(TRIM(s."name"))
+            LEFT JOIN po_stats ps ON ps."supplierId" = s."id"
+            ORDER BY s."name" ASC
+          ) sup_row
+        ), '[]'::json) AS "suppliers"
+    `);
+
+    const meta = metaRows[0] || {
+      treasury: null,
+      openShifts: [],
+      companyProfile: null,
+      supplyContacts: [],
+      stores: [],
+      suppliers: [],
+    };
+    const treasury = meta.treasury;
+    const openShifts = meta.openShifts || [];
+    const companyProfile = meta.companyProfile;
+    const supplyContacts = meta.supplyContacts || [];
+    const storesRaw = meta.stores || [];
+    const suppliers = meta.suppliers || [];
+
     const shipmentsRaw = await prisma.supplierPurchase.findMany({
       orderBy: { receivedAt: 'desc' },
       take: 250,
@@ -104,9 +222,6 @@ export async function GET() {
       orderBy: { paidAt: 'desc' },
       take: 800,
     });
-    const suppliersRaw = await prisma.supplier.findMany({
-      orderBy: { name: 'asc' },
-    });
     const productsRaw = await prisma.product.findMany({
       where: { isActive: true },
       orderBy: { titleEn: 'asc' },
@@ -129,82 +244,49 @@ export async function GET() {
         axis: true,
       },
     });
-    const batchLowStockRows = await prisma.$queryRawUnsafe<
+    const lowStockRaw = await prisma.$queryRawUnsafe<
       {
         productId: string;
         titleEn: string;
         sku: string | null;
         barcode: string | null;
         brandName: string | null;
-        power: string;
-        currentStock: bigint;
+        power: string | null;
+        currentStock: number;
         minStockAlert: number;
-        costPriceQar: string;
-        basePriceQar: string;
+        costPriceQar: number;
+        basePriceQar: number;
       }[]
     >(`
       SELECT p."id" AS "productId", p."titleEn", p."sku", p."barcode", p."brandName", pb."power",
-             COALESCE(SUM(pb."quantity"), 0)::bigint AS "currentStock",
+             COALESCE(SUM(pb."quantity"), 0)::int AS "currentStock",
              p."minStockAlert",
-             COALESCE(p."costPriceQar", 0)::text AS "costPriceQar",
-             COALESCE(p."basePriceQar", 0)::text AS "basePriceQar"
+             COALESCE(p."costPriceQar", 0)::float8 AS "costPriceQar",
+             COALESCE(p."basePriceQar", 0)::float8 AS "basePriceQar"
       FROM "ProductBatch" pb
       JOIN "Product" p ON p."id" = pb."productId"
       WHERE p."isActive" = true AND pb."power" IS NOT NULL AND TRIM(pb."power") <> ''
       GROUP BY p."id", p."titleEn", p."sku", p."barcode", p."brandName", pb."power", p."minStockAlert", p."costPriceQar", p."basePriceQar"
       HAVING COALESCE(SUM(pb."quantity"), 0) <= p."minStockAlert"
+      UNION ALL
+      SELECT p."id" AS "productId", p."titleEn", p."sku", p."barcode", p."brandName",
+             p."power"::text AS "power",
+             p."stockQuantity"::int AS "currentStock",
+             p."minStockAlert",
+             COALESCE(p."costPriceQar", 0)::float8 AS "costPriceQar",
+             COALESCE(p."basePriceQar", 0)::float8 AS "basePriceQar"
+      FROM "Product" p
+      WHERE p."isActive" = true
+        AND p."stockQuantity" <= p."minStockAlert"
+        AND NOT EXISTS (
+          SELECT 1 FROM "ProductBatch" pb
+          WHERE pb."productId" = p."id" AND pb."power" IS NOT NULL AND TRIM(pb."power") <> ''
+        )
     `);
-    const batchedProductIdSet = new Set(
-      (
-        await prisma.$queryRawUnsafe<{ productId: string }[]>(`
-          SELECT DISTINCT "productId" FROM "ProductBatch" WHERE "power" IS NOT NULL AND TRIM("power") <> ''
-        `)
-      ).map((r) => r.productId)
-    );
-    const storesRaw = await prisma.store.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, name: true },
-    });
-    const supplierStatsRaw = await prisma.$queryRawUnsafe<
-      { keyName: string; cnt: bigint; spend: string }[]
-    >(`
-      SELECT LOWER(TRIM("supplierName")) AS "keyName",
-             COUNT(*)::bigint AS "cnt",
-             COALESCE(SUM("totalCostQar"), 0)::text AS "spend"
-      FROM "SupplierPurchase"
-      GROUP BY LOWER(TRIM("supplierName"))
-    `);
-    const poStatsRaw = await prisma.$queryRawUnsafe<
-      { supplierId: string; poCount: bigint; openCount: bigint; unpaid: string }[]
-    >(`
-      SELECT "supplierId",
-             COUNT(*)::bigint AS "poCount",
-             COUNT(*) FILTER (WHERE "receivingStatus"::text IN ('DRAFT','ORDERED','PARTIALLY_RECEIVED'))::bigint AS "openCount",
-             COALESCE(SUM(CASE WHEN "receivingStatus"::text <> 'CANCELLED' THEN GREATEST(0, COALESCE("totalAmountQar",0) - COALESCE("paidAmountQar",0)) ELSE 0 END), 0)::text AS "unpaid"
-      FROM "PurchaseOrder"
-      GROUP BY "supplierId"
-    `);
-
-    const openShifts = openShiftsRaw.map((sh) => {
-      const drawerCashQar =
-        Number(sh.openingFloat || 0) +
-        Number(sh.cashIn || 0) +
-        Number(sh.cashSales || 0) +
-        Number(sh.splitCashSales || 0) -
-        Number(sh.pettyCashOut || 0);
-      return {
-        id: sh.id,
-        storeId: sh.storeId,
-        cashierName: sh.cashierName,
-        openedAt: sh.openedAt.toISOString(),
-        drawerCashQar: Math.max(0, Number(drawerCashQar.toFixed(2))),
-      };
-    });
 
     const safeCashQar = Number(treasury?.cashBalanceQar ?? 0);
     const bankBalanceQar = Number(treasury?.bankBalanceQar ?? 0);
-    const drawerCashQar = openShifts.reduce((s, sh) => s + sh.drawerCashQar, 0);
+    const drawerCashQar = openShifts.reduce((s, sh) => s + Number(sh.drawerCashQar || 0), 0);
 
     // Map SupplierPayment history by poId and poNumber
     const paymentsByPoId = new Map<string, MappedPoPaymentDto[]>();
@@ -330,89 +412,14 @@ export async function GET() {
       };
     });
 
-    const supStatMap = new Map<string, { count: number; spend: number }>();
-    for (const r of supplierStatsRaw) {
-      supStatMap.set(r.keyName, { count: Number(r.cnt || 0), spend: Number(r.spend || 0) });
-    }
-    const poStatMap = new Map<string, { poCount: number; openCount: number; unpaid: number }>();
-    for (const r of poStatsRaw) {
-      poStatMap.set(r.supplierId, {
-        poCount: Number(r.poCount || 0),
-        openCount: Number(r.openCount || 0),
-        unpaid: Number(r.unpaid || 0),
-      });
-    }
-
-    const suppliers = suppliersRaw.map((sup) => {
-      const sStat = supStatMap.get(sup.name.trim().toLowerCase()) || { count: 0, spend: 0 };
-      const pStat = poStatMap.get(sup.id) || { poCount: 0, openCount: 0, unpaid: 0 };
-      return {
-        id: sup.id,
-        name: sup.name,
-        contactPerson: sup.contactPerson,
-        phone: sup.phone,
-        email: sup.email,
-        currency: sup.currency,
-        creditTerms: sup.creditTerms,
-        advanceCreditBalanceQar: Number(sup.advanceCreditBalanceQar ?? 0),
-        isMultiBrand: sup.isMultiBrand,
-        notes: sup.notes,
-        shipmentCount: sStat.count,
-        totalSpendQar: sStat.spend,
-        poCount: pStat.poCount,
-        openPoCount: pStat.openCount,
-        unpaidBalanceQar: pStat.unpaid,
-      };
-    });
-
-    // Low-stock Radar matching POS GetLowStockReorderListAsync (per-power batches + non-batched products)
     let totalInventoryCostValue = 0;
-    const lowStock: {
-      productId: string;
-      titleEn: string;
-      sku: string | null;
-      barcode: string | null;
-      brandName: string | null;
-      power: string | null;
-      currentStock: number;
-      minStockAlert: number;
-      costPriceQar: number;
-      basePriceQar: number;
-    }[] = [];
-
-    for (const b of batchLowStockRows) {
-      lowStock.push({
-        productId: b.productId,
-        titleEn: b.titleEn,
-        sku: b.sku,
-        barcode: b.barcode,
-        brandName: b.brandName,
-        power: b.power,
-        currentStock: Number(b.currentStock || 0),
-        minStockAlert: b.minStockAlert,
-        costPriceQar: Number(b.costPriceQar || 0),
-        basePriceQar: Number(b.basePriceQar || 0),
-      });
-    }
+    const lowStock = [...lowStockRaw].sort(
+      (a, b) => a.currentStock - b.currentStock || a.titleEn.localeCompare(b.titleEn)
+    );
 
     const products = productsRaw.map((p) => {
       const prodCost = Number(p.costPriceQar || 0);
       totalInventoryCostValue += Math.max(0, p.stockQuantity) * prodCost;
-
-      if (!batchedProductIdSet.has(p.id) && p.stockQuantity <= p.minStockAlert) {
-        lowStock.push({
-          productId: p.id,
-          titleEn: p.titleEn,
-          sku: p.sku,
-          barcode: p.barcode,
-          brandName: p.brandName,
-          power: p.power != null ? String(p.power) : null,
-          currentStock: p.stockQuantity,
-          minStockAlert: p.minStockAlert,
-          costPriceQar: prodCost,
-          basePriceQar: Number(p.basePriceQar || 0),
-        });
-      }
 
       return {
         id: p.id,
@@ -434,10 +441,8 @@ export async function GET() {
       };
     });
 
-    lowStock.sort((a, b) => a.currentStock - b.currentStock || a.titleEn.localeCompare(b.titleEn));
-
-    const pendingPosCount = Array.from(poStatMap.values()).reduce((s, r) => s + r.openCount, 0);
-    const totalUnpaidDebtQar = Array.from(poStatMap.values()).reduce((s, r) => s + r.unpaid, 0);
+    const pendingPosCount = suppliers.reduce((s, sup) => s + Number(sup.openPoCount || 0), 0);
+    const totalUnpaidDebtQar = suppliers.reduce((s, sup) => s + Number(sup.unpaidBalanceQar || 0), 0);
     const shipmentsThisMonth = shipmentsRaw.filter((s) => s.receivedAt >= startOfMonthUtc).length;
 
     return NextResponse.json({

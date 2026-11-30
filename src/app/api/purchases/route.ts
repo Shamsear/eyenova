@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin, requireSession, writeAuditLog } from '@/lib/server-auth';
+import {
+  applyTreasuryMutationInTx,
+  restoreStockInTx,
+  syncProductAndStoreStockFromBatchesInTx,
+} from '@/lib/pos-helpers';
 import {
   BusinessValidationError,
   TxClient,
@@ -47,6 +53,9 @@ function asBool(val: unknown): boolean | undefined {
 }
 
 export async function GET() {
+  const auth = await requireSession();
+  if (!auth.session) return auth.errorResponse;
+
   try {
     const now = new Date();
     // Qatar is UTC+3 — derive current month boundary cleanly in UTC+3
@@ -97,6 +106,8 @@ export async function GET() {
         poCount: number;
         openPoCount: number;
         unpaidBalanceQar: number;
+        paymentCount: number;
+        returnCount: number;
       }[];
     }
 
@@ -114,6 +125,18 @@ export async function GET() {
                COUNT(*) FILTER (WHERE "receivingStatus"::text IN ('DRAFT','ORDERED','PARTIALLY_RECEIVED'))::int AS "openCount",
                COALESCE(SUM(CASE WHEN "receivingStatus"::text <> 'CANCELLED' THEN GREATEST(0, COALESCE("totalAmountQar",0) - COALESCE("paidAmountQar",0)) ELSE 0 END), 0)::float8 AS "unpaid"
         FROM "PurchaseOrder"
+        GROUP BY "supplierId"
+      ),
+      pay_stats AS (
+        SELECT LOWER(TRIM("supplierName")) AS "keyName",
+               COUNT(*)::int AS "cnt"
+        FROM "SupplierPayment"
+        GROUP BY LOWER(TRIM("supplierName"))
+      ),
+      ret_stats AS (
+        SELECT "supplierId",
+               COUNT(*)::int AS "cnt"
+        FROM "SupplierReturn"
         GROUP BY "supplierId"
       )
       SELECT
@@ -160,10 +183,14 @@ export async function GET() {
                    COALESCE(sp."spend", 0)::float8 AS "totalSpendQar",
                    COALESCE(ps."poCount", 0) AS "poCount",
                    COALESCE(ps."openCount", 0) AS "openPoCount",
-                   COALESCE(ps."unpaid", 0)::float8 AS "unpaidBalanceQar"
+                   COALESCE(ps."unpaid", 0)::float8 AS "unpaidBalanceQar",
+                   COALESCE(pays."cnt", 0) AS "paymentCount",
+                   COALESCE(rets."cnt", 0) AS "returnCount"
             FROM "Supplier" s
             LEFT JOIN sp_stats sp ON sp."keyName" = LOWER(TRIM(s."name"))
             LEFT JOIN po_stats ps ON ps."supplierId" = s."id"
+            LEFT JOIN pay_stats pays ON pays."keyName" = LOWER(TRIM(s."name"))
+            LEFT JOIN ret_stats rets ON rets."supplierId" = s."id"
             ORDER BY s."name" ASC
           ) sup_row
         ), '[]'::json) AS "suppliers"
@@ -186,12 +213,12 @@ export async function GET() {
 
     const shipmentsRaw = await prisma.supplierPurchase.findMany({
       orderBy: { receivedAt: 'desc' },
-      take: 250,
+      take: 2000,
       include: { SupplierPurchaseItem: true },
     });
     const ordersRaw = await prisma.purchaseOrder.findMany({
       orderBy: { orderDate: 'desc' },
-      take: 250,
+      take: 2000,
       include: {
         Supplier: true,
         PurchaseOrderItem: {
@@ -222,6 +249,53 @@ export async function GET() {
       orderBy: { paidAt: 'desc' },
       take: 800,
     });
+    const [supplierReturnsRaw, supplierReturnItemsRaw] = await Promise.all([
+      prisma.supplierReturn.findMany({
+        orderBy: { returnDate: 'desc' },
+        take: 500,
+      }),
+      prisma.supplierReturnItem.findMany(),
+    ]);
+    const retItemsMap = new Map<
+      string,
+      {
+        id: string;
+        returnId: string;
+        productId: string;
+        productTitle: string;
+        sku: string | null;
+        quantity: number;
+        unitCostQar: number;
+        reason: string | null;
+      }[]
+    >();
+    for (const ri of supplierReturnItemsRaw) {
+      if (!retItemsMap.has(ri.returnId)) retItemsMap.set(ri.returnId, []);
+      retItemsMap.get(ri.returnId)!.push({
+        id: ri.id,
+        returnId: ri.returnId,
+        productId: ri.productId,
+        productTitle: ri.productTitle,
+        sku: ri.sku,
+        quantity: ri.quantity,
+        unitCostQar: Number(ri.unitCostQar || 0),
+        reason: ri.reason,
+      });
+    }
+    const supplierReturns = supplierReturnsRaw.map((sr) => ({
+      id: sr.id,
+      returnNumber: sr.returnNumber,
+      supplierId: sr.supplierId,
+      supplierName: sr.supplierName,
+      poNumber: sr.poNumber,
+      returnDate: sr.returnDate.toISOString(),
+      totalAmountQar: Number(sr.totalAmountQar || 0),
+      reason: sr.reason,
+      refundDestination: sr.refundDestination,
+      operatorName: sr.operatorName,
+      notes: sr.notes,
+      items: retItemsMap.get(sr.id) || [],
+    }));
     const productsRaw = await prisma.product.findMany({
       where: { isActive: true },
       orderBy: { titleEn: 'asc' },
@@ -449,6 +523,7 @@ export async function GET() {
       shipments,
       orders,
       suppliers,
+      supplierReturns,
       supplyContacts,
       lowStock,
       products,
@@ -485,9 +560,31 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireSession();
+  if (!auth.session) return auth.errorResponse;
+
   try {
     const body = await req.json();
     const action = String(body?.action || '').trim().toUpperCase();
+    body.operatorName = cleanOptStr(body.operatorName) || auth.session.fullName;
+
+    const isAdminOnlyAction = [
+      'DELETE_PO',
+      'DELETE_SHIPMENT',
+      'DELETE_SUPPLIER',
+      'DELETE_SUPPLIER_RETURN',
+      'DELETE_SUPPLY_CONTACT',
+    ].includes(action);
+    const usesBankTreasury =
+      String(body?.paymentChannel || '').toUpperCase() === 'BANK' ||
+      Number(body?.bankPartQar || 0) > 0 ||
+      (action === 'CREATE_SUPPLIER_RETURN' &&
+        String(body?.refundDestination || '').toUpperCase() === 'BANK');
+
+    if (isAdminOnlyAction || usesBankTreasury) {
+      const adminAuth = await requireAdmin();
+      if (!adminAuth.session) return adminAuth.errorResponse;
+    }
 
     switch (action) {
       case 'CREATE_PO':
@@ -502,6 +599,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await handlePayPo(body));
       case 'ADD_SUPPLY_CONTACT':
         return NextResponse.json(await handleAddSupplyContact(body), { status: 201 });
+      case 'DELETE_SUPPLY_CONTACT':
+        return NextResponse.json(await handleDeleteSupplyContact(body, auth.session));
       case 'DIRECT_INBOUND':
         return NextResponse.json(await handleDirectInbound(body), { status: 201 });
       case 'UPDATE_SHIPMENT':
@@ -514,13 +613,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await handleUpdateSupplier(body));
       case 'DELETE_SUPPLIER':
         return NextResponse.json(await handleDeleteSupplier(body));
+      case 'CREATE_SUPPLIER_RETURN':
+        return NextResponse.json(await handleCreateSupplierReturn(body, auth.session), { status: 201 });
+      case 'DELETE_SUPPLIER_RETURN':
+        return NextResponse.json(await handleDeleteSupplierReturn(body, auth.session));
       default:
         return NextResponse.json({ error: `Unsupported purchases action '${action}'.` }, { status: 400 });
     }
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Operation failed.';
     if (error instanceof BusinessValidationError) {
-      return NextResponse.json({ error: msg }, { status: 400 });
+      return NextResponse.json({ error: msg }, { status: error.statusCode || 400 });
     }
     console.error('Error in POST /api/purchases:', error);
     return NextResponse.json({ error: msg }, { status: 500 });
@@ -3071,5 +3174,414 @@ async function handleDeleteSupplier(body: ApiBody) {
       return { success: true };
     },
     { timeout: 15000 }
+  );
+}
+
+async function handleDeleteSupplyContact(
+  body: ApiBody,
+  session: { userId: string; fullName: string; activeStoreId: string }
+) {
+  const id = cleanOptStr(body.id) || cleanOptStr(body.contactId);
+  if (!id) throw new BusinessValidationError('Contact ID is required.');
+
+  return prisma.$transaction(async (tx: TxClient) => {
+    const existing = await tx.supplyContact.findUnique({ where: { id } });
+    if (!existing) throw new BusinessValidationError('Supply contact not found.', 404);
+
+    await tx.supplyContact.update({
+      where: { id },
+      data: { isActive: false, updatedAt: new Date() },
+    });
+
+    await writeAuditLog(tx, {
+      action: 'SUPPLY_CONTACT_DELETE',
+      userId: session.userId,
+      cashierName: session.fullName,
+      storeId: session.activeStoreId,
+      entityType: 'SUPPLY_CONTACT',
+      entityId: id,
+      details: `Archived supply contact '${existing.name}'`,
+    });
+
+    return { success: true };
+  });
+}
+
+async function handleCreateSupplierReturn(
+  body: ApiBody,
+  session: { userId: string; fullName: string; activeStoreId: string }
+) {
+  const supplierId = cleanOptStr(body.supplierId);
+  if (!supplierId) throw new BusinessValidationError('Supplier ID is required.');
+
+  const rawItems = asItems(body.items);
+  if (rawItems.length === 0) {
+    throw new BusinessValidationError('Return manifest cannot be empty. Add at least one item.');
+  }
+
+  const reason = cleanOptStr(body.reason)?.toUpperCase() || 'DAMAGED_OR_DEFECTIVE';
+  const destRaw = cleanOptStr(body.refundDestination)?.toUpperCase() || 'SUPPLIER_CREDIT';
+  const refundDestination =
+    destRaw === 'CASH_SAFE' || destRaw === 'BANK' ? destRaw : 'SUPPLIER_CREDIT';
+  const poNumber = cleanOptStr(body.poNumber);
+  const notes = cleanOptStr(body.notes);
+  const operatorName = cleanOptStr(body.operatorName) || session.fullName;
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const supRows = await tx.$queryRawUnsafe<{ id: string; name: string }[]>(
+        `SELECT "id", "name" FROM "Supplier" WHERE "id" = $1 FOR UPDATE`,
+        supplierId
+      );
+      if (supRows.length === 0) {
+        throw new BusinessValidationError('Selected supplier does not exist.', 404);
+      }
+      const supplier = supRows[0];
+      const activeStoreId = await resolveActiveStoreId(tx, session.activeStoreId);
+
+      // Generate collision-safe sequential SR-YYYY-XXXX return number
+      const year = new Date().getUTCFullYear();
+      const seqRows = await tx.$queryRawUnsafe<{ maxSeq: number | null }[]>(
+        `SELECT COALESCE(MAX(SUBSTRING("returnNumber" FROM 9)::int), 0) AS "maxSeq" FROM "SupplierReturn" WHERE "returnNumber" LIKE $1`,
+        `SR-${year}-%`
+      );
+      const nextSeq = Number(seqRows[0]?.maxSeq || 0) + 1;
+      const returnNumber = `SR-${year}-${String(nextSeq).padStart(4, '0')}`;
+      const returnId = crypto.randomUUID();
+
+      const uniqueProdIds = Array.from(
+        new Set(rawItems.map((it) => cleanOptStr(it.productId)).filter((x): x is string => Boolean(x)))
+      ).sort();
+
+      if (uniqueProdIds.length === 0) {
+        throw new BusinessValidationError('No valid products provided in return manifest.');
+      }
+
+      const prodRows = await tx.$queryRawUnsafe<
+        { id: string; titleEn: string; sku: string | null; stockQuantity: number; costPriceQar: string }[]
+      >(
+        `SELECT "id", "titleEn", "sku", COALESCE("stockQuantity", 0) AS "stockQuantity", COALESCE("costPriceQar", 0)::text AS "costPriceQar"
+         FROM "Product" WHERE "id" = ANY($1::text[]) FOR UPDATE`,
+        uniqueProdIds
+      );
+      const prodMap = new Map(prodRows.map((p) => [p.id, p]));
+
+      const preparedItems: {
+        id: string;
+        productId: string;
+        productTitle: string;
+        sku: string | null;
+        power: string | null;
+        quantity: number;
+        unitCostQar: number;
+        reason: string | null;
+      }[] = [];
+
+      let totalAmountQar = 0;
+
+      for (const raw of rawItems) {
+        const productId = cleanOptStr(raw.productId);
+        if (!productId) throw new BusinessValidationError('Each return row must specify a product.');
+        const prod = prodMap.get(productId);
+        if (!prod) throw new BusinessValidationError(`Product '${productId}' not found.`, 404);
+
+        const qty = parseInt(String(raw.quantity || '0'), 10);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          throw new BusinessValidationError(`Quantity for '${prod.titleEn}' must be at least 1.`);
+        }
+        const unitCost =
+          raw.unitCostQar !== undefined
+            ? Math.max(0, Number(raw.unitCostQar) || 0)
+            : Number(prod.costPriceQar || 0);
+        const itemPower = cleanOptStr(raw.power);
+        const itemReason = cleanOptStr(raw.reason) || reason;
+
+        // Check if batched or catalog-only
+        const batchRows = await tx.$queryRawUnsafe<
+          { id: string; quantity: number; batchNumber: string }[]
+        >(
+          `
+          SELECT "id", COALESCE("quantity", 0) AS "quantity", "batchNumber"
+          FROM "ProductBatch"
+          WHERE "productId" = $1 AND "quantity" > 0
+          ORDER BY
+            (CASE WHEN $2::text IS NOT NULL AND LOWER(COALESCE("power", '')) = LOWER($2::text) THEN 0 ELSE 1 END) ASC,
+            COALESCE("expiryDate", '2999-12-31'::timestamptz) ASC,
+            "createdAt" ASC
+          FOR UPDATE
+          `,
+          productId,
+          itemPower
+        );
+
+        const allBatchCntRows = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "ProductBatch" WHERE "productId" = $1`,
+          productId
+        );
+        const hasAnyBatches = Number(allBatchCntRows[0]?.cnt ?? 0) > 0;
+
+        let primaryBatchId: string | null = null;
+        const sysQtyBefore = prod.stockQuantity;
+
+        if (hasAnyBatches) {
+          const totalBatchAvail = batchRows.reduce((s, b) => s + Number(b.quantity || 0), 0);
+          if (totalBatchAvail < qty) {
+            throw new BusinessValidationError(
+              `Cannot return ${qty} of '${prod.titleEn}': only ${totalBatchAvail} unit(s) remain across physical batches.`,
+              409
+            );
+          }
+
+          let remaining = qty;
+          for (const b of batchRows) {
+            if (remaining <= 0) break;
+            const take = Math.min(b.quantity, remaining);
+            if (take <= 0) continue;
+            if (!primaryBatchId) primaryBatchId = b.id;
+
+            await tx.$executeRawUnsafe(
+              `UPDATE "ProductBatch" SET "quantity" = "quantity" - $1, "updatedAt" = now() WHERE "id" = $2`,
+              take,
+              b.id
+            );
+            remaining -= take;
+          }
+          await syncProductAndStoreStockFromBatchesInTx(tx, productId, activeStoreId);
+          prod.stockQuantity = Math.max(0, prod.stockQuantity - qty);
+        } else {
+          if (prod.stockQuantity < qty) {
+            throw new BusinessValidationError(
+              `Cannot return ${qty} of '${prod.titleEn}': only ${prod.stockQuantity} unit(s) remaining in stock.`,
+              409
+            );
+          }
+          await tx.$executeRawUnsafe(
+            `UPDATE "Product" SET "stockQuantity" = GREATEST(0, "stockQuantity" - $1), "updatedAt" = now() WHERE "id" = $2`,
+            qty,
+            productId
+          );
+          await tx.$executeRawUnsafe(
+            `
+            INSERT INTO "StoreStock" ("storeId", "productId", "stockQuantity", "minStockAlert", "updatedAt")
+            VALUES ($1, $2, 0, 3, now())
+            ON CONFLICT ("storeId", "productId")
+            DO UPDATE SET "stockQuantity" = GREATEST(0, "StoreStock"."stockQuantity" - $3), "updatedAt" = now()
+            `,
+            activeStoreId,
+            productId,
+            qty
+          );
+          prod.stockQuantity = Math.max(0, prod.stockQuantity - qty);
+        }
+
+        await tx.stockAdjustment.create({
+          data: {
+            id: crypto.randomUUID(),
+            productId,
+            storeId: activeStoreId,
+            batchId: primaryBatchId,
+            systemQty: sysQtyBefore,
+            countedQty: Math.max(0, sysQtyBefore - qty),
+            deltaQty: -qty,
+            reason: 'DAMAGED',
+            note: `Returned to vendor ${supplier.name} (${returnNumber})`,
+          },
+        });
+
+        totalAmountQar += qty * unitCost;
+        preparedItems.push({
+          id: crypto.randomUUID(),
+          productId,
+          productTitle: prod.titleEn,
+          sku: prod.sku,
+          power: itemPower,
+          quantity: qty,
+          unitCostQar: unitCost,
+          reason: itemReason,
+        });
+      }
+
+      totalAmountQar = Math.round(totalAmountQar * 100) / 100;
+
+      const returnRecord = await tx.supplierReturn.create({
+        data: {
+          id: returnId,
+          returnNumber,
+          supplierId: supplier.id,
+          supplierName: supplier.name,
+          poNumber,
+          returnDate: new Date(),
+          totalAmountQar,
+          reason,
+          refundDestination,
+          operatorName,
+          notes,
+        },
+      });
+
+      for (const pi of preparedItems) {
+        await tx.supplierReturnItem.create({
+          data: {
+            id: pi.id,
+            returnId,
+            productId: pi.productId,
+            productTitle: pi.productTitle,
+            sku: pi.sku,
+            quantity: pi.quantity,
+            unitCostQar: pi.unitCostQar,
+            reason: pi.reason,
+          },
+        });
+      }
+
+      if (totalAmountQar > 0) {
+        if (refundDestination === 'SUPPLIER_CREDIT') {
+          await tx.$executeRawUnsafe(
+            `UPDATE "Supplier" SET "advanceCreditBalanceQar" = COALESCE("advanceCreditBalanceQar", 0) + $1, "updatedAt" = now() WHERE "id" = $2`,
+            totalAmountQar,
+            supplier.id
+          );
+        } else {
+          await applyTreasuryMutationInTx(tx, {
+            txType: 'RTV_CREDIT',
+            cashDelta: refundDestination === 'CASH_SAFE' ? totalAmountQar : 0,
+            bankDelta: refundDestination === 'BANK' ? totalAmountQar : 0,
+            paymentChannel: refundDestination === 'CASH_SAFE' ? 'CASH' : 'BANK',
+            referenceType: 'SUPPLIER_RETURN',
+            referenceId: returnNumber,
+            operatorName,
+            notes: `Vendor Debit Note / Refund for ${supplier.name} (${returnNumber})`,
+          });
+        }
+      }
+
+      await writeAuditLog(tx, {
+        action: 'SUPPLIER_RETURN_CREATED',
+        userId: session.userId,
+        cashierName: operatorName,
+        storeId: activeStoreId,
+        entityType: 'SUPPLIER_RETURN',
+        entityId: returnId,
+        details: `Created RTV ${returnNumber} for ${supplier.name}: ${totalAmountQar.toFixed(2)} QAR -> ${refundDestination}`,
+      });
+
+      return { success: true, supplierReturn: returnRecord, items: preparedItems };
+    },
+    { timeout: 25000 }
+  );
+}
+
+async function handleDeleteSupplierReturn(
+  body: ApiBody,
+  session: { userId: string; fullName: string; activeStoreId: string }
+) {
+  const id = cleanOptStr(body.id) || cleanOptStr(body.returnId);
+  if (!id) throw new BusinessValidationError('Supplier Return ID is required.');
+
+  return prisma.$transaction(
+    async (tx: TxClient) => {
+      const rows = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          returnNumber: string;
+          supplierId: string;
+          supplierName: string;
+          totalAmountQar: string;
+          refundDestination: string;
+        }[]
+      >(
+        `SELECT "id", "returnNumber", "supplierId", "supplierName", COALESCE("totalAmountQar", 0)::text AS "totalAmountQar", "refundDestination"
+         FROM "SupplierReturn" WHERE "id" = $1 FOR UPDATE`,
+        id
+      );
+
+      if (rows.length === 0) {
+        throw new BusinessValidationError('Supplier Return note not found.', 404);
+      }
+      const sr = rows[0];
+      const totalAmt = Number(sr.totalAmountQar || 0);
+      const activeStoreId = await resolveActiveStoreId(tx, session.activeStoreId);
+      const items = await tx.supplierReturnItem.findMany({ where: { returnId: sr.id } });
+
+      // 1. Reverse financial settlement safely
+      if (totalAmt > 0.005) {
+        if (sr.refundDestination === 'SUPPLIER_CREDIT') {
+          const supRows = await tx.$queryRawUnsafe<{ bal: string }[]>(
+            `SELECT COALESCE("advanceCreditBalanceQar", 0)::text AS "bal" FROM "Supplier" WHERE "id" = $1 FOR UPDATE`,
+            sr.supplierId
+          );
+          const curCredit = Number(supRows[0]?.bal || 0);
+          if (curCredit + 0.01 < totalAmt) {
+            throw new BusinessValidationError(
+              `Cannot delete return '${sr.returnNumber}': ${totalAmt.toFixed(2)} QAR vendor advance credit has already been spent (remaining balance: ${curCredit.toFixed(2)} QAR).`,
+              409
+            );
+          }
+          await tx.$executeRawUnsafe(
+            `UPDATE "Supplier" SET "advanceCreditBalanceQar" = GREATEST(0, COALESCE("advanceCreditBalanceQar", 0) - $1), "updatedAt" = now() WHERE "id" = $2`,
+            totalAmt,
+            sr.supplierId
+          );
+        } else {
+          await applyTreasuryMutationInTx(tx, {
+            txType: 'MANUAL_ADJUSTMENT',
+            cashDelta: sr.refundDestination === 'CASH_SAFE' ? -totalAmt : 0,
+            bankDelta: sr.refundDestination === 'BANK' ? -totalAmt : 0,
+            paymentChannel: sr.refundDestination === 'CASH_SAFE' ? 'CASH' : 'BANK',
+            referenceType: 'SUPPLIER_RETURN_REVERSAL',
+            referenceId: sr.returnNumber,
+            operatorName: session.fullName,
+            notes: `Reversed Supplier Return ${sr.returnNumber} (${sr.supplierName})`,
+            enforceSufficiency: true,
+          });
+        }
+      }
+
+      // 2. Restore returned stock back to shelf/batches + record StockAdjustment reversal
+      for (const it of items) {
+        const prodRows = await tx.$queryRawUnsafe<{ stockQuantity: number }[]>(
+          `SELECT COALESCE("stockQuantity", 0) AS "stockQuantity" FROM "Product" WHERE "id" = $1 FOR UPDATE`,
+          it.productId
+        );
+        if (prodRows.length > 0) {
+          const sysBefore = prodRows[0].stockQuantity;
+          await restoreStockInTx(tx, {
+            productId: it.productId,
+            storeId: activeStoreId,
+            quantity: it.quantity,
+            costPriceQar: Number(it.unitCostQar || 0),
+            restockBatchPrefix: 'RTV-REV',
+          });
+          await tx.stockAdjustment.create({
+            data: {
+              id: crypto.randomUUID(),
+              productId: it.productId,
+              storeId: activeStoreId,
+              systemQty: sysBefore,
+              countedQty: sysBefore + it.quantity,
+              deltaQty: it.quantity,
+              reason: 'COUNT_CORRECTION',
+              note: `Reverted Supplier Return ${sr.returnNumber} (${sr.supplierName})`,
+            },
+          });
+        }
+      }
+
+      await tx.supplierReturnItem.deleteMany({ where: { returnId: sr.id } });
+      await tx.supplierReturn.delete({ where: { id: sr.id } });
+
+      await writeAuditLog(tx, {
+        action: 'SUPPLIER_RETURN_DELETED',
+        userId: session.userId,
+        cashierName: session.fullName,
+        storeId: activeStoreId,
+        entityType: 'SUPPLIER_RETURN',
+        entityId: sr.id,
+        details: `Deleted & reverted Supplier Return ${sr.returnNumber} (${sr.supplierName}, ${totalAmt.toFixed(2)} QAR)`,
+      });
+
+      return { success: true, deletedReturnNumber: sr.returnNumber };
+    },
+    { timeout: 25000 }
   );
 }

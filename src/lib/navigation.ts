@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   History,
   Layers,
+  UserCheck,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -40,6 +41,7 @@ export const ADMIN_ONLY_ROUTES = [
   '/reports',
   '/advisor',
   '/dashboard',
+  '/staff',
   '/settings',
   '/online-stock',
 ];
@@ -182,6 +184,14 @@ export const navSections: NavSection[] = [
         icon: Bot,
         adminOnly: true,
         keywords: ['insights', 'reorder', 'expiring'],
+      },
+      {
+        title: 'Staff & Payroll',
+        shortTitle: 'Payroll',
+        href: '/staff',
+        icon: UserCheck,
+        adminOnly: true,
+        keywords: ['salary', 'advances', 'wps', 'employees', 'qid', 'payslip'],
       },
       {
         title: 'Customers Directory',

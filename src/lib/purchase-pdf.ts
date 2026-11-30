@@ -501,3 +501,138 @@ export function buildPdfModelFromPo(po: {
     }),
   };
 }
+
+export interface RtvPdfModel {
+  returnNumber: string;
+  returnDate: string | Date;
+  supplierName: string;
+  poNumber?: string | null;
+  reason: string;
+  refundDestination: string;
+  operatorName: string;
+  notes?: string | null;
+  totalAmountQar: number;
+  items: {
+    productTitle: string;
+    sku?: string | null;
+    quantity: number;
+    unitCostQar: number;
+    reason?: string | null;
+  }[];
+}
+
+/**
+ * Downloads an Official Return-to-Vendor (RTV) / Debit Note PDF (A4).
+ */
+export function downloadRtvPdf(
+  rtv: RtvPdfModel,
+  companyProfile?: PurchasePdfCompanyProfile | null
+): void {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const margin = 12;
+  const rightX = 210 - margin;
+
+  try {
+    doc.addImage(LOGO_BASE64, 'PNG', margin, 8, 22, 10);
+  } catch {}
+
+  const compName = companyProfile?.nameEn || 'EyeNova Optical Trading';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(15, 76, 129);
+  doc.text(compName, margin + 25, 13);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(95);
+  const subParts = [companyProfile?.addressEn, companyProfile?.phone, companyProfile?.email]
+    .filter(Boolean)
+    .join(' · ');
+  doc.text(subParts || 'Doha, Qatar', margin + 25, 18);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(185, 28, 28);
+  doc.text('RETURN TO VENDOR (RTV) / DEBIT NOTE', rightX, 13, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(50);
+  doc.text(`Debit Note #: ${rtv.returnNumber}`, rightX, 18, { align: 'right' });
+
+  doc.setDrawColor(210);
+  doc.line(margin, 23, rightX, 23);
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(35);
+  doc.text(`Supplier: ${rtv.supplierName}`, margin, 29);
+  doc.text(`Return Date: ${formatDdMmYyyy(rtv.returnDate)}`, margin, 34);
+  doc.text(`PO Reference: ${rtv.poNumber || 'General Stock Return'}`, margin, 39);
+
+  doc.text(`Reason: ${rtv.reason.replace(/_/g, ' ')}`, rightX, 29, { align: 'right' });
+  const destLabel =
+    rtv.refundDestination === 'SUPPLIER_CREDIT'
+      ? 'Vendor Advance Credit'
+      : rtv.refundDestination === 'CASH_SAFE'
+      ? 'Cash Refund to Company Safe'
+      : 'Bank Transfer Refund';
+  doc.text(`Settlement: ${destLabel}`, rightX, 34, { align: 'right' });
+  doc.text(`Prepared By: ${rtv.operatorName}`, rightX, 39, { align: 'right' });
+
+  if (rtv.notes) {
+    doc.setFontSize(8);
+    doc.setTextColor(90);
+    doc.text(`Notes: ${rtv.notes}`, margin, 45);
+  }
+
+  autoTable(doc, {
+    startY: rtv.notes ? 49 : 44,
+    margin: { left: margin, right: margin },
+    head: [['#', 'SKU', 'Product Description', 'Item Note', 'Qty', 'Unit Cost', 'Debit Total (QAR)']],
+    body: rtv.items.map((it, idx) => {
+      const qty = Number(it.quantity || 0);
+      const cost = Number(it.unitCostQar || 0);
+      return [
+        String(idx + 1),
+        it.sku || '—',
+        it.productTitle,
+        it.reason || '—',
+        String(qty),
+        cost.toFixed(2),
+        (qty * cost).toFixed(2),
+      ];
+    }),
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [185, 28, 28], textColor: 255, fontStyle: 'bold' },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 10 },
+      1: { cellWidth: 26 },
+      4: { halign: 'center', cellWidth: 14 },
+      5: { halign: 'right', cellWidth: 24 },
+      6: { halign: 'right', cellWidth: 28 },
+    },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const finalY = ((doc as any).lastAutoTable?.finalY || 90) + 8;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Total Debit / Return Value: ${Number(rtv.totalAmountQar || 0).toFixed(2)} QAR`, rightX, finalY, {
+    align: 'right',
+  });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(75);
+  doc.text(`In Words: ${toQatariRiyalsWords(rtv.totalAmountQar)}`, margin, finalY + 6);
+
+  const sigY = Math.min(272, finalY + 24);
+  doc.setDrawColor(160);
+  doc.line(margin, sigY, margin + 62, sigY);
+  doc.line(rightX - 62, sigY, rightX, sigY);
+  doc.setFontSize(7.5);
+  doc.text('Authorized Store Signatory', margin, sigY + 4);
+  doc.text('Supplier Representative Acknowledgment', rightX, sigY + 4, { align: 'right' });
+
+  doc.save(`RTV_${rtv.returnNumber}.pdf`);
+}

@@ -11,7 +11,10 @@ const PREFIX = 'PBKDF2$';
  * Format: PBKDF2$100000$<salt_b64>$<hash_b64>
  */
 export function hashPin(plainPin: string): string {
-  const cleanPin = (plainPin || '0000').trim();
+  const cleanPin = (plainPin || '').trim();
+  if (!cleanPin) {
+    throw new Error('PIN code is required');
+  }
   const salt = crypto.randomBytes(SALT_SIZE);
   const pepperedBytes = Buffer.from(cleanPin + PEPPER, 'utf8');
   const hash = crypto.pbkdf2Sync(pepperedBytes, salt, ITERATIONS, KEY_SIZE, 'sha256');
@@ -20,63 +23,82 @@ export function hashPin(plainPin: string): string {
 }
 
 /**
- * Verifies an entered PIN against stored database credentials.
- * Supports:
- * 1. Peppered PBKDF2-SHA256 (Desktop POS standard)
- * 2. Unpeppered PBKDF2-SHA256 (Early migration format)
- * 3. Plaintext PINs
- * 4. Master PIN fallback (0000, 1234) for quick staff onboarding
+ * Verifies an entered PIN against stored database credentials without any hardcoded master bypass.
+ * Matches desktop POS CredentialSecurity.VerifyPin behavior:
+ * 1. Peppered PBKDF2-SHA256 (current standard)
+ * 2. Unpeppered PBKDF2-SHA256 (flags needsUpgrade = true)
+ * 3. Legacy plaintext PIN exact match (flags needsUpgrade = true)
  */
-export function verifyPin(inputPin: string, storedCredential?: string | null): boolean {
-  if (!inputPin) return false;
-  const cleanInput = inputPin.trim();
-
-  // If no stored credential, accept default 0000
-  if (!storedCredential) {
-    return cleanInput === '0000';
+export function verifyPinWithUpgrade(
+  inputPin: string,
+  storedCredential?: string | null
+): { valid: boolean; needsUpgrade: boolean } {
+  if (!inputPin || !inputPin.trim() || !storedCredential || !storedCredential.trim()) {
+    return { valid: false, needsUpgrade: false };
   }
 
+  const cleanInput = inputPin.trim();
   const cleanStored = storedCredential.trim();
 
-  // 1. Direct plaintext match
-  if (cleanInput === cleanStored) {
-    return true;
-  }
-
-  // 2. Standard PBKDF2 format
-  if (cleanStored.startsWith(PREFIX)) {
+  if (cleanStored.toUpperCase().startsWith(PREFIX)) {
     try {
       const parts = cleanStored.split('$');
-      if (parts.length === 4) {
-        const iter = parseInt(parts[1], 10);
-        const salt = Buffer.from(parts[2], 'base64');
-        const expectedHash = Buffer.from(parts[3], 'base64');
+      if (parts.length !== 4) return { valid: false, needsUpgrade: false };
 
-        // Check with Pepper
-        const pepperedBytes = Buffer.from(cleanInput + PEPPER, 'utf8');
-        const actualHashPeppered = crypto.pbkdf2Sync(pepperedBytes, salt, iter, expectedHash.length, 'sha256');
-        if (crypto.timingSafeEqual(actualHashPeppered, expectedHash)) {
-          return true;
-        }
+      const iter = parseInt(parts[1], 10);
+      if (!Number.isFinite(iter) || iter <= 0) return { valid: false, needsUpgrade: false };
 
-        // Check without Pepper
-        const unpepperedBytes = Buffer.from(cleanInput, 'utf8');
-        const actualHashUnpeppered = crypto.pbkdf2Sync(unpepperedBytes, salt, iter, expectedHash.length, 'sha256');
-        if (crypto.timingSafeEqual(actualHashUnpeppered, expectedHash)) {
-          return true;
-        }
+      const salt = Buffer.from(parts[2], 'base64');
+      const expectedHash = Buffer.from(parts[3], 'base64');
+
+      // 1. Standard peppered PBKDF2
+      const pepperedBytes = Buffer.from(cleanInput + PEPPER, 'utf8');
+      const actualHashPeppered = crypto.pbkdf2Sync(
+        pepperedBytes,
+        salt,
+        iter,
+        expectedHash.length,
+        'sha256'
+      );
+      if (crypto.timingSafeEqual(actualHashPeppered, expectedHash)) {
+        return { valid: true, needsUpgrade: false };
       }
+
+      // 2. Unpeppered PBKDF2 legacy format (auto-upgrade to peppered)
+      const unpepperedBytes = Buffer.from(cleanInput, 'utf8');
+      const actualHashUnpeppered = crypto.pbkdf2Sync(
+        unpepperedBytes,
+        salt,
+        iter,
+        expectedHash.length,
+        'sha256'
+      );
+      if (crypto.timingSafeEqual(actualHashUnpeppered, expectedHash)) {
+        return { valid: true, needsUpgrade: true };
+      }
+
+      return { valid: false, needsUpgrade: false };
     } catch (err) {
       console.error('Error during PBKDF2 comparison:', err);
+      return { valid: false, needsUpgrade: false };
     }
   }
 
-  // 3. Fallback master PINs (0000, 1234)
-  if (cleanInput === '0000' || cleanInput === '1234') {
-    return true;
+  // 3. Exact plaintext legacy match (auto-upgrade to PBKDF2)
+  const storedBuf = Buffer.from(cleanStored, 'utf8');
+  const inputBuf = Buffer.from(cleanInput, 'utf8');
+  if (storedBuf.length === inputBuf.length && crypto.timingSafeEqual(storedBuf, inputBuf)) {
+    return { valid: true, needsUpgrade: true };
   }
 
-  return false;
+  return { valid: false, needsUpgrade: false };
+}
+
+/**
+ * Boolean convenience wrapper for PIN verification.
+ */
+export function verifyPin(inputPin: string, storedCredential?: string | null): boolean {
+  return verifyPinWithUpgrade(inputPin, storedCredential).valid;
 }
 
 /**
@@ -105,4 +127,12 @@ export function getRoleBadge(role?: string | null): string {
     default:
       return 'Staff / Cashier';
   }
+}
+
+export function isSuperAdminRole(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN';
+}
+
+export function isAdminRole(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'STORE_ADMIN' || role === 'ADMIN';
 }

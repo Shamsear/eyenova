@@ -1519,3 +1519,98 @@ export async function downloadA4InvoicePdf(
   const doc = generateA4InvoicePdf(normalized);
   doc.save(filename || `Invoice_${normalized.invoiceNumber}.pdf`);
 }
+
+export interface ZReportPayload {
+  shiftId: string;
+  cashierName: string;
+  storeName?: string | null;
+  openedAt: string;
+  closedAt: string;
+  openingFloat: number;
+  cashSales: number;
+  splitCashSales: number;
+  cardSales: number;
+  otherSales: number;
+  cashIn: number;
+  pettyCashOut: number;
+  expectedCash: number;
+  countedCash: number;
+  variance: number;
+  invoicesCount?: number;
+  notes?: string | null;
+}
+
+/** Triggers browser download of the 80 mm End-of-Shift Z-Report PDF. */
+export function downloadZReportPdf(z: ZReportPayload, filename?: string): void {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [80, 175] });
+  let y = 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('EYENOVA OPTICAL', 40, y, { align: 'center' });
+  y += 5;
+  doc.setFontSize(9);
+  doc.text('END OF SHIFT Z-REPORT', 40, y, { align: 'center' });
+  y += 4;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  if (z.storeName) {
+    doc.text(z.storeName, 40, y, { align: 'center' });
+    y += 4;
+  }
+  drawDashedLine(doc, 5, y, 75);
+  y += 5;
+
+  const meta: [string, string][] = [
+    ['Shift ID:', z.shiftId],
+    ['Cashier:', z.cashierName],
+    ['Opened:', new Date(z.openedAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' })],
+    ['Closed:', new Date(z.closedAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' })],
+  ];
+  for (const [k, v] of meta) {
+    doc.setFont('helvetica', 'bold');
+    doc.text(k, 5, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(String(v).slice(0, 28), 75, y, { align: 'right' });
+    y += 4.2;
+  }
+
+  y += 1;
+  drawDashedLine(doc, 5, y, 75);
+  y += 5;
+
+  const rows: [string, number, boolean?][] = [
+    ['Opening Float', z.openingFloat],
+    ['Cash Sales', z.cashSales],
+    ['Split Cash Sales', z.splitCashSales],
+    ['Mid-Shift Cash In', z.cashIn],
+    ['Petty Cash / Safe Drops', -z.pettyCashOut],
+    ['Expected Drawer Cash', z.expectedCash, true],
+    ['Counted Drawer Cash', z.countedCash, true],
+    ['Cash Variance', z.variance, true],
+    ['Card / Online Sales', z.cardSales],
+    ['Other / Credit Sales', z.otherSales],
+    ['Total Sales Revenue', z.cashSales + z.splitCashSales + z.cardSales + z.otherSales, true],
+  ];
+
+  for (const [label, amt, bold] of rows) {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.text(label, 5, y);
+    doc.text(qar(amt), 75, y, { align: 'right' });
+    y += 4.5;
+  }
+
+  y += 2;
+  drawSolidLine(doc, 5, y, 75);
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  if (z.notes) {
+    const wrapped = doc.splitTextToSize(`Notes: ${z.notes}`, 70);
+    doc.text(wrapped, 5, y);
+    y += wrapped.length * 3.8 + 2;
+  }
+  doc.text('Audited via EyeNova POS Register', 40, y, { align: 'center' });
+
+  doc.save(filename || `ZReport_${z.shiftId}.pdf`);
+}
+

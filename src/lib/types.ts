@@ -71,6 +71,8 @@ export interface CartLineItem {
   axis: number | null;
   addPower: string | null;
   isPlano: boolean;
+  lensOptionId?: string | null;
+  lensOptionName?: string | null;
   batchId?: string | null;
   lensSummary: string;
   imageUrl: string | null;
@@ -95,14 +97,42 @@ export interface CartLineItem {
 export interface HeldSaleItem {
   id: string;
   heldAt: string;
+  customerId?: string | null;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
+  customerStoreCredit?: number;
+  orderChannel?: 'IN_STORE_POS' | 'TALABAT' | 'SNOONU' | 'RAFEEQ' | 'WHATSAPP' | 'WEBSITE';
+  discountAmount?: number;
+  discountType?: 'FIXED' | 'PERCENT';
   lines: CartLineItem[];
   total: number;
   deliveryFee: number;
   itemCount: number;
   displaySummary: string;
+}
+
+export interface LensOptionItem {
+  id: string;
+  nameEn: string;
+  nameAr?: string | null;
+  priceQar: number;
+}
+
+export interface CustomerRxItem {
+  id: string;
+  customerId: string;
+  odSphere: number | null;
+  odCyl: number | null;
+  odAxis: number | null;
+  odAdd: number | null;
+  osSphere: number | null;
+  osCyl: number | null;
+  osAxis: number | null;
+  osAdd: number | null;
+  pd: number | null;
+  notes: string | null;
+  createdAt: string;
 }
 
 export interface ReceiptItem {
@@ -134,6 +164,9 @@ export interface ReceiptPayload {
   customerEmail?: string;
   paymentMethod: string;
   paymentReference?: string;
+  trackingNumber?: string;
+  isQuotation?: boolean;
+  isTestMode?: boolean;
   items: ReceiptItem[];
   subtotal: number;
   discount: number;
@@ -174,7 +207,10 @@ export interface ShiftInfo {
   openingCash: number;
   expectedClosingCash: number;
   cashSalesAmount: number;
+  splitCashSalesAmount?: number;
   cardSalesAmount: number;
+  cashInAmount?: number;
+  pettyCashOutAmount?: number;
   totalSalesAmount: number;
   status: 'OPEN' | 'CLOSED';
 }
@@ -186,4 +222,7 @@ export interface CustomerItem {
   email: string | null;
   storeCreditQar?: number;
   tag?: string;
+  isCodBlocked?: boolean;
+  codRefusalCount?: number;
+  blockReason?: string | null;
 }

@@ -9,6 +9,8 @@ import {
   Gift,
   Plus,
   Send,
+  Sparkles,
+  Loader2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -133,6 +135,11 @@ export function CreatePoModal({
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [scanningAi, setScanningAi] = useState(false);
+  const [aiStatusMsg, setAiStatusMsg] = useState<string | null>(null);
+  const [unmatchedOcrRows, setUnmatchedOcrRows] = useState<
+    { rawDescription: string; power: string; quantity: number; unitCostQar: number }[]
+  >([]);
 
   const activeSupplier = useMemo(
     () => suppliers.find((s) => s.id === supplierId) || null,
@@ -351,6 +358,104 @@ export function CreatePoModal({
   );
   const totalUnits = useMemo(() => lines.reduce((s, l) => s + l.orderedQuantity, 0), [lines]);
 
+  const handleAiScanFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (fileList.length === 0) return;
+
+    setScanningAi(true);
+    setErrorMsg(null);
+    setAiStatusMsg(`Analyzing ${fileList.length} invoice file(s) with Gemini Vision AI...`);
+    setUnmatchedOcrRows([]);
+
+    try {
+      const filesPayload = await Promise.all(
+        fileList.slice(0, 6).map(
+          (file) =>
+            new Promise<{ mimeType: string; base64Data: string }>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () =>
+                resolve({
+                  mimeType: file.type || 'image/jpeg',
+                  base64Data: String(reader.result || ''),
+                });
+              reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+              reader.readAsDataURL(file);
+            })
+        )
+      );
+
+      const res = await fetch('/api/purchases/ocr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: filesPayload }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.parsed) {
+        throw new Error(json.error || 'AI invoice extraction failed.');
+      }
+
+      const parsed = json.parsed;
+      if (parsed.supplierName) {
+        const needle = String(parsed.supplierName).toLowerCase();
+        const matchSup = suppliers.find(
+          (s) => s.name.toLowerCase().includes(needle) || needle.includes(s.name.toLowerCase())
+        );
+        if (matchSup) setSupplierId(matchSup.id);
+      }
+      if (parsed.invoiceNumber) setSupplierInvoiceNumber(String(parsed.invoiceNumber));
+      if (parsed.currency && CURRENCIES[String(parsed.currency).toUpperCase()]) {
+        const cur = String(parsed.currency).toUpperCase();
+        setCurrency(cur);
+        setExchangeRate(String(CURRENCIES[cur] || 1));
+      }
+
+      const newDrafts: DraftLine[] = [];
+      const unmatched: { rawDescription: string; power: string; quantity: number; unitCostQar: number }[] = [];
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const it of (parsed.items || []) as any[]) {
+        if (it.isCatalogMatched && it.matchedProductId) {
+          const prod = products.find((p) => p.id === it.matchedProductId);
+          newDrafts.push({
+            localKey: `ocr-${it.matchedProductId}-${Date.now()}-${newDrafts.length}`,
+            productId: it.matchedProductId,
+            productTitle: it.matchedProductTitle || prod?.titleEn || it.rawDescription,
+            sku: it.matchedSku || prod?.sku || null,
+            power: it.power || null,
+            cylinder: it.cylinder || null,
+            axis: it.axis ?? null,
+            isFoc: false,
+            orderedQuantity: Math.max(1, Math.round(Number(it.quantity || 1))),
+            receivedQuantity: 0,
+            unitCostOriginal: Number(it.unitCostQar || 0),
+            unitCostQar: Number(it.unitCostQar || 0),
+          });
+        } else {
+          unmatched.push({
+            rawDescription: String(it.rawDescription || 'Unknown item'),
+            power: String(it.power || 'Plano (0.00)'),
+            quantity: Math.max(1, Math.round(Number(it.quantity || 1))),
+            unitCostQar: Number(it.unitCostQar || 0),
+          });
+        }
+      }
+
+      if (newDrafts.length > 0) setLines(newDrafts);
+      setUnmatchedOcrRows(unmatched);
+      setAiStatusMsg(
+        `AI (${json.modelUsed || 'Gemini'}) matched ${newDrafts.length} catalog item(s)` +
+          (unmatched.length > 0 ? ` · ${unmatched.length} unmatched item(s) need manual selection` : '') +
+          (parsed.isMathVerified ? ' · Totals Verified' : '')
+      );
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to scan invoice with AI');
+      setAiStatusMsg(null);
+    } finally {
+      setScanningAi(false);
+    }
+  };
+
   const handleSubmit = async (targetStatus: 'DRAFT' | 'ORDERED') => {
     setErrorMsg(null);
     if (!supplierId) {
@@ -413,7 +518,7 @@ export function CreatePoModal({
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <FileText className="w-4 h-4 text-blue-600" />
@@ -423,16 +528,45 @@ export function CreatePoModal({
               Issue a multi-currency or QAR supplier order with optical specs and separate Free of Charge (FOC) rows.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {!editingPo && (
+              <label className="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition shadow-2xs">
+                {scanningAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                <span>{scanningAi ? 'Scanning AI...' : 'Scan Invoice with AI'}</span>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  multiple
+                  disabled={scanningAi}
+                  onChange={handleAiScanFiles}
+                  className="hidden"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {aiStatusMsg && (
+            <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-medium space-y-1">
+              <div className="flex items-center gap-2 font-bold">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{aiStatusMsg}</span>
+              </div>
+              {unmatchedOcrRows.length > 0 && (
+                <div className="text-[11px] text-indigo-700 pl-5">
+                  Unmatched OCR lines: {unmatchedOcrRows.map((u) => `${u.rawDescription} (${u.power} x${u.quantity} @ ${u.unitCostQar})`).join(' · ')}
+                </div>
+              )}
+            </div>
+          )}
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />

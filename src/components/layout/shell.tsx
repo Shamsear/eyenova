@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './sidebar';
@@ -36,19 +36,81 @@ export function Shell({ title, subtitle, children }: ShellProps) {
     isLoggedIn,
     isStationLocked,
     user,
+    shift,
+    autoLockMinutes,
+    setAutoLockMinutes,
+    setUser,
+    setStore,
     isAdmin,
+    isStaff,
     lockStation,
     toggleCommandPalette,
     toggleFullscreen,
   } = useSessionStore();
-  const { toast, hideToast } = usePosStore();
+  const { toast, hideToast, isTestMode, setShiftModalOpen } = usePosStore();
+  const lastActivityRef = useRef<number>(Date.now());
+
+  // Sync client session against server HttpOnly cookie on mount
+  useEffect(() => {
+    if (!mounted || !isLoggedIn || isStationLocked) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (cancelled) return;
+        if (!res.ok) {
+          lockStation('SESSION_EXPIRED');
+          return;
+        }
+        const data = await res.json();
+        if (data?.authenticated) {
+          if (typeof data.autoLockMinutes === 'number') {
+            setAutoLockMinutes(data.autoLockMinutes);
+          }
+          if (data.user) setUser(data.user);
+          if (data.store) setStore(data.store);
+        }
+      } catch {
+        // Ignore transient network check errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mounted, isLoggedIn, isStationLocked, lockStation, setAutoLockMinutes, setUser, setStore]);
+
+  const unlocked = mounted && isLoggedIn && !isStationLocked;
+
+  // Inactivity Auto-Lock timer matching POS MainWindow.xaml.cs
+  useEffect(() => {
+    if (!unlocked || autoLockMinutes <= 0) return;
+
+    const resetTimer = () => {
+      lastActivityRef.current = Date.now();
+    };
+    resetTimer();
+
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+
+    const interval = setInterval(() => {
+      const elapsedMs = Date.now() - lastActivityRef.current;
+      if (elapsedMs >= autoLockMinutes * 60 * 1000) {
+        lockStation('AUTO_LOCK');
+      }
+    }, 15000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer));
+      clearInterval(interval);
+    };
+  }, [unlocked, autoLockMinutes, lockStation]);
 
   const isRestrictedRoute = ADMIN_ONLY_ROUTES.some(
     (route) => pathname === route || pathname?.startsWith(route + '/')
   );
   const userIsAdmin = mounted && user ? isAdmin() : true;
   const isBlocked = mounted && isRestrictedRoute && !userIsAdmin;
-  const unlocked = mounted && isLoggedIn && !isStationLocked;
 
   // Global workspace navigation shortcuts (Ctrl+1..0, Ctrl+K, F11) across all routes
   useHotkeys({
@@ -101,7 +163,7 @@ export function Shell({ title, subtitle, children }: ShellProps) {
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
                   <button
                     type="button"
-                    onClick={lockStation}
+                    onClick={() => lockStation('LOCK')}
                     className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 bg-stone-900 text-stone-50 rounded-lg text-xs font-medium hover:bg-stone-800 transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <KeyRound size={13} />
@@ -121,6 +183,36 @@ export function Shell({ title, subtitle, children }: ShellProps) {
           ) : (
             children
           )}
+
+          {/* Mandatory Staff Shift Lock Overlay on POS route when staff has no open register shift */}
+          {mounted &&
+            unlocked &&
+            !userIsAdmin &&
+            isStaff() &&
+            !shift &&
+            !isTestMode &&
+            (pathname === '/pos' || pathname === '/') && (
+              <div className="absolute inset-0 z-30 bg-stone-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl border border-stone-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 mx-auto">
+                    <ShieldAlert size={24} />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-sm font-semibold text-stone-900">Register Shift Required</h2>
+                    <p className="text-xs text-stone-500">
+                      Staff operators must declare an opening cash drawer float before ringing up POS sales.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShiftModalOpen(true)}
+                    className="w-full min-h-[44px] px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer shadow-xs"
+                  >
+                    Declare Opening Float &amp; Open Shift
+                  </button>
+                </div>
+              </div>
+            )}
         </main>
 
         {/* Mobile Bottom Tab Bar (< 768px) */}

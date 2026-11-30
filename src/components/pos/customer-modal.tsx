@@ -2,17 +2,41 @@
 
 import React, { useState, useEffect } from 'react';
 import { usePosStore } from '@/stores/pos-store';
-import { CustomerItem } from '@/lib/types';
+import { CustomerItem, CustomerRxItem, ProductItem } from '@/lib/types';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-import { User, Phone, Mail, Search, UserPlus, Check, Loader2 } from 'lucide-react';
+import { User, Phone, Mail, Search, UserPlus, Check, Loader2, Eye, RotateCcw, ShieldAlert } from 'lucide-react';
 import { AnimatedQar } from '@/components/shared/animated-number';
 
 export function CustomerModal() {
-  const { isCustomerModalOpen, setCustomerModalOpen, setCustomer, showToast } = usePosStore();
+  const {
+    isCustomerModalOpen,
+    setCustomerModalOpen,
+    setCustomer,
+    selectedLineId,
+    lines,
+    updateLineSpecs,
+    addLine,
+    showToast,
+  } = usePosStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<CustomerItem[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const [inspectedCustomer, setInspectedCustomer] = useState<CustomerItem | null>(null);
+  const [customerRxList, setCustomerRxList] = useState<CustomerRxItem[]>([]);
+  const [lastOrderItems, setLastOrderItems] = useState<
+    {
+      productId: string;
+      power: number | null;
+      cylinder: number | null;
+      axis: number | null;
+      isPlano: boolean;
+      quantity: number;
+      product: ProductItem | null;
+    }[]
+  >([]);
+  const [loadingDetails, setLoadingDetails] = useState(false);
 
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [newName, setNewName] = useState('');
@@ -56,6 +80,66 @@ export function CustomerModal() {
       storeCreditQar: cust.storeCreditQar || 0,
     });
     showToast('Customer Selected', `${cust.fullName || cust.phone} attached`, true);
+    setCustomerModalOpen(false);
+  };
+
+  const handleInspectCustomer = async (cust: CustomerItem) => {
+    setInspectedCustomer(cust);
+    setLoadingDetails(true);
+    try {
+      const res = await fetch(`/api/customers?detailId=${encodeURIComponent(cust.id)}`);
+      if (res.ok) {
+        const d = await res.json();
+        setCustomerRxList(d.rxHistory || []);
+        setLastOrderItems(d.lastOrderItems || []);
+      }
+    } catch {} finally {
+      setLoadingDetails(false);
+    }
+  };
+
+  const handleApplyRx = (rx: CustomerRxItem) => {
+    const targetLine = lines.find((l) => l.lineId === selectedLineId) || lines[0];
+    if (!targetLine) {
+      showToast('No Cart Item', 'Add a lens product to cart first, then apply Rx.', false);
+      return;
+    }
+    const sph = targetLine.eye === 'OS' ? rx.osSphere : rx.odSphere ?? rx.osSphere;
+    const cyl = targetLine.eye === 'OS' ? rx.osCyl : rx.odCyl ?? rx.osCyl;
+    const ax = targetLine.eye === 'OS' ? rx.osAxis : rx.odAxis ?? rx.osAxis;
+    const isPlano = sph === null || sph === 0;
+    updateLineSpecs(targetLine.lineId, {
+      isPlano,
+      power: isPlano ? '0.00' : (sph > 0 ? `+${sph.toFixed(2)}` : sph.toFixed(2)),
+      cylinder: cyl !== null ? (cyl > 0 ? `+${cyl.toFixed(2)}` : cyl.toFixed(2)) : null,
+      axis: ax ?? null,
+    });
+    showToast('Prescription Applied', `Updated ${targetLine.titleEn} from saved Rx`, true);
+  };
+
+  const handleRepeatLastOrder = () => {
+    if (!inspectedCustomer || lastOrderItems.length === 0) return;
+    setCustomer({
+      id: inspectedCustomer.id,
+      name: inspectedCustomer.fullName || 'Customer',
+      phone: inspectedCustomer.phone,
+      email: inspectedCustomer.email || '',
+      storeCreditQar: inspectedCustomer.storeCreditQar || 0,
+    });
+    let added = 0;
+    for (const item of lastOrderItems) {
+      if (item.product) {
+        addLine(item.product, {
+          quantity: item.quantity,
+          isPlano: item.isPlano,
+          power: item.power !== null ? (item.power > 0 ? `+${item.power.toFixed(2)}` : item.power.toFixed(2)) : '0.00',
+          cylinder: item.cylinder !== null ? (item.cylinder > 0 ? `+${item.cylinder.toFixed(2)}` : item.cylinder.toFixed(2)) : null,
+          axis: item.axis,
+        });
+        added++;
+      }
+    }
+    showToast('Last Order Loaded', `Added ${added} item(s) for ${inspectedCustomer.fullName || inspectedCustomer.phone}`, true);
     setCustomerModalOpen(false);
   };
 
@@ -183,15 +267,22 @@ export function CustomerModal() {
                 </div>
               ) : (
                 results.map((c) => (
-                  <button
+                  <div
                     key={c.id}
-                    type="button"
-                    onClick={() => handleSelect(c)}
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-stone-200 hover:border-teal-700 hover:bg-teal-50/30 text-left flex items-center justify-between gap-2 transition cursor-pointer group min-w-0"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 hover:border-teal-700 hover:bg-teal-50/30 flex items-center justify-between gap-2 transition min-w-0"
                   >
-                    <div className="truncate min-w-0">
-                      <div className="font-semibold text-xs text-stone-900 truncate">
-                        {c.fullName || 'Customer'}
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(c)}
+                      className="flex-1 text-left min-w-0 cursor-pointer"
+                    >
+                      <div className="font-semibold text-xs text-stone-900 truncate flex items-center gap-1.5">
+                        <span className="truncate">{c.fullName || 'Customer'}</span>
+                        {c.isCodBlocked && (
+                          <span className="text-[9px] font-mono bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0">
+                            <ShieldAlert size={9} /> COD Blocked
+                          </span>
+                        )}
                       </div>
                       <div className="text-[10px] text-stone-500 flex items-center gap-2 mt-0.5 font-mono truncate">
                         <span className="flex items-center gap-1">
@@ -203,22 +294,74 @@ export function CustomerModal() {
                           </span>
                         )}
                       </div>
-                    </div>
+                    </button>
 
-                    {c.storeCreditQar && c.storeCreditQar > 0 ? (
-                      <span className="text-[10px] font-mono font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md shrink-0 flex items-center gap-1">
-                        <span>Credit:</span>
-                        <AnimatedQar value={c.storeCreditQar} />
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-mono text-stone-400 group-hover:text-teal-700 shrink-0">
-                        Select
-                      </span>
-                    )}
-                  </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {c.storeCreditQar && c.storeCreditQar > 0 ? (
+                        <span className="text-[10px] font-mono font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                          <span>Credit:</span>
+                          <AnimatedQar value={c.storeCreditQar} />
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => handleInspectCustomer(c)}
+                        title="View Optical Rx & Repeat Last Order"
+                        className="h-7 px-2 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-[10px] font-mono text-stone-700 cursor-pointer flex items-center gap-1"
+                      >
+                        <Eye size={11} /> Rx / History
+                      </button>
+                    </div>
+                  </div>
                 ))
               )}
             </div>
+
+            {inspectedCustomer && (
+              <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-stone-900">
+                    {inspectedCustomer.fullName || inspectedCustomer.phone} — Optical Profile
+                  </span>
+                  {lastOrderItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleRepeatLastOrder}
+                      className="h-7 px-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw size={11} /> Repeat Last Order ({lastOrderItems.length})
+                    </button>
+                  )}
+                </div>
+                {loadingDetails ? (
+                  <div className="text-[11px] text-stone-400">Loading optical Rx...</div>
+                ) : customerRxList.length === 0 ? (
+                  <div className="text-[11px] text-stone-400">No saved optical prescriptions on file.</div>
+                ) : (
+                  <div className="space-y-1.5 max-h-28 overflow-y-auto">
+                    {customerRxList.slice(0, 3).map((rx) => (
+                      <div
+                        key={rx.id}
+                        className="p-2 bg-white border border-stone-200 rounded-lg flex items-center justify-between gap-2 text-[10px] font-mono"
+                      >
+                        <div className="truncate">
+                          <span>OD: {rx.odSphere ?? '—'}/{rx.odCyl ?? '—'}/{rx.odAxis ?? '—'}</span>
+                          <span className="mx-1.5 text-stone-300">|</span>
+                          <span>OS: {rx.osSphere ?? '—'}/{rx.osCyl ?? '—'}/{rx.osAxis ?? '—'}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyRx(rx)}
+                          className="px-2 py-1 rounded bg-stone-900 text-white text-[10px] cursor-pointer shrink-0"
+                        >
+                          Apply Rx
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <form onSubmit={handleCreateCustomer} className="space-y-3">

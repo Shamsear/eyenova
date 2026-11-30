@@ -44,6 +44,8 @@ interface AggregatorSettlementModalProps {
   onClose: () => void;
   invoices: InvoiceItem[];
   onSettlementSuccess: () => void;
+  initialPlatform?: 'SNOONU' | 'TALABAT' | 'RAFEEQ';
+  focusInvoiceId?: string | null;
 }
 
 interface BillAmountState {
@@ -97,11 +99,19 @@ export function AggregatorSettlementModal({
   onClose,
   invoices,
   onSettlementSuccess,
+  initialPlatform = 'SNOONU',
+  focusInvoiceId = null,
 }: AggregatorSettlementModalProps) {
-  const [platform, setPlatform] = useState<'SNOONU' | 'TALABAT' | 'RAFEEQ'>('SNOONU');
+  const [platform, setPlatform] = useState<'SNOONU' | 'TALABAT' | 'RAFEEQ'>(initialPlatform);
   const [fetchedInvoices, setFetchedInvoices] = useState<InvoiceItem[] | null>(null);
   const [fetchRevision, setFetchRevision] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initialPlatform) {
+      setPlatform(initialPlatform);
+    }
+  }, [isOpen, initialPlatform]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -135,8 +145,9 @@ export function AggregatorSettlementModal({
     >
       {isOpen && (
         <AggregatorSettlementInner
-          key={`${platform}-${fetchRevision}`}
+          key={`${platform}-${focusInvoiceId || 'ALL'}-${fetchRevision}`}
           platform={platform}
+          focusInvoiceId={focusInvoiceId}
           onPlatformChange={setPlatform}
           activeInvoices={activeInvoices}
           onClose={onClose}
@@ -151,6 +162,7 @@ export function AggregatorSettlementModal({
 
 interface AggregatorSettlementInnerProps {
   platform: 'SNOONU' | 'TALABAT' | 'RAFEEQ';
+  focusInvoiceId?: string | null;
   onPlatformChange: (p: 'SNOONU' | 'TALABAT' | 'RAFEEQ') => void;
   activeInvoices: InvoiceItem[];
   onClose: () => void;
@@ -161,6 +173,7 @@ interface AggregatorSettlementInnerProps {
 
 function AggregatorSettlementInner({
   platform,
+  focusInvoiceId,
   onPlatformChange,
   activeInvoices,
   onClose,
@@ -172,7 +185,15 @@ function AggregatorSettlementInner({
     (inv) => inv.status === 'PENDING_SETTLEMENT' && inv.channel?.toUpperCase() === platform
   );
 
-  const [initialData] = useState(() => buildInitialPlatformData(platformBills, platform));
+  const [initialData] = useState(() => {
+    const base = buildInitialPlatformData(platformBills, platform);
+    if (focusInvoiceId && platformBills.some((b) => b.id === focusInvoiceId)) {
+      const target = platformBills.find((b) => b.id === focusInvoiceId);
+      base.allIds = new Set([focusInvoiceId]);
+      base.netReceivedTotal = target ? target.totalQar.toFixed(2) : base.netReceivedTotal;
+    }
+    return base;
+  });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => initialData.allIds);
   const [billStates, setBillStates] = useState<Record<string, BillAmountState>>(() => initialData.newStates);
   const [netReceivedTotal, setNetReceivedTotal] = useState<string>(() => initialData.netReceivedTotal);

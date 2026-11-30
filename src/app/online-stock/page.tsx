@@ -50,7 +50,7 @@ export default function OnlineStockPage() {
   const [products, setProducts] = useState<ProductEntry[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<ProductEntry | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<'ALL' | 'TORIC' | 'MULTIFOCAL' | 'SPHERICAL' | 'COLOR'>('ALL');
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | 'TORIC' | 'MULTIFOCAL' | 'SPHERICAL' | 'COLOR' | 'SOLUTION'>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
 
   // Active / OOS toggles for selected product
@@ -162,11 +162,13 @@ export default function OnlineStockPage() {
         case 'TORIC':
           return title.includes('astigmatism') || title.includes('toric') || tags.includes('toric') || pType.includes('toric');
         case 'MULTIFOCAL':
-          return title.includes('multifocal') || title.includes('presbyopia') || tags.includes('multifocal');
+          return title.includes('multifocal') || title.includes('presbyopia') || tags.includes('multifocal') || pType.includes('multifocal');
         case 'SPHERICAL':
           return !title.includes('astigmatism') && !title.includes('toric') && !title.includes('multifocal') && !pType.includes('solution');
         case 'COLOR':
           return title.includes('color') || title.includes('colour') || tags.includes('color') || pType.includes('color');
+        case 'SOLUTION':
+          return pType.includes('solution') || title.includes('solution') || tags.includes('solution') || pType.includes('accessory');
         default:
           return true;
       }
@@ -411,7 +413,7 @@ export default function OnlineStockPage() {
 
             {/* Filter Chips - strictly single line horizontal */}
             <div className="flex items-center gap-1 pb-2 overflow-x-auto shrink-0 scrollbar-none">
-              {(['ALL', 'TORIC', 'MULTIFOCAL', 'SPHERICAL', 'COLOR'] as const).map((cat) => (
+              {(['ALL', 'TORIC', 'MULTIFOCAL', 'SPHERICAL', 'COLOR', 'SOLUTION'] as const).map((cat) => (
                 <button
                   key={cat}
                   onClick={() => {

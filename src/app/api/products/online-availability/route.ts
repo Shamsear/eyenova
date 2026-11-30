@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin, requireSession, writeAuditLog } from '@/lib/server-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,9 @@ const ALL_SPHERES = [
 
 
 export async function GET(req: NextRequest) {
+  const auth = await requireSession();
+  if (!auth.session) return auth.errorResponse;
+
   try {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get('productId');
@@ -112,6 +116,9 @@ function productTypeSelection() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin();
+  if (!auth.session) return auth.errorResponse;
+
   try {
     const body = await req.json();
     const { productId, oosPowers = [], oosCyls = [], oosAxes = [], oosAdds = [] } = body;
@@ -289,6 +296,16 @@ export async function POST(req: NextRequest) {
         shopifyMessage = 'Saved locally to database. (Shopify sync skipped)';
       }
     }
+
+    await writeAuditLog(prisma, {
+      action: 'ONLINE_AVAILABILITY_UPDATED',
+      userId: auth.session.userId,
+      cashierName: auth.session.fullName,
+      storeId: auth.session.activeStoreId,
+      entityType: 'PRODUCT',
+      entityId: product.id,
+      details: `Updated online availability for '${product.titleEn}' (${oosPowers.length} OOS spheres, Shopify synced: ${shopifySynced})`,
+    });
 
     return NextResponse.json({
       success: true,

@@ -252,6 +252,9 @@ export default function SalesChannelsPage() {
       target = target.filter((o) => o.channelKey === 'IN_STORE_POS');
     } else if (selectedTab === 'SNOONU') {
       target = target.filter((o) => ['SNOONU', 'TALABAT', 'RAFEEQ'].includes(o.channelKey));
+      if (aggPlatform !== 'ALL') {
+        target = target.filter((o) => o.channelKey === aggPlatform);
+      }
     } else if (selectedTab === 'ONLINE') {
       target = target.filter((o) => ['SHOPIFY', 'WEBSITE', 'WHATSAPP', 'ONLINE_OTHER'].includes(o.channelKey));
       if (onlinePlatform !== 'ALL') {
@@ -306,7 +309,7 @@ export default function SalesChannelsPage() {
       pendingCogs,
       pendingMargin: pendingGross > 0 ? Math.round(((pendingGross - pendingCogs) / pendingGross) * 1000) / 10 : 0
     };
-  }, [allOrders, selectedTab]);
+  }, [allOrders, selectedTab, aggPlatform, onlinePlatform]);
 
   const exportCsv = () => {
     if (!filteredOrders.length) return;
@@ -992,8 +995,11 @@ export default function SalesChannelsPage() {
         {/* ==================== TAB 5: TOP PRODUCTS MARGINS ==================== */}
         {selectedTab === 'PRODUCTS' && (
           <div className="bg-white rounded-xl border border-stone-200 overflow-hidden shadow-2xs">
-            <div className="p-3 border-b border-stone-200 bg-stone-50/60">
-              <h3 className="text-xs font-bold text-stone-800">TOP OPTICAL PRODUCTS RANKED BY NET PROFIT</h3>
+            <div className="p-3 border-b border-stone-200 bg-stone-50/60 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-stone-800">TOP OPTICAL PRODUCTS RANKED BY MARGIN &amp; PROFIT</h3>
+              <span className="text-[11px] font-mono font-semibold text-stone-500">
+                {topProducts.filter((p) => !search.trim() || p.productTitle.toLowerCase().includes(search.toLowerCase()) || p.brandName.toLowerCase().includes(search.toLowerCase())).length} Products
+              </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-xs">
@@ -1011,7 +1017,13 @@ export default function SalesChannelsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {topProducts.map((p) => (
+                  {topProducts
+                    .filter((p) => {
+                      if (!search.trim()) return true;
+                      const q = search.toLowerCase();
+                      return p.productTitle.toLowerCase().includes(q) || p.brandName.toLowerCase().includes(q);
+                    })
+                    .map((p) => (
                     <tr key={p.productId} className="hover:bg-stone-50/80">
                       <td className="py-3 px-3 font-bold text-stone-900">{p.productTitle}</td>
                       <td className="py-3 px-3 font-semibold text-stone-600">{p.brandName}</td>

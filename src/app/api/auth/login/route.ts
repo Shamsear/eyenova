@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyPin, getUserInitials, getRoleBadge } from '@/lib/auth';
+import {
+  verifyPinWithUpgrade,
+  hashPin,
+  getUserInitials,
+  getRoleBadge,
+  isAdminRole,
+  isSuperAdminRole,
+} from '@/lib/auth';
+import { attachSessionCookie, writeAuditLog } from '@/lib/server-auth';
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,7 +18,7 @@ export async function POST(req: NextRequest) {
     if (!userId) {
       return NextResponse.json({ error: 'Please select an operator profile' }, { status: 400 });
     }
-    if (!pinCode) {
+    if (!pinCode || !String(pinCode).trim()) {
       return NextResponse.json({ error: 'Please enter your security PIN code' }, { status: 400 });
     }
 
@@ -22,7 +30,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User account not found or inactive' }, { status: 404 });
     }
 
-    // Check server-side lockout
+    // Server-side persistent lockout check
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
       const remainingSec = Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000));
       return NextResponse.json(
@@ -31,17 +39,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify PIN
-    const isValid = verifyPin(pinCode, user.pinCode);
+    // Verify PIN (strict: zero master bypass)
+    const { valid, needsUpgrade } = verifyPinWithUpgrade(String(pinCode), user.pinCode);
 
-    if (!isValid) {
+    if (!valid) {
       const newAttempts = (user.failedAttempts || 0) + 1;
+      const maxAllowed = isAdminRole(user.role) ? 3 : 5;
       let lockedUntil: Date | null = null;
-      let errorMsg = `Invalid PIN code. Attempt ${newAttempts} of 5.`;
+      let errorMsg = `Invalid PIN code. Attempt ${newAttempts} of ${maxAllowed}.`;
 
-      if (newAttempts >= 5) {
-        lockedUntil = new Date(Date.now() + 60 * 1000); // 60s lockout
-        errorMsg = 'Too many failed attempts. Terminal locked for 60s.';
+      if (newAttempts >= maxAllowed) {
+        lockedUntil = new Date(Date.now() + 60 * 1000);
+        errorMsg = 'Too many failed attempts. Account locked server-side for 60s.';
       }
 
       await prisma.userAccount.update({
@@ -52,62 +61,59 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // Audit log failed attempt
-      try {
-        await prisma.auditLog.create({
-          data: {
-            id: `AUDIT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-            action: 'LOGIN_FAILED',
-            userId: user.id,
-            cashierName: user.fullName,
-            storeId: storeId || user.storeId || 'STORE-MAIN',
-            details: `Failed PIN attempt #${newAttempts} for user ${user.fullName}`,
-            timestamp: new Date(),
-          },
-        });
-      } catch (logErr) {
-        console.warn('Audit log write error:', logErr);
-      }
+      await writeAuditLog(prisma, {
+        action: 'LOGIN_FAILED',
+        userId: user.id,
+        cashierName: user.fullName,
+        storeId: storeId || user.storeId || 'STORE-MAIN',
+        entityType: 'UserAccount',
+        entityId: user.id,
+        details: `Failed PIN attempt #${newAttempts}/${maxAllowed} for user ${user.fullName}`,
+      });
 
-      return NextResponse.json({ error: errorMsg, failedAttempts: newAttempts }, { status: 401 });
+      return NextResponse.json({ error: errorMsg, failedAttempts: newAttempts, maxAllowed }, { status: 401 });
     }
 
-    // Reset failed attempts upon successful login
+    // Reset lockout & auto-upgrade legacy plaintext/unpeppered PIN to peppered PBKDF2
+    const updateData: { failedAttempts: number; lockedUntil: null; pinCode?: string } = {
+      failedAttempts: 0,
+      lockedUntil: null,
+    };
+    if (needsUpgrade) {
+      try {
+        updateData.pinCode = hashPin(String(pinCode));
+      } catch (upgradeErr) {
+        console.warn('[Auth] Failed to auto-upgrade PIN hash:', upgradeErr);
+      }
+    }
+
     await prisma.userAccount.update({
       where: { id: userId },
-      data: {
-        failedAttempts: 0,
-        lockedUntil: null,
-      },
+      data: updateData,
     });
 
-    // Fetch store info
-    const resolvedStoreId = user.role === 'SUPER_ADMIN' ? storeId || 'STORE-MAIN' : user.storeId || storeId || 'STORE-MAIN';
+    // Resolve active branch store (SUPER_ADMIN has global null userStoreId but still binds active terminal store context)
+    const isSuper = isSuperAdminRole(user.role);
+    const resolvedStoreId = isSuper ? storeId || 'STORE-MAIN' : user.storeId || storeId || 'STORE-MAIN';
     let store = await prisma.store.findUnique({
       where: { id: resolvedStoreId },
     });
     if (!store) {
       store = await prisma.store.findFirst({ where: { isActive: true } });
     }
+    const activeStoreId = store?.id || resolvedStoreId;
 
-    // Audit log successful login
-    try {
-      await prisma.auditLog.create({
-        data: {
-          id: `AUDIT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          action: 'LOGIN_SUCCESS',
-          userId: user.id,
-          cashierName: user.fullName,
-          storeId: store?.id || 'STORE-MAIN',
-          details: `Staff ${user.fullName} unlocked station at ${store?.name || '02 Mall, Al Kheesa'}`,
-          timestamp: new Date(),
-        },
-      });
-    } catch (logErr) {
-      console.warn('Audit log write error:', logErr);
-    }
+    await writeAuditLog(prisma, {
+      action: 'LOGIN_SUCCESS',
+      userId: user.id,
+      cashierName: user.fullName,
+      storeId: isSuper ? null : activeStoreId,
+      entityType: 'UserAccount',
+      entityId: user.id,
+      details: `Staff ${user.fullName} (${user.role}) unlocked station at ${store?.name || '02 Mall, Al Kheesa'}`,
+    });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       user: {
         id: user.id,
@@ -116,8 +122,8 @@ export async function POST(req: NextRequest) {
         role: user.role,
         roleBadge: getRoleBadge(user.role),
         initials: getUserInitials(user.fullName),
-        storeId: user.storeId,
-        storeName: store?.name || '02 Mall, Al Kheesa',
+        storeId: isSuper ? null : user.storeId,
+        storeName: isSuper ? 'All Stores (Enterprise)' : store?.name || '02 Mall, Al Kheesa',
       },
       store: store
         ? {
@@ -130,8 +136,20 @@ export async function POST(req: NextRequest) {
           }
         : null,
     });
-  } catch (error: any) {
+
+    attachSessionCookie(response, {
+      userId: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+      userStoreId: isSuper ? null : user.storeId,
+      activeStoreId,
+    });
+
+    return response;
+  } catch (error: unknown) {
     console.error('Error logging in:', error);
-    return NextResponse.json({ error: error.message || 'Login failed' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Login failed';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

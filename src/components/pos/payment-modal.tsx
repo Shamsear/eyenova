@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePosStore } from '@/stores/pos-store';
 import { useSessionStore } from '@/stores/session-store';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
+import { broadcastCustomerDisplay } from '@/lib/customer-display-sync';
 import { formatQar, formatOpticalSpecs, formatInvoiceNumber } from '@/lib/utils';
 import {
   CreditCard,
@@ -15,6 +16,7 @@ import {
   AlertTriangle,
   Truck,
   ArrowLeftRight,
+  UserCheck,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { AnimatedQar, AnimatedCount } from '@/components/shared/animated-number';
@@ -26,6 +28,7 @@ type PaymentMethodType =
   | 'CARD'
   | 'SPLIT'
   | 'STORE_CREDIT'
+  | 'CASH_ON_DELIVERY'
   | 'SNOONU'
   | 'TALABAT'
   | 'RAFEEQ';
@@ -53,6 +56,12 @@ function PaymentModalBody({
     discountAmount,
     deliveryFee,
     taxRate,
+    isTestMode,
+    editingOrderId,
+    editingInvoiceId,
+    editingInvoiceNumber,
+    getSubtotal,
+    getDiscountTotal,
     clearCart,
     setReceiptModalOpen,
     showToast,
@@ -61,6 +70,13 @@ function PaymentModalBody({
   const { user, store, shift } = useSessionStore();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(initialMethod);
+  const [salespersonName, setSalespersonName] = useState<string>(user?.fullName || 'Cashier');
+  const [staffOptions, setStaffOptions] = useState<string[]>(user?.fullName ? [user.fullName] : []);
+  const [commissionRates, setCommissionRates] = useState<Record<string, number>>({
+    TALABAT: 20,
+    SNOONU: 18,
+    RAFEEQ: 15,
+  });
   const [cashTendered, setCashTendered] = useState<string>(
     grandTotal > 0 ? grandTotal.toFixed(2) : ''
   );
@@ -74,7 +90,66 @@ function PaymentModalBody({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  useEffect(() => {
+    let ignore = false;
+    (async () => {
+      try {
+        const [uRes, sRes] = await Promise.all([
+          fetch('/api/auth/users'),
+          fetch('/api/settings'),
+        ]);
+        if (!ignore && uRes.ok) {
+          const ud = await uRes.json();
+          const names = (ud.users || []).map((u: { fullName: string }) => u.fullName).filter(Boolean);
+          if (names.length > 0) setStaffOptions(Array.from(new Set(names)));
+        }
+        if (!ignore && sRes.ok) {
+          const sd = await sRes.json();
+          if (sd.aggregatorCommissions) {
+            setCommissionRates({
+              TALABAT: Number(sd.aggregatorCommissions.talabat ?? 20),
+              SNOONU: Number(sd.aggregatorCommissions.snoonu ?? 18),
+              RAFEEQ: Number(sd.aggregatorCommissions.rafeeq ?? 15),
+            });
+          }
+        }
+      } catch {}
+    })();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    broadcastCustomerDisplay({
+      phase: 'PAYMENT_PROMPT',
+      updatedAt: Date.now(),
+      customerName: customerName || 'Walk-in Customer',
+      orderChannel,
+      lines,
+      subtotal: getSubtotal(),
+      discount: getDiscountTotal(),
+      deliveryFee,
+      grandTotal,
+      paymentMethod,
+      isTestMode,
+    });
+  }, [
+    customerName,
+    orderChannel,
+    lines,
+    deliveryFee,
+    grandTotal,
+    paymentMethod,
+    isTestMode,
+    getSubtotal,
+    getDiscountTotal,
+  ]);
+
   const isAggregatorPayment = ['TALABAT', 'SNOONU', 'RAFEEQ'].includes(paymentMethod);
+  const aggCommPct = isAggregatorPayment ? commissionRates[paymentMethod] ?? 18 : 0;
+  const aggEstFee = Math.round(((grandTotal * aggCommPct) / 100) * 100) / 100;
+  const aggEstNet = Math.max(0, Math.round((grandTotal - aggEstFee) * 100) / 100);
 
   const cashVal = parseFloat(cashTendered) || 0;
   const changeDue = Math.max(0, Math.round((cashVal - grandTotal) * 100) / 100);
@@ -154,9 +229,13 @@ function PaymentModalBody({
           deliveryFee,
           taxRate,
           cashierName: user?.fullName || 'Cashier',
+          salespersonName: salespersonName || user?.fullName || 'Cashier',
           storeId: store?.id || 'STORE-MAIN',
           shiftId: shift?.id,
           notes,
+          isTestMode,
+          editOrderId: editingOrderId,
+          editInvoiceId: editingInvoiceId,
         }),
       });
 
@@ -165,6 +244,23 @@ function PaymentModalBody({
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Checkout failed');
       }
+
+      broadcastCustomerDisplay({
+        phase: 'SALE_COMPLETED',
+        updatedAt: Date.now(),
+        customerName: customerName || 'Walk-in Customer',
+        orderChannel,
+        lines,
+        subtotal: getSubtotal(),
+        discount: getDiscountTotal(),
+        deliveryFee,
+        grandTotal,
+        paymentMethod,
+        invoiceNumber: data.invoice?.invoiceNumber,
+        cashTendered: paymentMethod === 'CASH' ? cashVal : undefined,
+        changeDue: paymentMethod === 'CASH' ? changeDue : undefined,
+        isTestMode,
+      });
 
       try {
         confetti({
@@ -175,9 +271,23 @@ function PaymentModalBody({
       } catch {}
 
       showToast(
-        isAggregatorPayment ? 'Platform Sale Billed' : 'Payment Completed',
-        `Invoice ${formatInvoiceNumber(data.invoice.invoiceNumber)} issued (${
-          isAggregatorPayment ? 'Pending Settlement' : 'Paid'
+        isTestMode
+          ? 'Training Simulation Completed'
+          : editingInvoiceNumber
+          ? `Invoice ${editingInvoiceNumber} Updated`
+          : isAggregatorPayment
+          ? 'Platform Sale Billed'
+          : paymentMethod === 'CASH_ON_DELIVERY'
+          ? 'COD Order Issued'
+          : 'Payment Completed',
+        `Invoice ${formatInvoiceNumber(data.invoice.invoiceNumber)} (${
+          isTestMode
+            ? 'Test Mode'
+            : isAggregatorPayment
+            ? 'Pending Settlement'
+            : paymentMethod === 'CASH_ON_DELIVERY'
+            ? 'Pay on Delivery'
+            : 'Paid'
         })`,
         true
       );
@@ -362,12 +472,34 @@ function PaymentModalBody({
               <Wallet size={13} />
               <span className="truncate">Credit</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('CASH_ON_DELIVERY')}
+              className={`col-span-2 sm:col-span-4 min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+                paymentMethod === 'CASH_ON_DELIVERY'
+                  ? 'bg-amber-700 text-white'
+                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+              }`}
+            >
+              <Truck size={13} />
+              <span>Cash on Delivery (COD — Collect upon Home Delivery)</span>
+            </button>
           </>
         )}
       </div>
 
       {/* Modal Body */}
       <div className="p-4 space-y-3.5">
+        {editingInvoiceNumber && (
+          <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-medium text-amber-900">
+            Correcting Invoice <strong>{editingInvoiceNumber}</strong> — previous stock &amp; ledger lines will be atomically replaced.
+          </div>
+        )}
+        {isTestMode && (
+          <div className="p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-[11px] font-medium text-indigo-900">
+            Training Mode Active — zero stock deduction, zero ledger impact.
+          </div>
+        )}
         {/* Payable Summary Card */}
         <div className="bg-stone-50 border border-stone-200 p-3 rounded-xl flex items-center justify-between gap-3">
           <div>
@@ -425,6 +557,21 @@ function PaymentModalBody({
                 <AnimatedQar
                   value={grandTotal}
                   className="font-mono font-semibold text-xs text-amber-950"
+                />
+              </div>
+              <div className="flex items-center justify-between border-t border-amber-200/60 pt-2">
+                <span className="text-amber-900">Est. Commission ({aggCommPct}%):</span>
+                <AnimatedQar
+                  value={aggEstFee}
+                  prefix="-"
+                  className="font-mono font-semibold text-xs text-rose-700"
+                />
+              </div>
+              <div className="flex items-center justify-between border-t border-amber-200/60 pt-2">
+                <span className="text-amber-900 font-semibold">Est. Net Payout:</span>
+                <AnimatedQar
+                  value={aggEstNet}
+                  className="font-mono font-bold text-xs text-emerald-800"
                 />
               </div>
               <div className="flex items-center justify-between border-t border-amber-200/60 pt-2">
@@ -656,16 +803,34 @@ function PaymentModalBody({
           </div>
         )}
 
-        {/* Optional Transaction Notes */}
-        <div>
-          <label className="block text-[11px] text-stone-500 mb-1">Order Notes (Optional)</label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Prescription details, customer request..."
-            className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-stone-50 border border-stone-200 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
-          />
+        {/* Optional Transaction Notes & Salesperson */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="block text-[11px] text-stone-500 mb-1 flex items-center gap-1">
+              <UserCheck size={11} /> Salesperson Attribution
+            </label>
+            <select
+              value={salespersonName}
+              onChange={(e) => setSalespersonName(e.target.value)}
+              className="w-full h-10 text-xs text-stone-900 bg-stone-50 border border-stone-200 rounded-xl px-2.5 focus:bg-white focus:outline-hidden focus:border-teal-700"
+            >
+              {staffOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] text-stone-500 mb-1">Order Notes (Optional)</label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Prescription details, customer request..."
+              className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-stone-50 border border-stone-200 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+            />
+          </div>
         </div>
 
         {/* Error Message */}

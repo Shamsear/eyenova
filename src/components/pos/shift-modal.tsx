@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { usePosStore } from '@/stores/pos-store';
 import { useSessionStore } from '@/stores/session-store';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
+import { downloadZReportPdf } from '@/lib/receipt-pdf';
 import { formatQar } from '@/lib/utils';
 import {
   Coins,
@@ -11,6 +12,8 @@ import {
   RotateCw,
   Printer,
   Loader2,
+  ArrowDownCircle,
+  ArrowUpCircle,
 } from 'lucide-react';
 import { AnimatedQar } from '@/components/shared/animated-number';
 
@@ -20,6 +23,7 @@ interface ShiftRecord {
   id: string;
   openingFloat?: number | string;
   cashSales?: number | string;
+  splitCashSales?: number | string;
   cardSales?: number | string;
   otherSales?: number | string;
   cashIn?: number | string;
@@ -31,28 +35,55 @@ interface ShiftRecord {
 
 export function ShiftModal() {
   const { isShiftModalOpen, setShiftModalOpen, showToast } = usePosStore();
-  const { user, store, setShift, isStaff } = useSessionStore();
+  const { user, store, setShift, canUseShift, canViewBankBalance, canPayFromBank } = useSessionStore();
 
   const [activeShift, setActiveShift] = useState<ShiftRecord | null>(null);
+  const [safeCashQar, setSafeCashQar] = useState(0);
+  const [bankBalanceQar, setBankBalanceQar] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const [openingFloat, setOpeningFloat] = useState('');
+  const [openingFloat, setOpeningFloat] = useState('500');
+  const [floatSource, setFloatSource] = useState<'COMPANY_SAFE' | 'BANK' | 'CAPITAL_TOPUP'>('COMPANY_SAFE');
   const [openNotes, setOpenNotes] = useState('');
   const [countedCash, setCountedCash] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
 
-  const staffUser = isStaff();
+  // Inline Till Subpanels (Mid-Shift Cash In / Petty Cash Out)
+  const [activePanel, setActivePanel] = useState<'CLOSE' | 'CASH_IN' | 'PETTY_CASH'>('CLOSE');
+  const [cashInAmt, setCashInAmt] = useState('');
+  const [cashInSrc, setCashInSrc] = useState<'COMPANY_SAFE' | 'BANK' | 'CAPITAL_TOPUP'>('COMPANY_SAFE');
+  const [cashInReason, setCashInReason] = useState('');
+  const [pettyAmt, setPettyAmt] = useState('');
+  const [pettyReason, setPettyReason] = useState('');
+  const [pettyType, setPettyType] = useState<'PETTY_CASH' | 'SAFE_DROP'>('PETTY_CASH');
+
+  const allowShift = canUseShift();
+  const viewBank = canViewBankBalance();
+  const payBank = canPayFromBank();
 
   const applyShiftResponse = useCallback(
-    (data: { shift?: ShiftRecord | null }) => {
+    (data: {
+      shift?: ShiftRecord | null;
+      treasury?: { safeCashQar?: number; bankBalanceQar?: number | null };
+    }) => {
+      if (data.treasury) {
+        setSafeCashQar(Number(data.treasury.safeCashQar || 0));
+        setBankBalanceQar(
+          data.treasury.bankBalanceQar !== undefined && data.treasury.bankBalanceQar !== null
+            ? Number(data.treasury.bankBalanceQar)
+            : null
+        );
+      }
+
       if (data.shift) {
         setActiveShift(data.shift);
         const expected =
           Number(data.shift.openingFloat || 0) +
           Number(data.shift.cashSales || 0) +
+          Number(data.shift.splitCashSales || 0) +
           Number(data.shift.cashIn || 0) -
           Number(data.shift.pettyCashOut || 0);
 
@@ -61,14 +92,20 @@ export function ShiftModal() {
           id: data.shift.id,
           userId: user?.id || 'USR-STAFF',
           userName: data.shift.cashierName || user?.fullName || 'Cashier',
-          storeId: data.shift.storeId || 'STORE-MAIN',
+          storeId: data.shift.storeId || store?.id || 'STORE-MAIN',
           storeName: store?.name || 'EyeNova Optical',
           openedAt: data.shift.openedAt,
           openingCash: Number(data.shift.openingFloat || 0),
           expectedClosingCash: expected,
           cashSalesAmount: Number(data.shift.cashSales || 0),
+          splitCashSalesAmount: Number(data.shift.splitCashSales || 0),
           cardSalesAmount: Number(data.shift.cardSales || 0),
-          totalSalesAmount: Number(data.shift.cashSales || 0) + Number(data.shift.cardSales || 0),
+          cashInAmount: Number(data.shift.cashIn || 0),
+          pettyCashOutAmount: Number(data.shift.pettyCashOut || 0),
+          totalSalesAmount:
+            Number(data.shift.cashSales || 0) +
+            Number(data.shift.splitCashSales || 0) +
+            Number(data.shift.cardSales || 0),
           status: 'OPEN',
         });
       } else {
@@ -83,45 +120,39 @@ export function ShiftModal() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/shifts?storeId=${store?.id || 'STORE-MAIN'}`);
+      const storeId = store?.id || 'STORE-MAIN';
+      const cashierName = user?.fullName || '';
+      const res = await fetch(
+        `/api/shifts?storeId=${encodeURIComponent(storeId)}&cashierName=${encodeURIComponent(cashierName)}`,
+        { cache: 'no-store' }
+      );
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load shift');
       applyShiftResponse(data);
-    } catch (err) {
-      console.error('Error fetching shift:', err);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load shift');
     } finally {
       setLoading(false);
     }
-  }, [store, applyShiftResponse]);
+  }, [store?.id, user?.fullName, applyShiftResponse]);
 
   useEffect(() => {
-    if (!isShiftModalOpen || !staffUser) return;
-    let cancelled = false;
-    async function loadShift() {
-      try {
-        const res = await fetch(`/api/shifts?storeId=${store?.id || 'STORE-MAIN'}`);
-        const data = await res.json();
-        if (!cancelled) applyShiftResponse(data);
-      } catch (err) {
-        console.error('Error fetching shift:', err);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    loadShift();
-    return () => {
-      cancelled = true;
-    };
-  }, [isShiftModalOpen, staffUser, refreshTick, store, applyShiftResponse]);
+    if (!isShiftModalOpen || !allowShift) return;
+    fetchShift();
+  }, [isShiftModalOpen, allowShift, refreshTick, fetchShift]);
 
-  if (!isShiftModalOpen || !staffUser) return null;
+  if (!isShiftModalOpen || !allowShift) return null;
 
   const openFloatNum = Number(activeShift?.openingFloat || 0);
   const cashSalesNum = Number(activeShift?.cashSales || 0);
+  const splitCashNum = Number(activeShift?.splitCashSales || 0);
   const cardSalesNum = Number(activeShift?.cardSales || 0);
+  const otherSalesNum = Number(activeShift?.otherSales || 0);
   const cashInNum = Number(activeShift?.cashIn || 0);
   const pettyCashNum = Number(activeShift?.pettyCashOut || 0);
 
-  const expectedCash = openFloatNum + cashSalesNum + cashInNum - pettyCashNum;
+  const expectedCash =
+    Math.round((openFloatNum + cashSalesNum + splitCashNum + cashInNum - pettyCashNum) * 100) / 100;
   const countedNum = parseFloat(countedCash) || 0;
   const variance = Math.round((countedNum - expectedCash) * 100) / 100;
 
@@ -141,10 +172,11 @@ export function ShiftModal() {
         body: JSON.stringify({
           action: 'OPEN',
           openingCash: floatAmount,
+          floatSource,
           userId: user?.id,
           userName: user?.fullName || 'Staff Cashier',
           storeId: store?.id || 'STORE-MAIN',
-          notes: openNotes || 'Opened shift with declared float',
+          notes: openNotes || `Opened shift (${floatSource})`,
         }),
       });
 
@@ -153,8 +185,89 @@ export function ShiftModal() {
 
       showToast('Shift Started', `Declared opening float of ${formatQar(floatAmount)}`, true);
       await fetchShift();
+      setShiftModalOpen(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to start shift');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCashIn = async () => {
+    if (!activeShift?.id) return;
+    const amt = parseFloat(cashInAmt);
+    if (isNaN(amt) || amt <= 0) {
+      setError('Enter a valid positive Cash-In amount.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/shifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CASH_IN',
+          shiftId: activeShift.id,
+          amount: amt,
+          source: cashInSrc,
+          reason: cashInReason || 'Mid-shift drawer top-up',
+          storeId: store?.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Cash-in failed');
+      showToast('Drawer Cash-In Added', `${formatQar(amt)} added to till (${cashInSrc})`, true);
+      setCashInAmt('');
+      setCashInReason('');
+      setActivePanel('CLOSE');
+      await fetchShift();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Cash-in failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePettyOrDrop = async () => {
+    if (!activeShift?.id) return;
+    const amt = parseFloat(pettyAmt);
+    if (isNaN(amt) || amt <= 0) {
+      setError('Enter a valid positive amount.');
+      return;
+    }
+    if (!pettyReason.trim()) {
+      setError('Please enter a reason / voucher description.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/shifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: pettyType,
+          shiftId: activeShift.id,
+          amount: amt,
+          reason: pettyReason.trim(),
+          title: pettyReason.trim(),
+          storeId: store?.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Operation failed');
+      showToast(
+        pettyType === 'SAFE_DROP' ? 'Safe Drop Logged' : 'Petty Cash Disbursed',
+        `${formatQar(amt)} deducted from drawer${data.expenseNumber ? ` (${data.expenseNumber})` : ''}`,
+        true
+      );
+      setPettyAmt('');
+      setPettyReason('');
+      setActivePanel('CLOSE');
+      await fetchShift();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Operation failed');
     } finally {
       setSubmitting(false);
     }
@@ -173,6 +286,7 @@ export function ShiftModal() {
           action: 'CLOSE',
           shiftId: activeShift.id,
           actualClosingCash: countedNum,
+          storeId: store?.id,
           notes:
             closeNotes ||
             `Closed with variance: ${variance >= 0 ? '+' : ''}${variance.toFixed(2)} QAR`,
@@ -182,8 +296,28 @@ export function ShiftModal() {
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || 'Failed to close shift');
 
+      downloadZReportPdf({
+        shiftId: data.shift.id,
+        cashierName: data.shift.cashierName || user?.fullName || 'Cashier',
+        storeName: store?.name || 'EyeNova Optical',
+        openedAt: data.shift.openedAt,
+        closedAt: data.shift.closedAt || new Date().toISOString(),
+        openingFloat: Number(data.shift.openingFloat || 0),
+        cashSales: Number(data.shift.cashSales || 0),
+        splitCashSales: Number(data.shift.splitCashSales || 0),
+        cardSales: Number(data.shift.cardSales || 0),
+        otherSales: Number(data.shift.otherSales || 0),
+        cashIn: Number(data.shift.cashIn || 0),
+        pettyCashOut: Number(data.shift.pettyCashOut || 0),
+        expectedCash: Number(data.shift.expectedCash ?? expectedCash),
+        countedCash: Number(data.shift.countedCash ?? countedNum),
+        variance: Number(data.shift.variance ?? variance),
+        invoicesCount: Number(data.shift.invoicesCount || 0),
+        notes: closeNotes || data.shift.notes,
+      });
+
       showToast(
-        'Shift Closed (Z-Report)',
+        'Shift Closed & Z-Report Printed',
         `Register shift completed with ${variance === 0 ? 'zero' : formatQar(variance)} variance`,
         true
       );
@@ -217,10 +351,7 @@ export function ShiftModal() {
       headerExtra={
         <button
           type="button"
-          onClick={() => {
-            setLoading(true);
-            setRefreshTick((t) => t + 1);
-          }}
+          onClick={() => setRefreshTick((t) => t + 1)}
           disabled={loading}
           title="Refresh shift data"
           aria-label="Refresh shift data"
@@ -291,8 +422,21 @@ export function ShiftModal() {
         </div>
       )}
 
+      {/* Safe / Bank Context Strip */}
+      <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-[11px] font-mono">
+        <span className="text-stone-600">
+          Company Safe: <strong className="text-emerald-700">{formatQar(safeCashQar)}</strong>
+        </span>
+        <span className="text-stone-600">
+          Corporate Bank:{' '}
+          <strong className="text-blue-700">
+            {viewBank && bankBalanceQar !== null ? formatQar(bankBalanceQar) : '•••••• QAR'}
+          </strong>
+        </span>
+      </div>
+
       {activeShift ? (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           <div className="bg-stone-50 border border-stone-200 p-3 rounded-xl flex items-center justify-between">
             <div>
               <span className="text-[10px] text-stone-400 font-mono uppercase block">Status</span>
@@ -315,28 +459,20 @@ export function ShiftModal() {
               <AnimatedQar value={openFloatNum} className="font-semibold text-xs text-stone-800" />
             </div>
             <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Cash Sales</span>
-              <AnimatedQar value={cashSalesNum} className="font-semibold text-xs text-stone-800" />
+              <span className="text-[10px] text-stone-400 uppercase block">Cash + Split Cash</span>
+              <AnimatedQar value={cashSalesNum + splitCashNum} className="font-semibold text-xs text-stone-800" />
             </div>
             <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Card Sales</span>
-              <AnimatedQar value={cardSalesNum} className="font-semibold text-xs text-stone-800" />
+              <span className="text-[10px] text-stone-400 uppercase block">Card / Credit</span>
+              <AnimatedQar value={cardSalesNum + otherSalesNum} className="font-semibold text-xs text-stone-800" />
             </div>
             <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
               <span className="text-[10px] text-stone-400 uppercase block">Mid-Shift Cash-In</span>
-              <AnimatedQar
-                value={cashInNum}
-                prefix="+"
-                className="font-semibold text-xs text-stone-800"
-              />
+              <AnimatedQar value={cashInNum} prefix="+" className="font-semibold text-xs text-emerald-700" />
             </div>
             <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Petty Cash Out</span>
-              <AnimatedQar
-                value={pettyCashNum}
-                prefix="-"
-                className="font-semibold text-xs text-stone-800"
-              />
+              <span className="text-[10px] text-stone-400 uppercase block">Petty Out / Drops</span>
+              <AnimatedQar value={pettyCashNum} prefix="-" className="font-semibold text-xs text-rose-700" />
             </div>
             <div className="p-2.5 bg-teal-50 border border-teal-200 rounded-xl">
               <span className="text-[10px] text-teal-800 uppercase block font-semibold">
@@ -346,71 +482,258 @@ export function ShiftModal() {
             </div>
           </div>
 
-          <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-stone-900 text-xs">
-                Close Shift Reconciliation
-              </span>
-              <span className="text-[10px] text-stone-500 font-mono">
-                Count physical bills in drawer
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-stone-700 mb-1">
-                Counted Cash in Drawer (QAR) <span className="text-rose-600">*</span>
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={countedCash}
-                onChange={(e) => setCountedCash(e.target.value)}
-                placeholder="0.00"
-                className="w-full h-11 text-[16px] font-mono font-semibold text-stone-900 bg-white border border-stone-300 rounded-xl px-3 focus:outline-hidden focus:border-teal-700"
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-stone-200 text-xs font-mono">
-              <span className="text-stone-600">Reconciliation Variance:</span>
-              <span
-                className={`font-bold ${
-                  variance === 0
-                    ? 'text-emerald-700'
-                    : variance > 0
-                    ? 'text-teal-700'
-                    : 'text-rose-700'
-                }`}
-              >
-                {variance === 0
-                  ? 'Balanced (0.00 QAR)'
-                  : `${variance > 0 ? '+' : ''}${formatQar(variance)} (${
-                      variance > 0 ? 'Overage' : 'Shortage'
-                    })`}
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-stone-700 mb-1">
-                Closing Notes
-              </label>
-              <input
-                type="text"
-                value={closeNotes}
-                onChange={(e) => setCloseNotes(e.target.value)}
-                placeholder="e.g. Evening shift handoff to Khalid..."
-                className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-white border border-stone-200 rounded-xl px-3 focus:outline-hidden focus:border-teal-700"
-              />
-            </div>
+          {/* Sub-action Tabs */}
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActivePanel('CLOSE')}
+              className={`flex-1 h-8 rounded-lg text-[11px] font-medium border cursor-pointer transition ${
+                activePanel === 'CLOSE'
+                  ? 'bg-stone-900 text-white border-stone-900'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+              }`}
+            >
+              Close &amp; Z-Report
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePanel('CASH_IN')}
+              className={`flex-1 h-8 rounded-lg text-[11px] font-medium border cursor-pointer transition flex items-center justify-center gap-1 ${
+                activePanel === 'CASH_IN'
+                  ? 'bg-emerald-700 text-white border-emerald-700'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+              }`}
+            >
+              <ArrowDownCircle size={12} /> Cash-In / Float
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePanel('PETTY_CASH')}
+              className={`flex-1 h-8 rounded-lg text-[11px] font-medium border cursor-pointer transition flex items-center justify-center gap-1 ${
+                activePanel === 'PETTY_CASH'
+                  ? 'bg-amber-700 text-white border-amber-700'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+              }`}
+            >
+              <ArrowUpCircle size={12} /> Petty / Drop
+            </button>
           </div>
+
+          {activePanel === 'CASH_IN' && (
+            <div className="p-3 bg-emerald-50/50 border border-emerald-200 rounded-xl space-y-2.5">
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['COMPANY_SAFE', 'Safe Cash'],
+                    ...(payBank ? [['BANK', 'Bank Account']] : []),
+                    ['CAPITAL_TOPUP', 'Owner Capital'],
+                  ] as [string, string][]
+                ).map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setCashInSrc(val as 'COMPANY_SAFE' | 'BANK' | 'CAPITAL_TOPUP')}
+                    className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                      cashInSrc === val
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white text-stone-700 border-stone-200'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  value={cashInAmt}
+                  onChange={(e) => setCashInAmt(e.target.value)}
+                  placeholder="Amount (QAR)"
+                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 font-mono text-xs"
+                />
+                <input
+                  type="text"
+                  value={cashInReason}
+                  onChange={(e) => setCashInReason(e.target.value)}
+                  placeholder="Reason (e.g. Change bills)"
+                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleCashIn}
+                className="w-full h-9 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs cursor-pointer"
+              >
+                Confirm Drawer Cash-In
+              </button>
+            </div>
+          )}
+
+          {activePanel === 'PETTY_CASH' && (
+            <div className="p-3 bg-amber-50/50 border border-amber-200 rounded-xl space-y-2.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPettyType('PETTY_CASH')}
+                  className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                    pettyType === 'PETTY_CASH'
+                      ? 'bg-amber-700 text-white border-amber-700'
+                      : 'bg-white text-stone-700 border-stone-200'
+                  }`}
+                >
+                  Petty Expense (Till)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPettyType('SAFE_DROP')}
+                  className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                    pettyType === 'SAFE_DROP'
+                      ? 'bg-amber-700 text-white border-amber-700'
+                      : 'bg-white text-stone-700 border-stone-200'
+                  }`}
+                >
+                  Safe Drop to Vault
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  value={pettyAmt}
+                  onChange={(e) => setPettyAmt(e.target.value)}
+                  placeholder="Amount (QAR)"
+                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 font-mono text-xs"
+                />
+                <input
+                  type="text"
+                  value={pettyReason}
+                  onChange={(e) => setPettyReason(e.target.value)}
+                  placeholder="Reason / Description *"
+                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handlePettyOrDrop}
+                className="w-full h-9 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs cursor-pointer"
+              >
+                {pettyType === 'SAFE_DROP' ? 'Confirm Safe Drop' : 'Record Drawer Expense'}
+              </button>
+            </div>
+          )}
+
+          {activePanel === 'CLOSE' && (
+            <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-stone-900 text-xs">
+                  Close Shift Reconciliation
+                </span>
+                <span className="text-[10px] text-stone-500 font-mono">
+                  Count physical bills in drawer
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                  Counted Cash in Drawer (QAR) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={countedCash}
+                  onChange={(e) => setCountedCash(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full h-11 text-[16px] font-mono font-semibold text-stone-900 bg-white border border-stone-300 rounded-xl px-3 focus:outline-hidden focus:border-teal-700"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-stone-200 text-xs font-mono">
+                <span className="text-stone-600">Reconciliation Variance:</span>
+                <span
+                  className={`font-bold ${
+                    variance === 0
+                      ? 'text-emerald-700'
+                      : variance > 0
+                      ? 'text-teal-700'
+                      : 'text-rose-700'
+                  }`}
+                >
+                  {variance === 0
+                    ? 'Balanced (0.00 QAR)'
+                    : `${variance > 0 ? '+' : ''}${formatQar(variance)} (${
+                        variance > 0 ? 'Overage' : 'Shortage'
+                      })`}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                  Closing Notes
+                </label>
+                <input
+                  type="text"
+                  value={closeNotes}
+                  onChange={(e) => setCloseNotes(e.target.value)}
+                  placeholder="e.g. Evening shift handoff..."
+                  className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-white border border-stone-200 rounded-xl px-3 focus:outline-hidden focus:border-teal-700"
+                />
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
           <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs space-y-1">
             <span className="font-semibold text-stone-900 block">Open Cash Drawer</span>
             <p className="text-stone-500 text-[11px]">
-              Declare the physical cash float present in your register till to track cash sales,
-              change due, and end-of-day Z-Report balance.
+              Declare the physical cash float and its funding source to track drawer balance and Z-Report closeout.
             </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-stone-700 mb-1">
+              Float Funding Source
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFloatSource('COMPANY_SAFE')}
+                className={`h-9 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                  floatSource === 'COMPANY_SAFE'
+                    ? 'bg-stone-900 text-white border-stone-900'
+                    : 'bg-white text-stone-700 border-stone-200'
+                }`}
+              >
+                Company Safe
+              </button>
+              {payBank && (
+                <button
+                  type="button"
+                  onClick={() => setFloatSource('BANK')}
+                  className={`h-9 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                    floatSource === 'BANK'
+                      ? 'bg-stone-900 text-white border-stone-900'
+                      : 'bg-white text-stone-700 border-stone-200'
+                  }`}
+                >
+                  Corporate Bank
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFloatSource('CAPITAL_TOPUP')}
+                className={`h-9 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                  floatSource === 'CAPITAL_TOPUP'
+                    ? 'bg-stone-900 text-white border-stone-900'
+                    : 'bg-white text-stone-700 border-stone-200'
+                }`}
+              >
+                Owner Injection
+              </button>
+            </div>
           </div>
 
           <div>

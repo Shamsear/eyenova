@@ -52,6 +52,7 @@ export function ViewEditShipmentModal({
   open,
   shipment,
   companyProfile,
+  canDeleteShipment = true,
   onClose,
   onSaved,
 }: {
@@ -64,6 +65,7 @@ export function ViewEditShipmentModal({
     email?: string | null;
     website?: string | null;
   } | null;
+  canDeleteShipment?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -494,7 +496,7 @@ export function ViewEditShipmentModal({
             >
               <FileDown className="w-3.5 h-3.5" /> Export PDF
             </button>
-            {!editMode && (
+            {!editMode && canDeleteShipment && (
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
@@ -815,7 +817,10 @@ export function VendorModal({
 
   const hasHistory =
     editingSupplier &&
-    (editingSupplier.poCount > 0 || editingSupplier.shipmentCount > 0);
+    (editingSupplier.poCount > 0 ||
+      editingSupplier.shipmentCount > 0 ||
+      (editingSupplier.paymentCount || 0) > 0 ||
+      (editingSupplier.returnCount || 0) > 0);
 
   const handleSave = async () => {
     setErrorMsg(null);
@@ -990,6 +995,11 @@ export function VendorModal({
                 onChange={(e) => setAdvanceCreditBalanceQar(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
               />
+              {hasHistory && (
+                <p className="text-[10px] text-amber-700 mt-1">
+                  Locked: balance adjusts via RTV Credits &amp; PO settlements.
+                </p>
+              )}
             </div>
 
             <div className="md:col-span-2">

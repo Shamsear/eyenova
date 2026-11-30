@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin, writeAuditLog } from '@/lib/server-auth';
 import * as XLSX from 'xlsx';
-import fs from 'fs';
-import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,6 +95,9 @@ function parseExcelBuffer(buffer: Buffer): ExcelParsedRow[] {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin();
+  if (!auth.session) return auth.errorResponse;
+
   try {
     const formData = await req.formData();
     const action = (formData.get('action') as string) || 'preview';
@@ -595,6 +597,16 @@ export async function POST(req: NextRequest) {
           });
         }
       }
+
+      await writeAuditLog(prisma, {
+        action: 'BULK_STOCK_AVAILABILITY_UPDATED',
+        userId: auth.session.userId,
+        cashierName: auth.session.fullName,
+        storeId: auth.session.activeStoreId,
+        entityType: 'PRODUCT',
+        entityId: 'BULK_MATRIX',
+        details: `Updated ${productsPlan.length} products (${shopifySyncedCount} Shopify synced, ${shopifySkippedCount} skipped)`,
+      });
 
       return NextResponse.json({
         success: true,

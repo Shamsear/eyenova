@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CartLineItem, HeldSaleItem, ProductItem, ReceiptPayload } from '@/lib/types';
 import { isOpticalProduct, formatOpticalSpecs, getEffectivePriceForPower } from '@/lib/utils';
+import { broadcastCustomerDisplay } from '@/lib/customer-display-sync';
 
 interface PosState {
   // Cart items
@@ -16,6 +17,12 @@ interface PosState {
   customerStoreCredit: number;
   orderChannel: 'IN_STORE_POS' | 'TALABAT' | 'SNOONU' | 'RAFEEQ' | 'WHATSAPP' | 'WEBSITE';
 
+  // Training / Correction Modes
+  isTestMode: boolean;
+  editingOrderId: string | null;
+  editingInvoiceId: string | null;
+  editingInvoiceNumber: string | null;
+
   // Pricing & Totals
   discountAmount: number;
   discountType: 'FIXED' | 'PERCENT';
@@ -27,19 +34,20 @@ interface PosState {
 
   // Active Modals
   isPaymentModalOpen: boolean;
-  preferredPaymentMethod: 'CASH' | 'CARD' | 'SPLIT' | 'STORE_CREDIT' | null;
+  preferredPaymentMethod: 'CASH' | 'CARD' | 'SPLIT' | 'STORE_CREDIT' | 'CASH_ON_DELIVERY' | null;
   isLensConfigModalOpen: boolean;
   selectedProductForConfig: ProductItem | null;
   isCustomerModalOpen: boolean;
   isHeldSalesModalOpen: boolean;
   isExpenseModalOpen: boolean;
   isTillActionModalOpen: boolean;
+  tillActionMode: 'ADD_FLOAT' | 'SAFE_DROP';
   isShiftModalOpen: boolean;
+  isExchangeModalOpen: boolean;
+  isQuotationModalOpen: boolean;
+  isOnlineOrdersModalOpen: boolean;
   isReceiptModalOpen: boolean;
   completedReceipt: ReceiptPayload | null;
-
-  // Toast / notification
-  toast: { title: string; message: string; isSuccess: boolean; visible: boolean } | null;
 
   // Actions
   addLine: (product: ProductItem, config?: Partial<CartLineItem>) => void;
@@ -51,6 +59,19 @@ interface PosState {
   removeLine: (lineId: string) => void;
   setSelectedLineId: (lineId: string | null) => void;
   clearCart: () => void;
+
+  toggleTestMode: () => void;
+  startEditingInvoice: (opts: {
+    orderId: string;
+    invoiceId: string;
+    invoiceNumber: string;
+    lines: CartLineItem[];
+    customer: { id?: string | null; name: string; phone: string; email?: string | null; storeCreditQar?: number };
+    orderChannel?: 'IN_STORE_POS' | 'TALABAT' | 'SNOONU' | 'RAFEEQ' | 'WHATSAPP' | 'WEBSITE';
+    discountAmount?: number;
+    deliveryFee?: number;
+  }) => void;
+  cancelEditingInvoice: () => void;
 
   setCustomer: (customer: { id?: string | null; name: string; phone: string; email?: string; storeCreditQar?: number }) => void;
   setDiscount: (amount: number, type?: 'FIXED' | 'PERCENT') => void;
@@ -64,16 +85,21 @@ interface PosState {
   // Modal toggles
   setPaymentModalOpen: (
     open: boolean,
-    preferredMethod?: 'CASH' | 'CARD' | 'SPLIT' | 'STORE_CREDIT' | null
+    preferredMethod?: 'CASH' | 'CARD' | 'SPLIT' | 'STORE_CREDIT' | 'CASH_ON_DELIVERY' | null
   ) => void;
   setLensConfigModalOpen: (open: boolean, product?: ProductItem | null) => void;
   setCustomerModalOpen: (open: boolean) => void;
   setHeldSalesModalOpen: (open: boolean) => void;
   setExpenseModalOpen: (open: boolean) => void;
-  setTillActionModalOpen: (open: boolean) => void;
+  setTillActionModalOpen: (open: boolean, mode?: 'ADD_FLOAT' | 'SAFE_DROP') => void;
   setShiftModalOpen: (open: boolean) => void;
+  setExchangeModalOpen: (open: boolean) => void;
+  setQuotationModalOpen: (open: boolean) => void;
+  setOnlineOrdersModalOpen: (open: boolean) => void;
   setReceiptModalOpen: (open: boolean, receipt?: ReceiptPayload | null) => void;
 
+  // Toast / notification
+  toast: { title: string; message: string; isSuccess: boolean; visible: boolean } | null;
   showToast: (title: string, message: string, isSuccess?: boolean) => void;
   hideToast: () => void;
 
@@ -206,6 +232,11 @@ export const usePosStore = create<PosState>()(
       customerStoreCredit: 0,
       orderChannel: 'IN_STORE_POS',
 
+      isTestMode: false,
+      editingOrderId: null,
+      editingInvoiceId: null,
+      editingInvoiceNumber: null,
+
       discountAmount: 0,
       discountType: 'FIXED',
       deliveryFee: 0,
@@ -221,10 +252,13 @@ export const usePosStore = create<PosState>()(
       isHeldSalesModalOpen: false,
       isExpenseModalOpen: false,
       isTillActionModalOpen: false,
+      tillActionMode: 'ADD_FLOAT',
       isShiftModalOpen: false,
+      isExchangeModalOpen: false,
+      isQuotationModalOpen: false,
+      isOnlineOrdersModalOpen: false,
       isReceiptModalOpen: false,
       completedReceipt: null,
-
       toast: null,
 
       addLine: (product, config) => {
@@ -690,9 +724,38 @@ export const usePosStore = create<PosState>()(
           customerId: null,
           customerStoreCredit: 0,
           discountAmount: 0,
+          discountType: 'FIXED',
           deliveryFee: 0,
           orderChannel: 'IN_STORE_POS',
+          editingOrderId: null,
+          editingInvoiceId: null,
+          editingInvoiceNumber: null,
         }),
+
+      toggleTestMode: () =>
+        set((state) => ({ isTestMode: !state.isTestMode })),
+
+      startEditingInvoice: (opts) =>
+        set({
+          editingOrderId: opts.orderId,
+          editingInvoiceId: opts.invoiceId,
+          editingInvoiceNumber: opts.invoiceNumber,
+          lines: opts.lines,
+          selectedLineId: opts.lines.length > 0 ? opts.lines[0].lineId : null,
+          customerId: opts.customer.id || null,
+          customerName: opts.customer.name || 'Walk-in Customer',
+          customerPhone: opts.customer.phone || '',
+          customerEmail: opts.customer.email || '',
+          customerStoreCredit: opts.customer.storeCreditQar || 0,
+          orderChannel: opts.orderChannel || 'IN_STORE_POS',
+          discountAmount: opts.discountAmount || 0,
+          discountType: 'FIXED',
+          deliveryFee: opts.deliveryFee || 0,
+        }),
+
+      cancelEditingInvoice: () => {
+        get().clearCart();
+      },
 
       setCustomer: (customer) =>
         set({
@@ -723,7 +786,20 @@ export const usePosStore = create<PosState>()(
       },
 
       holdCurrentSale: () => {
-        const { lines, customerName, customerPhone, customerEmail, deliveryFee, getGrandTotal, getItemCount } = get();
+        const {
+          lines,
+          customerId,
+          customerName,
+          customerPhone,
+          customerEmail,
+          customerStoreCredit,
+          orderChannel,
+          discountAmount,
+          discountType,
+          deliveryFee,
+          getGrandTotal,
+          getItemCount,
+        } = get();
         if (lines.length === 0) return false;
 
         const total = getGrandTotal();
@@ -734,9 +810,14 @@ export const usePosStore = create<PosState>()(
         const held: HeldSaleItem = {
           id: `HOLD_${Date.now()}`,
           heldAt: now.toISOString(),
+          customerId,
           customerName,
           customerPhone,
           customerEmail,
+          customerStoreCredit,
+          orderChannel,
+          discountAmount,
+          discountType,
           lines: [...lines],
           total,
           deliveryFee,
@@ -758,9 +839,14 @@ export const usePosStore = create<PosState>()(
 
         set((state) => ({
           lines: sale.lines,
+          customerId: sale.customerId ?? null,
           customerName: sale.customerName,
           customerPhone: sale.customerPhone,
           customerEmail: sale.customerEmail || '',
+          customerStoreCredit: sale.customerStoreCredit ?? 0,
+          orderChannel: sale.orderChannel || 'IN_STORE_POS',
+          discountAmount: sale.discountAmount ?? 0,
+          discountType: sale.discountType || 'FIXED',
           deliveryFee: sale.deliveryFee,
           selectedLineId: sale.lines.length > 0 ? sale.lines[0].lineId : null,
           heldSales: state.heldSales.filter((s) => s.id !== id),
@@ -783,8 +869,15 @@ export const usePosStore = create<PosState>()(
       setCustomerModalOpen: (open) => set({ isCustomerModalOpen: open }),
       setHeldSalesModalOpen: (open) => set({ isHeldSalesModalOpen: open }),
       setExpenseModalOpen: (open) => set({ isExpenseModalOpen: open }),
-      setTillActionModalOpen: (open) => set({ isTillActionModalOpen: open }),
+      setTillActionModalOpen: (open, mode) =>
+        set((state) => ({
+          isTillActionModalOpen: open,
+          tillActionMode: mode || state.tillActionMode,
+        })),
       setShiftModalOpen: (open) => set({ isShiftModalOpen: open }),
+      setExchangeModalOpen: (open) => set({ isExchangeModalOpen: open }),
+      setQuotationModalOpen: (open) => set({ isQuotationModalOpen: open }),
+      setOnlineOrdersModalOpen: (open) => set({ isOnlineOrdersModalOpen: open }),
       setReceiptModalOpen: (open, receipt = null) =>
         set({ isReceiptModalOpen: open, completedReceipt: receipt }),
 
@@ -839,7 +932,38 @@ export const usePosStore = create<PosState>()(
         deliveryFee: state.deliveryFee,
         discountAmount: state.discountAmount,
         discountType: state.discountType,
+        orderChannel: state.orderChannel,
       }),
     }
   )
 );
+
+if (typeof window !== 'undefined') {
+  usePosStore.subscribe((state, prev) => {
+    if (
+      state.lines !== prev.lines ||
+      state.customerName !== prev.customerName ||
+      state.discountAmount !== prev.discountAmount ||
+      state.discountType !== prev.discountType ||
+      state.deliveryFee !== prev.deliveryFee ||
+      state.orderChannel !== prev.orderChannel ||
+      state.isTestMode !== prev.isTestMode ||
+      (prev.isPaymentModalOpen && !state.isPaymentModalOpen && !state.isReceiptModalOpen)
+    ) {
+      if (!state.isPaymentModalOpen && !state.isReceiptModalOpen) {
+        broadcastCustomerDisplay({
+          phase: 'CART',
+          updatedAt: Date.now(),
+          customerName: state.customerName || 'Walk-in Customer',
+          orderChannel: state.orderChannel,
+          lines: state.lines,
+          subtotal: state.getSubtotal(),
+          discount: state.getDiscountTotal(),
+          deliveryFee: state.deliveryFee,
+          grandTotal: state.getGrandTotal(),
+          isTestMode: state.isTestMode,
+        });
+      }
+    }
+  });
+}

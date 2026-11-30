@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Image from 'next/image';
 import { useSessionStore } from '@/stores/session-store';
 import {
@@ -75,6 +75,23 @@ export function LoginOverlay() {
       cancelled = true;
     };
   }, []);
+
+  const filteredUsers = useMemo(() => {
+    if (!selectedStore) return users;
+    return users.filter(
+      (u) => !u.storeId || u.role === 'SUPER_ADMIN' || u.storeId === selectedStore.id
+    );
+  }, [users, selectedStore]);
+
+  useEffect(() => {
+    if (filteredUsers.length === 0) return;
+    if (!selectedUser || !filteredUsers.some((u) => u.id === selectedUser.id)) {
+      const preferred =
+        filteredUsers.find((u) => u.username === 'staff') || filteredUsers[0];
+      setSelectedUser(preferred);
+      setErrorMessage('');
+    }
+  }, [filteredUsers, selectedUser]);
 
   const handleDigit = useCallback((digit: string) => {
     setPinInput((prev) => (prev.length < 8 ? prev + digit : prev));
@@ -298,7 +315,7 @@ export function LoginOverlay() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-1.5 max-h-[168px] sm:max-h-[200px] md:max-h-[250px] overflow-y-auto pr-0.5">
-                    {users.map((u) => {
+                    {filteredUsers.map((u) => {
                       const isSelected = selectedUser?.id === u.id;
                       return (
                         <button

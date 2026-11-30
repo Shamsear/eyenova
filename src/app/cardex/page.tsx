@@ -11,15 +11,21 @@ import {
 import {
   exportCardexToExcel,
   exportCardexToPdf,
+  exportCardexToCsv,
+  exportBrandCardexToPdf,
+  exportBrandCardexToExcel,
   type CardexSummary,
   type CardexBatch,
   type CardexEntry,
+  type BrandCardexSummary,
+  type BrandProductRow,
 } from '@/lib/cardex-export';
 import {
   History,
   Search,
   Printer,
   FileSpreadsheet,
+  Download,
   RefreshCw,
   ArrowDownRight,
   CheckCircle2,
@@ -33,6 +39,7 @@ import {
   ShieldCheck,
   Loader2,
   Clock,
+  Tag,
 } from 'lucide-react';
 
 interface PowerStockSummaryItem {
@@ -59,8 +66,17 @@ interface ProductOption {
   costPriceQar: number;
 }
 
+const STANDARD_OPTICAL_POWERS: string[] = (() => {
+  const list = ['Plano (0.00)'];
+  for (let p = -0.25; p >= -6.0; p -= 0.25) list.push(p.toFixed(2));
+  for (let p = -6.5; p >= -12.0; p -= 0.5) list.push(p.toFixed(2));
+  for (let p = 0.25; p <= 4.0; p += 0.25) list.push(`+${p.toFixed(2)}`);
+  return list;
+})();
+
 export default function StockCardexPage() {
   // Filters & Selection
+  const [reportMode, setReportMode] = useState<'PRODUCT' | 'BRAND'>('PRODUCT');
   const [brands, setBrands] = useState<string[]>(['All Brands']);
   const [selectedBrand, setSelectedBrand] = useState('All Brands');
   const [searchQuery, setSearchQuery] = useState('');
@@ -70,7 +86,7 @@ export default function StockCardexPage() {
   const [selectedPower, setSelectedPower] = useState('All Powers');
 
   // Date Range Presets
-  const [datePreset, setDatePreset] = useState<'ALL' | '30D' | 'MONTH'>('ALL');
+  const [datePreset, setDatePreset] = useState<'ALL' | '30D' | '90D' | 'MONTH' | 'YEAR'>('ALL');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -78,9 +94,13 @@ export default function StockCardexPage() {
   const [loading, setLoading] = useState(false);
   const [searchingProducts, setSearchingProducts] = useState(false);
   const [summary, setSummary] = useState<CardexSummary | null>(null);
+  const [brandSummary, setBrandSummary] = useState<BrandCardexSummary | null>(null);
+  const [brandProducts, setBrandProducts] = useState<BrandProductRow[]>([]);
   const [activeBatches, setActiveBatches] = useState<CardexBatch[]>([]);
   const [entries, setEntries] = useState<CardexEntry[]>([]);
   const [feedback, setFeedback] = useState<{ message: string; isError?: boolean } | null>(null);
+  const [landscapePdf, setLandscapePdf] = useState(false);
+  const [showAll53Powers, setShowAll53Powers] = useState(false);
 
   // Power breakdown & tabs
   const [powerStockSummaries, setPowerStockSummaries] = useState<PowerStockSummaryItem[]>([]);
@@ -184,17 +204,20 @@ export default function StockCardexPage() {
     loadPowers();
   }, [selectedProductId]);
 
-  // 4. Fetch Full Cardex Report
+  // 4. Fetch Full Cardex Report (Product or Brand Mode)
   const loadCardex = useCallback(async () => {
-    if (!selectedProductId) return;
+    if (reportMode === 'PRODUCT' && !selectedProductId) return;
 
     setLoading(true);
     setFeedback(null);
     try {
-      const params = new URLSearchParams({
-        productId: selectedProductId,
-        power: selectedPower === 'All Powers' ? 'ALL' : selectedPower,
-      });
+      const params =
+        reportMode === 'BRAND'
+          ? new URLSearchParams({ mode: 'brand', brand: selectedBrand })
+          : new URLSearchParams({
+              productId: selectedProductId,
+              power: selectedPower === 'All Powers' ? 'ALL' : selectedPower,
+            });
       if (fromDate) params.append('fromDate', fromDate);
       if (toDate) params.append('toDate', toDate);
 
@@ -206,10 +229,22 @@ export default function StockCardexPage() {
         return;
       }
 
-      setSummary(data.summary);
-      setActiveBatches(data.activeBatches || []);
-      setEntries(data.entries || []);
-      setPowerStockSummaries(data.powerStockSummaries || []);
+      if (reportMode === 'BRAND') {
+        setSummary(null);
+        setActiveBatches([]);
+        setPowerStockSummaries([]);
+        setBrandSummary(data.brandSummary || null);
+        setBrandProducts(data.brandProducts || []);
+        setEntries(data.entries || []);
+        setActiveCardexTab('MOVEMENTS');
+      } else {
+        setBrandSummary(null);
+        setBrandProducts([]);
+        setSummary(data.summary || null);
+        setActiveBatches(data.activeBatches || []);
+        setEntries(data.entries || []);
+        setPowerStockSummaries(data.powerStockSummaries || []);
+      }
       setPage(1);
     } catch (err: unknown) {
       console.error('Failed to load cardex:', err);
@@ -220,16 +255,20 @@ export default function StockCardexPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedProductId, selectedPower, fromDate, toDate]);
+  }, [reportMode, selectedBrand, selectedProductId, selectedPower, fromDate, toDate]);
 
-  // Auto reload when selection or date changes
+  // Auto reload when selection, mode, or date changes
   useEffect(() => {
-    if (!selectedProductId) return;
+    if (reportMode === 'PRODUCT' && !selectedProductId) return;
     let active = true;
-    const params = new URLSearchParams({
-      productId: selectedProductId,
-      power: selectedPower === 'All Powers' ? 'ALL' : selectedPower,
-    });
+    setLoading(true);
+    const params =
+      reportMode === 'BRAND'
+        ? new URLSearchParams({ mode: 'brand', brand: selectedBrand })
+        : new URLSearchParams({
+            productId: selectedProductId,
+            power: selectedPower === 'All Powers' ? 'ALL' : selectedPower,
+          });
     if (fromDate) params.append('fromDate', fromDate);
     if (toDate) params.append('toDate', toDate);
 
@@ -241,10 +280,22 @@ export default function StockCardexPage() {
           setFeedback({ message: data.error, isError: true });
           return;
         }
-        setSummary(data.summary);
-        setActiveBatches(data.activeBatches || []);
-        setEntries(data.entries || []);
-        setPowerStockSummaries(data.powerStockSummaries || []);
+        if (reportMode === 'BRAND') {
+          setSummary(null);
+          setActiveBatches([]);
+          setPowerStockSummaries([]);
+          setBrandSummary(data.brandSummary || null);
+          setBrandProducts(data.brandProducts || []);
+          setEntries(data.entries || []);
+          setActiveCardexTab('MOVEMENTS');
+        } else {
+          setBrandSummary(null);
+          setBrandProducts([]);
+          setSummary(data.summary || null);
+          setActiveBatches(data.activeBatches || []);
+          setEntries(data.entries || []);
+          setPowerStockSummaries(data.powerStockSummaries || []);
+        }
         setPage(1);
       })
       .catch((err: unknown) => {
@@ -261,10 +312,10 @@ export default function StockCardexPage() {
     return () => {
       active = false;
     };
-  }, [selectedProductId, selectedPower, fromDate, toDate]);
+  }, [reportMode, selectedBrand, selectedProductId, selectedPower, fromDate, toDate]);
 
   // Date Presets Handler
-  const handleDatePreset = (preset: 'ALL' | '30D' | 'MONTH') => {
+  const handleDatePreset = (preset: 'ALL' | '30D' | '90D' | 'MONTH' | 'YEAR') => {
     setDatePreset(preset);
     const now = new Date();
     if (preset === 'ALL') {
@@ -274,9 +325,17 @@ export default function StockCardexPage() {
       const past = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
       setFromDate(past.toISOString().split('T')[0]);
       setToDate(now.toISOString().split('T')[0]);
+    } else if (preset === '90D') {
+      const past = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      setFromDate(past.toISOString().split('T')[0]);
+      setToDate(now.toISOString().split('T')[0]);
     } else if (preset === 'MONTH') {
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
       setFromDate(firstDay.toISOString().split('T')[0]);
+      setToDate(now.toISOString().split('T')[0]);
+    } else if (preset === 'YEAR') {
+      const jan1 = new Date(now.getFullYear(), 0, 1);
+      setFromDate(jan1.toISOString().split('T')[0]);
       setToDate(now.toISOString().split('T')[0]);
     }
   };
@@ -323,7 +382,28 @@ export default function StockCardexPage() {
   }, [filteredEntries, page]);
 
   const filteredPowerSummaries = useMemo(() => {
-    let list = powerStockSummaries;
+    let baseList = powerStockSummaries;
+    if (showAll53Powers) {
+      const existing = new Map(powerStockSummaries.map((p) => [p.power.trim().toLowerCase(), p]));
+      const merged: PowerStockSummaryItem[] = [...powerStockSummaries];
+      for (const stdPwr of STANDARD_OPTICAL_POWERS) {
+        if (!existing.has(stdPwr.toLowerCase())) {
+          merged.push({
+            power: stdPwr,
+            shelfQuantity: 0,
+            activeBatchCount: 0,
+            earliestExpiry: null,
+            statusBadgeVariant: 'neutral',
+            statusBadgeText: '0 Stock',
+            unitCostQar: summary?.costPriceQar || 0,
+            totalValueQar: 0,
+          });
+        }
+      }
+      baseList = merged;
+    }
+
+    let list = baseList;
     if (powerStockFilter === 'IN_STOCK') {
       list = list.filter((p) => p.shelfQuantity > 0);
     } else if (powerStockFilter === 'OUT_OF_STOCK') {
@@ -334,11 +414,13 @@ export default function StockCardexPage() {
       list = list.filter((p) => p.power.toLowerCase().includes(q));
     }
     return list;
-  }, [powerStockSummaries, powerStockFilter, powerSearch]);
+  }, [powerStockSummaries, showAll53Powers, summary, powerStockFilter, powerSearch]);
 
   const filteredBatches = useMemo(() => {
     return hideZeroBatches ? activeBatches.filter((b) => b.quantity > 0) : activeBatches;
   }, [activeBatches, hideZeroBatches]);
+
+  const hasExportData = reportMode === 'BRAND' ? Boolean(brandSummary) : Boolean(summary);
 
   return (
     <Shell
@@ -352,15 +434,43 @@ export default function StockCardexPage() {
           subtitle="Full lifecycle audit ledger & chronological batch movement history for every product and power"
         >
           <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={landscapePdf}
+                onChange={(e) => setLandscapePdf(e.target.checked)}
+                className="accent-teal-700"
+              />
+              <span>Landscape PDF</span>
+            </label>
+
             <button
               onClick={() => {
-                if (summary) {
-                  exportCardexToExcel(summary, activeBatches, entries);
+                const nameBase =
+                  reportMode === 'BRAND' && brandSummary
+                    ? `Brand_Cardex_${brandSummary.brandName.replace(/[^a-zA-Z0-9]/g, '_')}`
+                    : `Stock_Cardex_${summary?.sku || 'Product'}`;
+                exportCardexToCsv(nameBase, filteredEntries);
+              }}
+              disabled={!hasExportData || loading}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+              title="Download CSV spreadsheet matching active filters"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export CSV</span>
+            </button>
+
+            <button
+              onClick={() => {
+                if (reportMode === 'BRAND' && brandSummary) {
+                  exportBrandCardexToExcel(brandSummary, brandProducts, filteredEntries);
+                } else if (summary) {
+                  exportCardexToExcel(summary, activeBatches, filteredEntries);
                 }
               }}
-              disabled={!summary || loading}
+              disabled={!hasExportData || loading}
               className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
-              title="Download Excel (.xlsx) spreadsheet with audit summary, batch lots, and full ledger"
+              title="Download Excel (.xlsx) spreadsheet with audit summary and filtered ledger"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Export Excel</span>
@@ -368,11 +478,13 @@ export default function StockCardexPage() {
 
             <button
               onClick={() => {
-                if (summary) {
-                  exportCardexToPdf(summary, activeBatches, entries);
+                if (reportMode === 'BRAND' && brandSummary) {
+                  exportBrandCardexToPdf(brandSummary, brandProducts, filteredEntries, landscapePdf);
+                } else if (summary) {
+                  exportCardexToPdf(summary, activeBatches, filteredEntries, landscapePdf);
                 }
               }}
-              disabled={!summary || loading}
+              disabled={!hasExportData || loading}
               className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
               title="Generate and print formal A4 Cardex audit PDF report"
             >
@@ -415,7 +527,7 @@ export default function StockCardexPage() {
 
         {/* Filter & Selection Bar */}
         <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-stone-100 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
             <div className="flex items-center gap-2">
               <div className="p-1.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg">
                 <SlidersHorizontal className="w-4 h-4" />
@@ -424,9 +536,32 @@ export default function StockCardexPage() {
                 Traceability Target &amp; Filter Controls
               </h2>
             </div>
-            <span className="text-xs text-stone-500">
-              Showing active catalog inventory &amp; physical shelf batches
-            </span>
+            <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setReportMode('PRODUCT')}
+                className={`min-h-[32px] px-3 py-1 rounded-md font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  reportMode === 'PRODUCT'
+                    ? 'bg-teal-700 text-white shadow-2xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <Package className="w-3.5 h-3.5" />
+                <span>Product Audit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportMode('BRAND')}
+                className={`min-h-[32px] px-3 py-1 rounded-md font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  reportMode === 'BRAND'
+                    ? 'bg-teal-700 text-white shadow-2xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>Brand Ledger Audit</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
@@ -453,7 +588,7 @@ export default function StockCardexPage() {
               <label className="text-xs font-semibold text-stone-600 flex items-center justify-between">
                 <span>2. Search &amp; Select Product</span>
                 <span className="text-[11px] text-teal-700 font-semibold font-mono">
-                  {productList.length} Products
+                  {reportMode === 'BRAND' ? 'Aggregated Brand Mode' : `${productList.length} Products`}
                 </span>
               </label>
               <div className="space-y-1.5">
@@ -461,6 +596,7 @@ export default function StockCardexPage() {
                   <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    disabled={reportMode === 'BRAND'}
                     placeholder="Type product name, SKU, or scan barcode..."
                     value={searchQuery}
                     onChange={(e) => {
@@ -468,13 +604,14 @@ export default function StockCardexPage() {
                       setSearchQuery(val);
                       searchProducts(val, selectedBrand);
                     }}
-                    className="w-full min-h-[38px] text-[16px] sm:text-xs bg-white border border-stone-300 rounded-lg pl-8 pr-3 py-1.5 text-stone-900 placeholder:text-stone-400 outline-none focus:border-teal-600 transition shadow-2xs"
+                    className="w-full min-h-[38px] text-[16px] sm:text-xs bg-white border border-stone-300 rounded-lg pl-8 pr-3 py-1.5 text-stone-900 placeholder:text-stone-400 outline-none focus:border-teal-600 transition shadow-2xs disabled:bg-stone-100 disabled:text-stone-400"
                   />
                 </div>
                 <select
                   value={selectedProductId}
+                  disabled={reportMode === 'BRAND'}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-stone-900 font-semibold focus:border-teal-600 focus:bg-white outline-none transition truncate"
+                  className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-stone-900 font-semibold focus:border-teal-600 focus:bg-white outline-none transition truncate disabled:bg-stone-100 disabled:text-stone-400"
                 >
                   {productList.length === 0 ? (
                     <option value="">No products found</option>
@@ -499,8 +636,9 @@ export default function StockCardexPage() {
               </label>
               <select
                 value={selectedPower}
+                disabled={reportMode === 'BRAND'}
                 onChange={(e) => setSelectedPower(e.target.value)}
-                className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-teal-800 font-bold focus:border-teal-600 focus:bg-white outline-none transition"
+                className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-teal-800 font-bold focus:border-teal-600 focus:bg-white outline-none transition disabled:bg-stone-100 disabled:text-stone-400"
               >
                 {availablePowers.map((pwr) => (
                   <option key={pwr} value={pwr}>
@@ -515,40 +653,29 @@ export default function StockCardexPage() {
           <div className="pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-stone-500 font-medium">Timeline Window:</span>
-              <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleDatePreset('ALL')}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
-                    datePreset === 'ALL'
-                      ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  All Time
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDatePreset('30D')}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
-                    datePreset === '30D'
-                      ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  Last 30 Days
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDatePreset('MONTH')}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
-                    datePreset === 'MONTH'
-                      ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  This Month
-                </button>
+              <div className="inline-flex flex-wrap rounded-lg border border-stone-200 bg-stone-100 p-0.5">
+                {(
+                  [
+                    { id: 'ALL', label: 'All Time' },
+                    { id: '30D', label: 'Last 30 Days' },
+                    { id: '90D', label: 'Last 90 Days' },
+                    { id: 'MONTH', label: 'This Month' },
+                    { id: 'YEAR', label: 'This Year' },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleDatePreset(p.id)}
+                    className={`min-h-[32px] px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                      datePreset === p.id
+                        ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -588,6 +715,112 @@ export default function StockCardexPage() {
             </div>
           </div>
         </div>
+
+        {/* Brand Ledger Summary & SKU Matrix (Brand Mode) */}
+        {reportMode === 'BRAND' && brandSummary && (
+          <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-100">
+              <div>
+                <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                  BRAND LEDGER AUDIT
+                </span>
+                <h3 className="text-lg font-extrabold text-stone-900 mt-1">
+                  {brandSummary.brandName} ({brandSummary.totalProductsCount} Active SKUs)
+                </h3>
+              </div>
+              <div className="text-right font-mono">
+                <div className="text-xs text-stone-500">Total Physical Valuation</div>
+                <div className="text-lg font-black text-teal-800">
+                  {formatQar(brandSummary.totalShelfValueQar)}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div className="bg-stone-50 border border-stone-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-stone-500">Physical Shelf</div>
+                <div className="text-xl font-black font-mono text-stone-900 mt-0.5">
+                  {brandSummary.physicalShelfStock} pcs
+                </div>
+              </div>
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-emerald-700">(+) Inbound</div>
+                <div className="text-xl font-black font-mono text-emerald-800 mt-0.5">
+                  +{brandSummary.totalReceivedUnits}
+                </div>
+              </div>
+              <div className="bg-teal-50/70 border border-teal-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-teal-800">(-) Sold Out</div>
+                <div className="text-xl font-black font-mono text-teal-900 mt-0.5">
+                  -{brandSummary.totalSoldUnits}
+                </div>
+              </div>
+              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-amber-800">(+) Returns</div>
+                <div className="text-xl font-black font-mono text-amber-900 mt-0.5">
+                  +{brandSummary.totalReturnedUnits}
+                </div>
+              </div>
+              <div className="bg-stone-50 border border-stone-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-stone-600">(±) Audit Adj</div>
+                <div className="text-xl font-black font-mono text-stone-800 mt-0.5">
+                  {brandSummary.totalAdjustedUnits >= 0
+                    ? `+${brandSummary.totalAdjustedUnits}`
+                    : brandSummary.totalAdjustedUnits}
+                </div>
+              </div>
+              <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-rose-700">(-) Write-offs</div>
+                <div className="text-xl font-black font-mono text-rose-800 mt-0.5">
+                  -{brandSummary.totalWrittenOffUnits}
+                </div>
+              </div>
+            </div>
+
+            {brandProducts.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-stone-200 max-h-72 overflow-y-auto">
+                <table className="w-full min-w-[640px] text-xs text-left">
+                  <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase text-[10px] font-mono sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3">SKU</th>
+                      <th className="py-2 px-3">Product Title</th>
+                      <th className="py-2 px-3 text-center">Shelf Stock</th>
+                      <th className="py-2 px-3 text-center">Lots</th>
+                      <th className="py-2 px-3 text-right">Unit Cost</th>
+                      <th className="py-2 px-3 text-right">Shelf Value</th>
+                      <th className="py-2 px-3 text-center">In / Sold / Ret</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {brandProducts.map((bp) => (
+                      <tr
+                        key={bp.productId}
+                        onClick={() => {
+                          setSelectedProductId(bp.productId);
+                          setReportMode('PRODUCT');
+                        }}
+                        className="hover:bg-teal-50/40 cursor-pointer transition"
+                        title="Click to drill down into single product cardex"
+                      >
+                        <td className="py-2 px-3 font-mono font-bold text-stone-900">{bp.sku}</td>
+                        <td className="py-2 px-3 font-medium text-teal-800 hover:underline">{bp.titleEn}</td>
+                        <td className="py-2 px-3 text-center font-mono font-bold">{bp.physicalShelfStock}</td>
+                        <td className="py-2 px-3 text-center font-mono text-stone-600">{bp.activeBatchesCount}</td>
+                        <td className="py-2 px-3 text-right font-mono">{formatQar(bp.costPriceQar)}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">{formatQar(bp.totalShelfValueQar)}</td>
+                        <td className="py-2 px-3 text-center font-mono text-[11px]">
+                          <span className="text-emerald-700">+{bp.totalReceived}</span> /{' '}
+                          <span className="text-teal-800">-{bp.totalSold}</span> /{' '}
+                          <span className="text-amber-700">+{bp.totalReturned}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Selected Product Summary Header & Reconciliation Equation */}
         {summary && (
@@ -848,10 +1081,21 @@ export default function StockCardexPage() {
                   <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-stone-700">QUICK SHELF STOCK MATRIX BY PRESCRIPTION POWER</span>
-                      <span className="text-stone-400">Click any power to inspect movements</span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-700 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={showAll53Powers}
+                            onChange={(e) => setShowAll53Powers(e.target.checked)}
+                            className="accent-teal-700"
+                          />
+                          <span>Show Full Optical Matrix (+4.00 to -12.00)</span>
+                        </label>
+                        <span className="text-stone-400 hidden sm:inline">Click any power to inspect movements</span>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pt-1">
-                      {powerStockSummaries.map((p) => (
+                    <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-1">
+                      {filteredPowerSummaries.map((p) => (
                         <button
                           key={p.power}
                           type="button"

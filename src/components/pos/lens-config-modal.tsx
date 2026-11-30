@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { usePosStore } from '@/stores/pos-store';
-import { ProductItem } from '@/lib/types';
+import { LensOptionItem, ProductItem } from '@/lib/types';
 import { Eye, Check } from 'lucide-react';
 import {
   getEffectivePriceForPower,
@@ -81,6 +81,26 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
   const [osAdd, setOsAdd] = useState<string>('');
   const [osBoxes, setOsBoxes] = useState(1);
   const [osIsPlano, setOsIsPlano] = useState(initialIsPlano);
+  const [lensOptions, setLensOptions] = useState<LensOptionItem[]>([]);
+  const [selectedLensOptionId, setSelectedLensOptionId] = useState<string>('');
+
+  useEffect(() => {
+    let ignore = false;
+    fetch('/api/lens-options')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!ignore && d?.options) setLensOptions(d.options);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const selectedLensOption = useMemo(
+    () => lensOptions.find((l) => l.id === selectedLensOptionId) || null,
+    [lensOptions, selectedLensOptionId]
+  );
 
   const odMatchingPowerBatches = useMemo(() => {
     if (inStockBatches.length === 0) return [];
@@ -355,12 +375,14 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
     osAdd
   );
 
+  const lensAddonPrice = selectedLensOption ? Number(selectedLensOption.priceQar || 0) : 0;
+
   const estTotal =
     mode === 'BOTH'
-      ? odUnitPrice * odBoxes + osUnitPrice * osBoxes
+      ? (odUnitPrice + lensAddonPrice) * odBoxes + (osUnitPrice + lensAddonPrice) * osBoxes
       : mode === 'OD_ONLY'
-      ? odUnitPrice * odBoxes
-      : osUnitPrice * osBoxes;
+      ? (odUnitPrice + lensAddonPrice) * odBoxes
+      : (osUnitPrice + lensAddonPrice) * osBoxes;
 
   const handleConfirm = () => {
     if (mode === 'BOTH' || mode === 'OD_ONLY') {
@@ -373,6 +395,9 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
         isPlano: odIsPlano,
         quantity: odBoxes,
         unitPrice: odUnitPrice,
+        lensPrice: lensAddonPrice,
+        lensOptionId: selectedLensOption?.id || null,
+        lensOptionName: selectedLensOption?.nameEn || null,
       });
     }
 
@@ -386,6 +411,9 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
         isPlano: osIsPlano,
         quantity: osBoxes,
         unitPrice: osUnitPrice,
+        lensPrice: lensAddonPrice,
+        lensOptionId: selectedLensOption?.id || null,
+        lensOptionName: selectedLensOption?.nameEn || null,
       });
     }
 
@@ -691,6 +719,26 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
           </div>
         )}
       </div>
+
+      {lensOptions.length > 0 && (
+        <div className="mt-3 p-3 rounded-xl border border-stone-200 bg-stone-50/70 space-y-1.5">
+          <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500">
+            Optional Optical Lens Coating / Add-on Tier
+          </label>
+          <select
+            value={selectedLensOptionId}
+            onChange={(e) => setSelectedLensOptionId(e.target.value)}
+            className="w-full h-9 bg-white border border-stone-200 rounded-lg px-2.5 text-xs"
+          >
+            <option value="">Standard Lens Included (0.00 QAR)</option>
+            {lensOptions.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.nameEn} (+{Number(opt.priceQar).toFixed(2)} QAR)
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </ResponsiveDialog>
   );
 }

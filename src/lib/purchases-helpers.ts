@@ -4,9 +4,11 @@ import crypto from 'crypto';
 export type TxClient = Prisma.TransactionClient;
 
 export class BusinessValidationError extends Error {
-  constructor(message: string) {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
     super(message);
     this.name = 'BusinessValidationError';
+    this.statusCode = statusCode;
   }
 }
 

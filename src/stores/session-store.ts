@@ -14,6 +14,7 @@ interface SessionState {
   user: ExtendedUserItem | null;
   store: StoreItem | null;
   shift: ShiftInfo | null;
+  autoLockMinutes: number;
   isSidebarCollapsed: boolean;
   isMobileMenuOpen: boolean;
   isCommandPaletteOpen: boolean;
@@ -22,11 +23,12 @@ interface SessionState {
   // Actions
   login: (user: ExtendedUserItem, store: StoreItem) => void;
   logout: () => void;
-  lockStation: () => void;
+  lockStation: (reason?: string) => void;
   unlockStation: () => void;
   setUser: (user: ExtendedUserItem | null) => void;
   setStore: (store: StoreItem | null) => void;
   setShift: (shift: ShiftInfo | null) => void;
+  setAutoLockMinutes: (minutes: number) => void;
   toggleSidebar: () => void;
   setMobileMenuOpen: (open: boolean) => void;
   toggleMobileMenu: () => void;
@@ -35,24 +37,44 @@ interface SessionState {
   setFullscreen: (isFullscreen: boolean) => void;
   toggleFullscreen: () => void;
 
-  // Role permissions
+  // Role permissions (POS AppSession parity)
   isSuperAdmin: () => boolean;
   isStoreAdmin: () => boolean;
   isAdmin: () => boolean;
   isStaff: () => boolean;
+  canUseShift: () => boolean;
   canAccessTreasury: () => boolean;
   canAccessReports: () => boolean;
   canAccessAiAdvisor: () => boolean;
   canAccessDashboard: () => boolean;
+  canAccessStaff: () => boolean;
   canManageSettings: () => boolean;
+  canManageUsers: () => boolean;
   canRefund: () => boolean;
   canAdjustStock: () => boolean;
   canEditProducts: () => boolean;
+  canDeleteInbound: () => boolean;
+  canViewBankBalance: () => boolean;
+  canPayFromBank: () => boolean;
+  canViewProfits: () => boolean;
   canAccessPurchases: () => boolean;
   canAccessBatches: () => boolean;
   canAccessStockAudit: () => boolean;
   canAccessExpenses: () => boolean;
   canAccessOnlineStock: () => boolean;
+}
+
+function notifyServerLogout(reason: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    void fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+  } catch {
+    // Non-blocking
+  }
 }
 
 export const useSessionStore = create<SessionState>()(
@@ -63,6 +85,7 @@ export const useSessionStore = create<SessionState>()(
       user: null,
       store: null,
       shift: null,
+      autoLockMinutes: 60,
       isSidebarCollapsed: false,
       isMobileMenuOpen: false,
       isCommandPaletteOpen: false,
@@ -76,17 +99,22 @@ export const useSessionStore = create<SessionState>()(
           store,
         }),
 
-      logout: () =>
+      logout: () => {
+        notifyServerLogout('LOGOUT');
         set({
           isLoggedIn: false,
           isStationLocked: true,
           user: null,
-        }),
+          shift: null,
+        });
+      },
 
-      lockStation: () =>
+      lockStation: (reason = 'LOCK') => {
+        notifyServerLogout(reason);
         set({
           isStationLocked: true,
-        }),
+        });
+      },
 
       unlockStation: () =>
         set({
@@ -96,6 +124,7 @@ export const useSessionStore = create<SessionState>()(
       setUser: (user) => set({ user }),
       setStore: (store) => set({ store }),
       setShift: (shift) => set({ shift }),
+      setAutoLockMinutes: (minutes) => set({ autoLockMinutes: minutes }),
       toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       setMobileMenuOpen: (open) => set({ isMobileMenuOpen: open }),
       toggleMobileMenu: () => set((state) => ({ isMobileMenuOpen: !state.isMobileMenuOpen })),
@@ -155,71 +184,50 @@ export const useSessionStore = create<SessionState>()(
         }
       },
 
-      // Computed permissions
+      // Computed permissions (POS AppSession parity)
       isSuperAdmin: () => get().user?.role === 'SUPER_ADMIN',
       isStoreAdmin: () => get().user?.role === 'STORE_ADMIN' || get().user?.role === 'ADMIN',
       isAdmin: () =>
         get().user?.role === 'SUPER_ADMIN' ||
         get().user?.role === 'STORE_ADMIN' ||
         get().user?.role === 'ADMIN',
-      isStaff: () => get().user?.role === 'STAFF',
+      isStaff: () => {
+        const r = get().user?.role;
+        return r === 'STAFF' || r === 'OPTOMETRIST';
+      },
+      canUseShift: () => Boolean(get().isLoggedIn && get().user && get().user?.role !== 'SUPER_ADMIN'),
       canAccessTreasury: () => get().isAdmin(),
       canAccessReports: () => get().isAdmin(),
       canAccessAiAdvisor: () => get().isAdmin(),
       canAccessDashboard: () => get().isAdmin(),
+      canAccessStaff: () => get().isAdmin(),
       canManageSettings: () => get().isSuperAdmin(),
+      canManageUsers: () => get().isSuperAdmin(),
       canRefund: () => get().isAdmin(),
       canAdjustStock: () => get().isAdmin(),
       canEditProducts: () => get().isAdmin(),
-      canAccessPurchases: () => get().isAdmin(),
-      canAccessBatches: () => get().isAdmin(),
-      canAccessStockAudit: () => get().isAdmin(),
-      canAccessExpenses: () => get().isAdmin(),
+      canDeleteInbound: () => get().isAdmin(),
+      canViewBankBalance: () => get().isAdmin(),
+      canPayFromBank: () => get().isAdmin(),
+      canViewProfits: () => get().isAdmin(),
+      canAccessPurchases: () => get().isLoggedIn,
+      canAccessBatches: () => get().isLoggedIn,
+      canAccessStockAudit: () => get().isLoggedIn,
+      canAccessExpenses: () => get().isLoggedIn,
       canAccessOnlineStock: () => get().isAdmin(),
     }),
     {
       name: 'eyenova-session-storage',
-      version: 3,
+      version: 4,
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
         isStationLocked: state.isStationLocked,
         user: state.user,
         store: state.store,
         shift: state.shift,
+        autoLockMinutes: state.autoLockMinutes,
         isSidebarCollapsed: state.isSidebarCollapsed,
       }),
-      migrate: (persistedState: unknown) => {
-        const stateObj = persistedState as Partial<SessionState> | undefined;
-        if (stateObj) {
-          if (
-            stateObj.user?.id === 'USR-STAFF' ||
-            stateObj.user?.username === 'staff' ||
-            stateObj.user?.fullName?.includes('Sarah')
-          ) {
-            stateObj.user = null;
-            stateObj.isLoggedIn = false;
-            stateObj.isStationLocked = true;
-          }
-          if (stateObj.shift) {
-            if (stateObj.shift.id === 'SHIFT-AUTO' || stateObj.shift.openingCash === 500) {
-              stateObj.shift = null;
-            }
-          }
-        }
-        return stateObj as SessionState;
-      },
-      onRehydrateStorage: () => (state) => {
-        if (
-          state?.user?.id === 'USR-STAFF' ||
-          state?.user?.username === 'staff' ||
-          state?.user?.fullName?.includes('Sarah')
-        ) {
-          state.logout();
-        }
-        if (state?.shift && (state.shift.id === 'SHIFT-AUTO' || state.shift.openingCash === 500)) {
-          state.setShift(null);
-        }
-      },
     }
   )
 );

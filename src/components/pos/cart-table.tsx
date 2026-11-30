@@ -577,7 +577,8 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
           <AnimatePresence initial={false}>
             {lines.map((line) => {
               const isSelected = line.lineId === selectedLineId;
-              const lineTotal = line.unitPrice * line.quantity;
+              const effectiveUnitPrice = line.unitPrice + (line.lensPrice || 0);
+              const lineTotal = effectiveUnitPrice * line.quantity;
               const isOpticalItem = isOpticalProduct(line);
               const opticalSummary =
                 line.lensSummary || (isOpticalItem ? formatOpticalSpecs(line) : '');
@@ -624,6 +625,9 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                       <span className="text-[11px] text-stone-400 font-mono truncate flex items-center gap-1">
                         <span>{line.brandName || 'Optical'} ·</span>
                         <AnimatedQar value={line.unitPrice} className="text-stone-500" />
+                        {(line.lensPrice || 0) > 0 && (
+                          <span className="text-teal-700">+{(line.lensPrice || 0).toFixed(0)}</span>
+                        )}
                       </span>
                     </div>
                   </div>

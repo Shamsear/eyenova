@@ -1,49 +1,102 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Shell } from '@/components/layout/shell';
+import { formatQar, STANDARD_POWERS } from '@/lib/utils';
+import { downloadBatchesPdf } from '@/lib/inventory-pdf';
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable, Column } from '@/components/shared/data-table';
 import { StatusIndicator, StatusVariant } from '@/components/shared/status-indicator';
-import { Plus, Check, Loader2, AlertCircle, Layers, Clock, CheckCircle2 } from 'lucide-react';
-import { STANDARD_POWERS } from '@/lib/utils';
 import { SearchableSelect, type SelectOption } from '@/components/shared/searchable-select';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-
-const SPEC_OPTIONS: SelectOption[] = [
-  { value: 'Plano (0.00)', label: 'Plano (0.00)' },
-  ...STANDARD_POWERS.filter((p) => p !== '0.00').map((pwr) => ({
-    value: `PWR ${pwr}`,
-    label: `PWR ${pwr}`,
-  })),
-];
+import {
+  Plus,
+  Check,
+  Loader2,
+  Layers,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Pencil,
+  Trash2,
+  FileText,
+  DollarSign,
+  TrendingUp,
+} from 'lucide-react';
 
 interface BatchItem {
   id: string;
+  productId: string;
+  sku: string;
   brand: string;
   product: string;
   batchNo: string;
   mfgDate: string;
+  mfgDateIso: string;
   expDate: string;
-  status: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
+  expDateIso: string;
+  daysUntilExpiry: number | null;
+  status: 'HEALTHY' | 'WARNING' | 'CRITICAL' | 'EXPIRED';
+  batchStatus: string;
   stockQty: number;
   specs: string;
+  power: string;
+  cylinder: string;
+  axis: number | null;
+  isFoc: boolean;
+  unitCostQar: number;
+  retailPriceQar: number;
+  totalCostQar: number;
+  totalRetailQar: number;
 }
+
+interface CatalogProductOpt {
+  id: string;
+  titleEn: string;
+  sku: string;
+  brandName: string | null;
+  costPriceQar: number;
+}
+
+const SPEC_OPTIONS: SelectOption[] = [
+  { value: 'Plano (0.00)', label: 'Plano (0.00)' },
+  ...STANDARD_POWERS.filter((p) => p !== '0.00').map((pwr) => ({
+    value: pwr,
+    label: `PWR ${pwr}`,
+  })),
+];
 
 const BATCH_FILTERS = [
   { id: 'ALL', label: 'All Batches' },
-  { id: 'VALID', label: 'Valid (>90d)' },
-  { id: 'EXPIRING_SOON', label: 'Expiring Soon' },
   { id: 'EXPIRED', label: 'Expired' },
+  { id: 'CRITICAL', label: 'Critical (<30d)' },
+  { id: 'WARNING', label: 'Warning (30-90d)' },
+  { id: 'HEALTHY', label: 'Healthy (>90d)' },
+];
+
+const SORT_OPTIONS = [
+  'Expiry Date (Earliest First)',
+  'Expiry Date (Latest First)',
+  'Quantity (High to Low)',
+  'Unit Cost (High to Low)',
+  'Retail Price (High to Low)',
+  'Product Name (A-Z)',
+] as const;
+
+const WRITEOFF_REASONS = [
+  { value: 'EXPIRED', label: 'Expired / Shelf-life exceeded' },
+  { value: 'DAMAGED_LEAKAGE', label: 'Damaged / Broken seal' },
+  { value: 'DEFECTIVE_BATCH', label: 'Manufacturer Defect / Recall' },
 ];
 
 function batchStatusVariant(status: string): StatusVariant {
   switch (status.toUpperCase()) {
-    case 'VALID':
+    case 'HEALTHY':
       return 'success';
-    case 'EXPIRING_SOON':
+    case 'WARNING':
       return 'warning';
+    case 'CRITICAL':
     case 'EXPIRED':
       return 'danger';
     default:
@@ -53,116 +106,277 @@ function batchStatusVariant(status: string): StatusVariant {
 
 export default function BatchesPage() {
   const [batches, setBatches] = useState<BatchItem[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProductOpt[]>([]);
+  const [kpis, setKpis] = useState({
+    healthyCount: 0,
+    warningCount: 0,
+    criticalCount: 0,
+    expiredCount: 0,
+    totalBatchesCount: 0,
+    totalUnits: 0,
+    totalCostValueQar: 0,
+    totalRetailValueQar: 0,
+    totalProfitMarginQar: 0,
+    averageMarginPercent: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<(typeof SORT_OPTIONS)[number]>('Expiry Date (Earliest First)');
+  const [bannerMsg, setBannerMsg] = useState('');
+
+  // Create Batch Modal
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addForm, setAddForm] = useState({
+    productId: '',
+    batchNo: '',
+    specs: 'Plano (0.00)',
+    cylinder: '',
+    axis: '',
+    mfgDate: '',
+    expDate: '',
+    stockQty: '1',
+    costPriceQar: '0',
+    isFoc: false,
+  });
+
+  // Edit Batch Modal
+  const [editingBatch, setEditingBatch] = useState<BatchItem | null>(null);
+  const [editForm, setEditForm] = useState({
+    batchNumber: '',
+    costPriceQar: '0',
+    isFoc: false,
+    manufactureDate: '',
+    expiryDate: '',
+    quantity: '0',
+  });
+
+  // Write-Off / Scrap Modal
+  const [scrapBatch, setScrapBatch] = useState<BatchItem | null>(null);
+  const [scrapForm, setScrapForm] = useState({
+    quantity: '1',
+    reason: 'EXPIRED',
+    notes: '',
+  });
+
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // Form state
-  const [brand, setBrand] = useState('');
-  const [product, setProduct] = useState('');
-  const [batchNo, setBatchNo] = useState('');
-  const [specs, setSpecs] = useState('');
-  const [mfgDate, setMfgDate] = useState('');
-  const [expDate, setExpDate] = useState('');
-  const [stockQty, setStockQty] = useState('');
-
-  const loadBatches = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/batches?q=${encodeURIComponent(search.trim())}`);
-      const data = await res.json();
-      if (data.batches) setBatches(data.batches);
+      const [bRes, pRes] = await Promise.all([
+        fetch('/api/batches'),
+        fetch('/api/products?limit=500'),
+      ]);
+      const bData = await bRes.json();
+      const pData = await pRes.json();
+      if (bData.batches) setBatches(bData.batches);
+      if (bData.kpis) setKpis(bData.kpis);
+      if (pData.products) setCatalogProducts(pData.products);
     } catch (err) {
       console.error('Error loading batches:', err);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/batches')
-      .then((res) => res.json())
-      .then((data) => {
-        if (active && data.batches) setBatches(data.batches);
-      })
-      .catch((err) => console.error('Error loading batches:', err))
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
   }, []);
 
-  const totalBoxes = batches.reduce((sum, b) => sum + b.stockQty, 0);
-  const expiringSoonCount = batches.filter((b) => b.status === 'EXPIRING_SOON').length;
-  const validCount = batches.filter((b) => b.status === 'VALID').length;
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
-  const handleCreateBatch = async (e: React.FormEvent) => {
+  const productOptions: SelectOption[] = useMemo(
+    () =>
+      catalogProducts.map((p) => ({
+        value: p.id,
+        label: `${p.titleEn} (${p.sku})`,
+      })),
+    [catalogProducts]
+  );
+
+  const sortedFilteredBatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = batches.filter((b) => {
+      if (statusFilter !== 'ALL' && b.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        b.batchNo.toLowerCase().includes(q) ||
+        b.product.toLowerCase().includes(q) ||
+        b.brand.toLowerCase().includes(q) ||
+        b.specs.toLowerCase().includes(q) ||
+        b.sku.toLowerCase().includes(q)
+      );
+    });
+
+    list.sort((a, b) => {
+      switch (sortBy) {
+        case 'Expiry Date (Latest First)':
+          return (b.expDateIso || '9999').localeCompare(a.expDateIso || '9999');
+        case 'Quantity (High to Low)':
+          return b.stockQty - a.stockQty;
+        case 'Unit Cost (High to Low)':
+          return b.unitCostQar - a.unitCostQar;
+        case 'Retail Price (High to Low)':
+          return b.retailPriceQar - a.retailPriceQar;
+        case 'Product Name (A-Z)':
+          return a.product.localeCompare(b.product);
+        default:
+          return (a.expDateIso || '9999').localeCompare(b.expDateIso || '9999');
+      }
+    });
+    return list;
+  }, [batches, search, statusFilter, sortBy]);
+
+  const handleAddBatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!batchNo || !expDate) {
-      setFormError('Batch number and expiry date are required.');
+    if (!addForm.productId || !addForm.batchNo.trim() || !addForm.expDate) {
+      setFormError('Please select a catalog product, batch #, and expiry date.');
       return;
     }
-
     setSubmitting(true);
     setFormError('');
     try {
       const res = await fetch('/api/batches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          brand,
-          productTitle: product,
-          batchNo,
-          specs,
-          mfgDate,
-          expDate,
-          stockQty,
-        }),
+        body: JSON.stringify(addForm),
       });
-
       const data = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error || 'Failed to save batch');
-
-      setIsModalOpen(false);
-      setBrand('');
-      setProduct('');
-      setBatchNo('');
-      setSpecs('');
-      setMfgDate('');
-      setExpDate('');
-      setStockQty('');
-      loadBatches();
-    } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Error registering batch');
+      if (!res.ok || data.error) {
+        setFormError(data.error || 'Failed to register batch');
+        return;
+      }
+      setIsAddModalOpen(false);
+      setBannerMsg(`Registered batch ${addForm.batchNo}.`);
+      await loadData();
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const openEditModal = (b: BatchItem) => {
+    setEditingBatch(b);
+    setEditForm({
+      batchNumber: b.batchNo,
+      costPriceQar: String(b.unitCostQar),
+      isFoc: b.isFoc,
+      manufactureDate: b.mfgDateIso || '',
+      expiryDate: b.expDateIso || '',
+      quantity: String(b.stockQty),
+    });
+    setFormError('');
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBatch) return;
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const res = await fetch('/api/batches', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingBatch.id,
+          batchNumber: editForm.batchNumber.trim(),
+          costPriceQar: parseFloat(editForm.costPriceQar || '0'),
+          isFoc: editForm.isFoc,
+          manufactureDate: editForm.manufactureDate || null,
+          expiryDate: editForm.expiryDate || null,
+          quantity: parseInt(editForm.quantity || '0', 10),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setFormError(data.error || 'Update rejected');
+        return;
+      }
+      setEditingBatch(null);
+      setBannerMsg(`Updated batch ${editForm.batchNumber}.`);
+      await loadData();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmWriteOff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scrapBatch) return;
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const res = await fetch('/api/batches/write-off', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batchId: scrapBatch.id,
+          productId: scrapBatch.productId,
+          quantity: parseInt(scrapForm.quantity || '0', 10),
+          reason: scrapForm.reason,
+          notes: scrapForm.notes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setFormError(data.error || 'Write-off failed');
+        return;
+      }
+      setScrapBatch(null);
+      setBannerMsg(
+        `Written off ${data.deducted} unit(s) from ${scrapBatch.batchNo} (Loss: ${formatQar(data.totalLossQar)}).`
+      );
+      await loadData();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteBatch = async (b: BatchItem) => {
+    if (
+      !window.confirm(
+        `Delete empty batch ${b.batchNo} (${b.product})? Only 0-qty batches with zero sales/write-off history can be deleted.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/batches?id=${encodeURIComponent(b.id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      setBannerMsg(`Blocked: ${data.error}`);
+    } else {
+      setBannerMsg(`Deleted batch ${b.batchNo}.`);
+      await loadData();
     }
   };
 
   const columns: Column<BatchItem>[] = [
     {
       key: 'batchNo',
-      header: 'Batch #',
+      header: 'Batch / Lot #',
+      className: 'w-32 font-mono font-medium text-stone-900 whitespace-nowrap',
       render: (b) => (
-        <span className="font-mono font-medium text-stone-900 truncate block">
-          {b.batchNo}
-        </span>
+        <div>
+          <span className="truncate block">{b.batchNo}</span>
+          {b.isFoc && (
+            <span className="px-1 py-0.2 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[9px] font-mono">
+              FOC FREE
+            </span>
+          )}
+        </div>
       ),
     },
     {
       key: 'product',
       header: 'Brand & Product',
       render: (b) => (
-        <div className="truncate">
-          <span className="font-medium text-stone-900 truncate block leading-tight">{b.product}</span>
-          <span className="text-[10px] text-stone-400 font-mono uppercase tracking-wider block leading-tight truncate">
-            {b.brand}
+        <div className="truncate max-w-[220px]">
+          <span className="font-medium text-stone-900 truncate block leading-tight">
+            {b.product}
+          </span>
+          <span className="text-[10px] text-stone-400 font-mono uppercase tracking-wider block truncate">
+            {b.brand} · {b.sku}
           </span>
         </div>
       ),
@@ -171,134 +385,257 @@ export default function BatchesPage() {
       key: 'specs',
       header: 'Power / Specs',
       priority: 'standard',
-      render: (b) => (
-        <span className="font-mono text-xs text-stone-700 truncate block">
-          {b.specs || 'Plano'}
-        </span>
-      ),
+      render: (b) => <span className="font-mono text-xs text-stone-700">{b.specs || 'Plano'}</span>,
     },
     {
       key: 'expDate',
-      header: 'Expiry Date',
+      header: 'Mfg / Expiry',
       render: (b) => (
-        <span className="font-mono text-xs text-stone-800 truncate block">
-          {b.expDate}
-        </span>
+        <div className="font-mono text-xs">
+          <div className="text-stone-900">{b.expDate}</div>
+          <div className="text-[10px] text-stone-400">
+            {b.daysUntilExpiry !== null
+              ? b.daysUntilExpiry <= 0
+                ? 'Expired'
+                : `${b.daysUntilExpiry}d left`
+              : b.mfgDate}
+          </div>
+        </div>
       ),
     },
     {
       key: 'stockQty',
-      header: 'Stock Units',
+      header: 'Stock Qty',
       align: 'right',
       render: (b) => (
-        <span className="font-mono font-medium text-stone-900 tabular-nums truncate block">
-          {b.stockQty} Boxes
+        <span className="font-mono font-semibold text-stone-900 tabular-nums">
+          {b.stockQty} pcs
         </span>
       ),
     },
     {
+      key: 'unitCostQar',
+      header: 'Cost / Retail',
+      priority: 'wide',
+      align: 'right',
+      render: (b) => (
+        <div className="font-mono text-xs tabular-nums">
+          <div className="text-amber-700">C: {b.unitCostQar.toFixed(2)}</div>
+          <div className="text-stone-600 text-[10px]">R: {b.retailPriceQar.toFixed(2)}</div>
+        </div>
+      ),
+    },
+    {
       key: 'status',
-      header: 'Expiry Status',
+      header: 'FEFO Risk',
       render: (b) => (
         <StatusIndicator
-          status={b.status.replace(/_/g, ' ')}
+          status={b.status === 'CRITICAL' ? 'CRITICAL <30D' : b.status === 'WARNING' ? 'WARNING 30-90D' : b.status}
           variant={batchStatusVariant(b.status)}
         />
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      className: 'whitespace-nowrap',
+      render: (b) => (
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => openEditModal(b)}
+            title="Edit batch dates/lot"
+            className="p-1.5 rounded border border-stone-200 text-stone-600 hover:bg-stone-100 cursor-pointer"
+          >
+            <Pencil size={12} />
+          </button>
+          {b.stockQty > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setScrapBatch(b);
+                setScrapForm({
+                  quantity: String(b.stockQty),
+                  reason: b.status === 'EXPIRED' ? 'EXPIRED' : 'DAMAGED_LEAKAGE',
+                  notes: '',
+                });
+                setFormError('');
+              }}
+              title="Scrap / Write-Off damaged or expired units"
+              className="px-2 py-1 rounded border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-semibold hover:bg-amber-100 cursor-pointer"
+            >
+              Write-Off
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleDeleteBatch(b)}
+            title="Delete empty unreferenced batch"
+            className="p-1.5 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
       ),
     },
   ];
 
   return (
     <Shell
-      title="FEFO Batches & Expiry Management"
-      subtitle="First Expired, First Out Lot Controls"
+      title="FEFO Batches, Valuation & Expiry Radar"
+      subtitle="4-tier expiry monitoring, cost/margin valuation, edit locks & audited scrap write-offs"
     >
       <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-3 overflow-hidden">
-        {/* KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 shrink-0">
+        {bannerMsg && (
+          <div className="px-3 py-2 rounded-lg bg-stone-900 text-stone-50 text-xs font-mono flex items-center justify-between">
+            <span>{bannerMsg}</span>
+            <button type="button" onClick={() => setBannerMsg('')} className="underline">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* 5 KPI Strip matching POS BatchesViewModel */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 shrink-0">
           <KpiCard
-            label="Total Lot Inventory"
-            value={`${totalBoxes} Boxes`}
+            label="Total Shelf Units"
+            value={`${kpis.totalUnits} pcs`}
+            sublabel={`${kpis.totalBatchesCount} lots · ${kpis.healthyCount} healthy`}
             icon={<Layers size={15} />}
           />
           <KpiCard
-            label="Expiring in 90 Days"
-            value={`${expiringSoonCount} Lots`}
+            label="Expired / Critical (<30d)"
+            value={`${kpis.expiredCount + kpis.criticalCount} Lots`}
+            sublabel={`${kpis.expiredCount} expired · ${kpis.criticalCount} <30d`}
+            tone={kpis.expiredCount + kpis.criticalCount > 0 ? 'rose' : 'default'}
+            icon={<AlertTriangle size={15} />}
+          />
+          <KpiCard
+            label="Warning (30-90d)"
+            value={`${kpis.warningCount} Lots`}
+            sublabel="FEFO prioritize next"
             tone="amber"
             icon={<Clock size={15} />}
           />
           <KpiCard
-            label="Valid Fresh Stock"
-            value={`${validCount} Lots`}
+            label="Wholesale Cost Value"
+            value={formatQar(kpis.totalCostValueQar)}
+            sublabel={`Retail: ${formatQar(kpis.totalRetailValueQar)}`}
+            icon={<DollarSign size={15} />}
+          />
+          <KpiCard
+            label="Unrealized Margin"
+            value={formatQar(kpis.totalProfitMarginQar)}
+            sublabel={`${kpis.averageMarginPercent.toFixed(1)}% avg margin`}
             tone="emerald"
-            icon={<CheckCircle2 size={15} />}
-            className="col-span-2 sm:col-span-1"
+            icon={<TrendingUp size={15} />}
           />
         </div>
 
-        {/* Page Header (Single-Line) */}
+        {/* Controls Bar */}
         <PageHeader
           title="Batches Ledger"
-          subtitle={`${batches.length} Registered Batches`}
+          subtitle={`${sortedFilteredBatches.length} Shown (${batches.length} Total)`}
           searchQuery={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search batch #, product, or brand..."
+          searchPlaceholder="Search batch #, product, brand, power, SKU..."
           filters={BATCH_FILTERS}
           activeFilter={statusFilter}
           onFilterChange={setStatusFilter}
           primaryAction={{
             label: 'Register Batch',
-            onClick: () => setIsModalOpen(true),
+            onClick: () => {
+              setFormError('');
+              setAddForm({
+                productId: catalogProducts[0]?.id || '',
+                batchNo: '',
+                specs: 'Plano (0.00)',
+                cylinder: '',
+                axis: '',
+                mfgDate: '',
+                expDate: '',
+                stockQty: '1',
+                costPriceQar: String(catalogProducts[0]?.costPriceQar || 0),
+                isFoc: false,
+              });
+              setIsAddModalOpen(true);
+            },
             icon: Plus,
           }}
-        />
+        >
+          <div className="flex items-center gap-2">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as (typeof SORT_OPTIONS)[number])}
+              className="min-h-[36px] px-2.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700"
+            >
+              {SORT_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                downloadBatchesPdf(sortedFilteredBatches, { filterLabel: statusFilter })
+              }
+              className="min-h-[36px] px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText size={13} />
+              <span>Export PDF</span>
+            </button>
+          </div>
+        </PageHeader>
 
-        {/* Universal DataTable with Global Pre-Filtered Pagination & Mobile Cards */}
+        {/* Data Table */}
         <DataTable
-          data={batches}
+          data={sortedFilteredBatches}
           columns={columns}
           keyExtractor={(b) => b.id}
           loading={loading}
-          searchQuery={search}
-          searchFields={[
-            (b) => b.batchNo,
-            (b) => b.product,
-            (b) => b.brand,
-            (b) => b.specs,
-          ]}
-          filterFn={(b) => {
-            if (statusFilter === 'ALL') return true;
-            return b.status === statusFilter;
-          }}
-          pageSize={10}
+          pageSize={15}
           pageSizeOptions={[10, 25, 50, 100]}
           renderCard={(b) => (
             <>
-              {/* Tier 1: Batch # and Status (Strictly Single-Line) */}
-              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
+              <div className="flex items-center justify-between gap-2 pb-1 border-b border-stone-100">
                 <span className="font-mono font-medium text-xs text-stone-900 truncate">
                   {b.batchNo}
                 </span>
-                <StatusIndicator
-                  status={b.status.replace(/_/g, ' ')}
-                  variant={batchStatusVariant(b.status)}
-                />
+                <StatusIndicator status={b.status} variant={batchStatusVariant(b.status)} />
               </div>
-
-              {/* Tier 2: Product Name and Expiry (Strictly Single-Line) */}
-              <div className="flex items-center justify-between gap-2 text-[11px] text-stone-600 min-w-0">
-                <span className="truncate">{b.product}</span>
-                <span className="font-mono text-[10px] text-stone-500 shrink-0">Exp: {b.expDate}</span>
+              <div className="text-xs font-medium text-stone-900 truncate">{b.product}</div>
+              <div className="flex justify-between text-[11px] font-mono text-stone-500">
+                <span>{b.specs}</span>
+                <span>
+                  {b.stockQty} pcs · {formatQar(b.totalCostQar)}
+                </span>
               </div>
-
-              {/* Tier 3: Quantity and Specs (Strictly Single-Line) */}
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-stone-100 text-xs">
-                <span className="font-mono font-medium text-stone-900">
-                  {b.stockQty} Boxes
-                </span>
-                <span className="font-mono text-[10px] text-stone-500">
-                  {b.specs || 'Plano'}
-                </span>
+              <div className="flex justify-end gap-1.5 pt-1 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(b)}
+                  className="px-2 py-1 text-[11px] border border-stone-200 rounded"
+                >
+                  Edit
+                </button>
+                {b.stockQty > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScrapBatch(b);
+                      setScrapForm({
+                        quantity: String(b.stockQty),
+                        reason: 'EXPIRED',
+                        notes: '',
+                      });
+                    }}
+                    className="px-2 py-1 text-[11px] border border-amber-200 bg-amber-50 text-amber-800 rounded"
+                  >
+                    Write-Off
+                  </button>
+                )}
               </div>
             </>
           )}
@@ -307,140 +644,349 @@ export default function BatchesPage() {
 
       {/* Register Batch Modal */}
       <ResponsiveDialog
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        maxWidthClass="sm:max-w-sm"
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        maxWidthClass="sm:max-w-md"
         icon={<Layers size={16} className="text-teal-700" />}
-        title="Register FEFO Batch"
-        subtitle="First Expired, First Out Lot Registration"
+        title="Register New Optical Batch"
+        subtitle="Explicit Product & Expiry Lot Entry"
+        bodyClassName="p-4 sm:p-5"
       >
-        <form onSubmit={handleCreateBatch} className="space-y-3">
-          <div>
-            <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
-              Batch / Lot Code <span className="text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              autoFocus
-              value={batchNo}
-              onChange={(e) => setBatchNo(e.target.value)}
-              placeholder="LOT-2026-X88"
-              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono focus:bg-white focus:border-teal-600 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
-              Brand Name
-            </label>
-            <input
-              type="text"
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              placeholder="e.g. Alcon / Johnson & Johnson"
-              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:border-teal-600 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
-              Product Description
-            </label>
-            <input
-              type="text"
-              value={product}
-              onChange={(e) => setProduct(e.target.value)}
-              placeholder="Dailies Total1 30pk"
-              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:border-teal-600 focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-[10px] font-mono text-stone-500 uppercase">
-                  Specs / Power
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setSpecs('Plano (0.00)')}
-                  className="text-[10px] font-semibold text-teal-700 hover:underline cursor-pointer"
-                >
-                  Plano
-                </button>
-              </div>
-              <SearchableSelect
-                value={specs}
-                onChange={setSpecs}
-                options={SPEC_OPTIONS}
-                placeholder="-- Choose or Plano --"
-                searchPlaceholder="Search power..."
-                allowClear
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
-                Stock Quantity
-              </label>
-              <input
-                type="number"
-                value={stockQty}
-                onChange={(e) => setStockQty(e.target.value)}
-                placeholder="50"
-                className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono focus:bg-white focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
-                Mfg Date
-              </label>
-              <input
-                type="date"
-                value={mfgDate}
-                onChange={(e) => setMfgDate(e.target.value)}
-                className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono focus:bg-white focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
-                Expiry Date <span className="text-rose-600">*</span>
-              </label>
-              <input
-                type="date"
-                required
-                value={expDate}
-                onChange={(e) => setExpDate(e.target.value)}
-                className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono focus:bg-white focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
+        <form onSubmit={handleAddBatch} className="space-y-3 text-xs">
           {formError && (
-            <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-center gap-1.5">
-              <AlertCircle size={13} className="text-rose-600 shrink-0" />
-              <span className="truncate">{formError}</span>
+            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-mono">
+              {formError}
             </div>
           )}
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div>
+            <label className="block text-stone-700 font-medium mb-1">Catalog Product *</label>
+            <SearchableSelect
+              value={addForm.productId}
+              onChange={(pid) => {
+                const match = catalogProducts.find((p) => p.id === pid);
+                setAddForm({
+                  ...addForm,
+                  productId: pid,
+                  costPriceQar: String(match?.costPriceQar || 0),
+                });
+              }}
+              options={productOptions}
+              placeholder="Search exact product..."
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Batch / Lot # *</label>
+              <input
+                type="text"
+                required
+                value={addForm.batchNo}
+                onChange={(e) => setAddForm({ ...addForm, batchNo: e.target.value })}
+                placeholder="LOT-2026-01"
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Sphere Power</label>
+              <SearchableSelect
+                value={addForm.specs}
+                onChange={(v) => setAddForm({ ...addForm, specs: v })}
+                options={SPEC_OPTIONS}
+                allowClear
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Cylinder (Toric)</label>
+              <input
+                type="text"
+                value={addForm.cylinder}
+                onChange={(e) => setAddForm({ ...addForm, cylinder: e.target.value })}
+                placeholder="-0.75 (optional)"
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Axis (Toric)</label>
+              <input
+                type="number"
+                value={addForm.axis}
+                onChange={(e) => setAddForm({ ...addForm, axis: e.target.value })}
+                placeholder="180 (optional)"
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Mfg Date</label>
+              <input
+                type="date"
+                value={addForm.mfgDate}
+                onChange={(e) => setAddForm({ ...addForm, mfgDate: e.target.value })}
+                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Expiry Date *</label>
+              <input
+                type="date"
+                required
+                value={addForm.expDate}
+                onChange={(e) => setAddForm({ ...addForm, expDate: e.target.value })}
+                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Quantity *</label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={addForm.stockQty}
+                onChange={(e) => setAddForm({ ...addForm, stockQty: e.target.value })}
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Unit Cost (QAR)</label>
+              <input
+                type="number"
+                step="0.01"
+                disabled={addForm.isFoc}
+                value={addForm.isFoc ? '0' : addForm.costPriceQar}
+                onChange={(e) => setAddForm({ ...addForm, costPriceQar: e.target.value })}
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-stone-700">
+            <input
+              type="checkbox"
+              checked={addForm.isFoc}
+              onChange={(e) => setAddForm({ ...addForm, isFoc: e.target.checked })}
+            />
+            <span>FOC (Free of Charge promotional / tester batch, Cost = 0 QAR)</span>
+          </label>
+
+          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="min-h-[42px] px-4 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer transition"
+              onClick={() => setIsAddModalOpen(false)}
+              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[42px] px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+              className="min-h-[38px] px-4 rounded-lg bg-teal-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {submitting ? <Loader2 size={13} className="animate-spin text-teal-200" /> : <Check size={13} />}
-              <span>Save Batch</span>
+              {submitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+              <span>Register Batch</span>
+            </button>
+          </div>
+        </form>
+      </ResponsiveDialog>
+
+      {/* Edit Batch Modal */}
+      <ResponsiveDialog
+        open={Boolean(editingBatch)}
+        onClose={() => setEditingBatch(null)}
+        maxWidthClass="sm:max-w-md"
+        icon={<Pencil size={16} className="text-teal-700" />}
+        title={`Edit Batch ${editingBatch?.batchNo || ''}`}
+        subtitle={editingBatch?.product || ''}
+        bodyClassName="p-4 sm:p-5"
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
+          {formError && (
+            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-mono">
+              {formError}
+            </div>
+          )}
+
+          <p className="text-[11px] text-stone-500 bg-stone-50 p-2 rounded border border-stone-200">
+            Batches with sales or write-off history lock Lot #, Cost, FOC, and Qty — only Mfg/Expiry
+            dates can be corrected on active history batches.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Batch / Lot #</label>
+              <input
+                type="text"
+                required
+                value={editForm.batchNumber}
+                onChange={(e) => setEditForm({ ...editForm, batchNumber: e.target.value })}
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Quantity</label>
+              <input
+                type="number"
+                min="0"
+                value={editForm.quantity}
+                onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Mfg Date</label>
+              <input
+                type="date"
+                value={editForm.manufactureDate}
+                onChange={(e) => setEditForm({ ...editForm, manufactureDate: e.target.value })}
+                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Expiry Date</label>
+              <input
+                type="date"
+                value={editForm.expiryDate}
+                onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
+                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-stone-700 font-medium mb-1">Unit Cost (QAR)</label>
+            <input
+              type="number"
+              step="0.01"
+              disabled={editForm.isFoc}
+              value={editForm.isFoc ? '0' : editForm.costPriceQar}
+              onChange={(e) => setEditForm({ ...editForm, costPriceQar: e.target.value })}
+              className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-stone-700">
+            <input
+              type="checkbox"
+              checked={editForm.isFoc}
+              onChange={(e) => setEditForm({ ...editForm, isFoc: e.target.checked })}
+            />
+            <span>FOC (Zero Cost Batch)</span>
+          </label>
+
+          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+            <button
+              type="button"
+              onClick={() => setEditingBatch(null)}
+              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[38px] px-4 rounded-lg bg-teal-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </ResponsiveDialog>
+
+      {/* Write-Off / Scrap Modal */}
+      <ResponsiveDialog
+        open={Boolean(scrapBatch)}
+        onClose={() => setScrapBatch(null)}
+        maxWidthClass="sm:max-w-md"
+        icon={<AlertTriangle size={16} className="text-amber-600" />}
+        title={`Scrap / Write-Off Batch ${scrapBatch?.batchNo || ''}`}
+        subtitle={`${scrapBatch?.product || ''} · Available: ${scrapBatch?.stockQty || 0} pcs`}
+        bodyClassName="p-4 sm:p-5"
+      >
+        <form onSubmit={handleConfirmWriteOff} className="space-y-3 text-xs">
+          {formError && (
+            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-mono">
+              {formError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">
+                Write-Off Quantity *
+              </label>
+              <input
+                type="number"
+                min="1"
+                max={scrapBatch?.stockQty || 1}
+                required
+                value={scrapForm.quantity}
+                onChange={(e) => setScrapForm({ ...scrapForm, quantity: e.target.value })}
+                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-stone-700 font-medium mb-1">Reason *</label>
+              <select
+                value={scrapForm.reason}
+                onChange={(e) => setScrapForm({ ...scrapForm, reason: e.target.value })}
+                className="w-full min-h-[38px] px-2 bg-stone-50 border border-stone-200 rounded-lg"
+              >
+                {WRITEOFF_REASONS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-mono">
+            Estimated Cost Loss:{' '}
+            <b>
+              {formatQar(
+                (parseInt(scrapForm.quantity || '0', 10) || 0) * (scrapBatch?.unitCostQar || 0)
+              )}
+            </b>{' '}
+            (Recorded in InventoryWriteOff &amp; StockAdjustment)
+          </div>
+
+          <div>
+            <label className="block text-stone-700 font-medium mb-1">Audit Notes</label>
+            <input
+              type="text"
+              value={scrapForm.notes}
+              onChange={(e) => setScrapForm({ ...scrapForm, notes: e.target.value })}
+              placeholder="Damaged blister, expired display box, etc."
+              className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg"
+            />
+          </div>
+
+          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+            <button
+              type="button"
+              onClick={() => setScrapBatch(null)}
+              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[38px] px-4 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Writing Off...' : 'Confirm Write-Off'}
             </button>
           </div>
         </form>

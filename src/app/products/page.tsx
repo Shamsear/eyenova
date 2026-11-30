@@ -26,10 +26,13 @@ import {
   DollarSign,
   Sparkles,
   FileSpreadsheet,
+  Download,
+  X,
 } from 'lucide-react';
 import { SearchableSelect, type SelectOption } from '@/components/shared/searchable-select';
 import { BulkAvailabilityModal } from '@/components/shared/BulkAvailabilityModal';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
+import { downloadProductsPdf } from '@/lib/inventory-pdf';
 
 const CATEGORY_LABEL_MAP: Record<string, string> = {
   COLORED_CONTACT_LENSES: 'Colored Lenses',
@@ -109,10 +112,26 @@ export default function ProductsPage() {
   // Add Batch Form State inside Product Modal
   const [batchNo, setBatchNo] = useState('');
   const [batchPower, setBatchPower] = useState('');
+  const [batchCylinder, setBatchCylinder] = useState('');
+  const [batchAxis, setBatchAxis] = useState('');
   const [batchQty, setBatchQty] = useState('1');
+  const [batchMfgDate, setBatchMfgDate] = useState('');
   const [batchExpiry, setBatchExpiry] = useState('');
   const [isAddingBatch, setIsAddingBatch] = useState(false);
   const [batchError, setBatchError] = useState('');
+
+  // Stock Health & Brand Directory State
+  const [stockHealthFilter, setStockHealthFilter] = useState<'ALL' | 'LOW' | 'EXPIRING' | 'EXPIRED'>('ALL');
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
+  const [brandDirectory, setBrandDirectory] = useState<
+    { id: string; nameEn: string; nameAr?: string | null; countryOfOrigin?: string | null; productCount: number }[]
+  >([]);
+  const [isBrandsModalOpen, setIsBrandsModalOpen] = useState(false);
+  const [newBrandDirectoryEn, setNewBrandDirectoryEn] = useState('');
+  const [newBrandDirectoryAr, setNewBrandDirectoryAr] = useState('');
+  const [newBrandOrigin, setNewBrandOrigin] = useState('');
+  const [brandSaving, setBrandSaving] = useState(false);
+  const [brandModalError, setBrandModalError] = useState('');
 
   // New Product Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -387,10 +406,10 @@ export default function ProductsPage() {
         productType: editProductType,
         salePriceQar: parseFloat(editSalePrice) || 0,
         basePriceQar: parseFloat(editBasePrice || editSalePrice) || 0,
-        costPriceQar: editingProduct.costPriceQar ?? (parseFloat(editCostPrice) || 0),
+        costPriceQar: parseFloat(editCostPrice) || 0,
         stockQuantity: (editingProduct.batches && editingProduct.batches.length > 0)
           ? editingProduct.batches.reduce((sum, b) => sum + (b.quantity || 0), 0)
-          : (editingProduct.stockQuantity ?? (parseInt(editStockQuantity, 10) || 0)),
+          : (parseInt(editStockQuantity, 10) || 0),
         minStockAlert: parseInt(editMinStockAlert, 10) || 3,
         sku: editSku.trim() || editingProduct.sku,
         barcode: editBarcode.trim() || null,
@@ -450,8 +469,8 @@ export default function ProductsPage() {
           brandName: newBrandName.trim() || 'EyeNova',
           productType: newProductType,
           salePriceQar: sale,
-          costPriceQar: 0,
-          stockQuantity: 0,
+          costPriceQar: Math.max(0, parseFloat(newCostPrice) || 0),
+          stockQuantity: Math.max(0, parseInt(newStockQty, 10) || 0),
           minStockAlert: parseInt(newMinStockAlert, 10) || 3,
           sku: newSku.trim() || undefined,
           barcode: newBarcode.trim() || undefined,
@@ -514,6 +533,9 @@ export default function ProductsPage() {
           productTitle: editingProduct.titleEn,
           batchNo: batchNo.trim(),
           specs: batchPower.trim() || 'Plano',
+          cylinder: batchCylinder.trim() || undefined,
+          axis: batchAxis ? parseInt(batchAxis, 10) : undefined,
+          mfgDate: batchMfgDate || undefined,
           expDate: batchExpiry,
           stockQty: batchQty || '1',
         }),
@@ -528,8 +550,8 @@ export default function ProductsPage() {
             id: data.batch.id,
             batchNumber: data.batch.batchNumber,
             power: data.batch.power,
-            cylinder: null,
-            axis: null,
+            cylinder: data.batch.cylinder || null,
+            axis: data.batch.axis ?? null,
             addPower: null,
             quantity: addedQty,
             expiryDate: data.batch.expiryDate,
@@ -545,7 +567,10 @@ export default function ProductsPage() {
         showToast('Batch Added', `Batch ${batchNo.trim()} added with ${addedQty} units`, true);
         setBatchNo('');
         setBatchPower('');
+        setBatchCylinder('');
+        setBatchAxis('');
         setBatchQty('1');
+        setBatchMfgDate('');
         setBatchExpiry('');
       } else {
         setBatchError(data.error || 'Failed to create batch');
@@ -561,11 +586,13 @@ export default function ProductsPage() {
     if (!editingProduct) return;
     if (!confirm('Are you sure you want to remove this batch lot?')) return;
 
+    setBatchError('');
     try {
-      const res = await fetch(`/api/batches?id=${batchId}`, {
+      const res = await fetch(`/api/batches?id=${encodeURIComponent(batchId)}`, {
         method: 'DELETE',
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
         const updatedBatches = (editingProduct.batches || []).filter((b) => b.id !== batchId);
         const updatedProduct: ProductItem = {
           ...editingProduct,
@@ -575,9 +602,42 @@ export default function ProductsPage() {
         setEditingProduct(updatedProduct);
         setProducts((prev) => prev.map((p) => (p.id === editingProduct.id ? updatedProduct : p)));
         showToast('Batch Removed', 'Batch removed from inventory', true);
+      } else {
+        const msg = data.error || 'Cannot delete this batch lot.';
+        setBatchError(msg);
+        showToast('Delete Blocked', msg, false);
       }
-    } catch (err) {
-      console.error('Failed to delete batch:', err);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete batch';
+      setBatchError(msg);
+      showToast('Delete Error', msg, false);
+    }
+  };
+
+  const handleDeleteProduct = async (p: ProductItem) => {
+    if (
+      !confirm(
+        `Delete product '${p.titleEn}' (SKU: ${p.sku})?\n\nSafety Guard: Products with remaining stock, sales history, POs, or audit logs cannot be deleted.`
+      )
+    ) {
+      return;
+    }
+    setDeletingProductId(p.id);
+    try {
+      const res = await fetch(`/api/products?id=${encodeURIComponent(p.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setProducts((prev) => prev.filter((item) => item.id !== p.id));
+        showToast('Product Deleted', `${p.titleEn} removed from catalog`, true);
+      } else {
+        showToast('Delete Blocked', data.error || 'Failed to delete product', false);
+      }
+    } catch (err: unknown) {
+      showToast('Error', err instanceof Error ? err.message : 'Delete failed', false);
+    } finally {
+      setDeletingProductId(null);
     }
   };
 
@@ -664,13 +724,16 @@ export default function ProductsPage() {
       'Vogue',
     ];
     const set = new Set<string>(defaultBrands);
+    brandDirectory.forEach((b) => {
+      if (b.nameEn && b.nameEn.trim()) set.add(b.nameEn.trim());
+    });
     products.forEach((p) => {
       if (p.brandName && p.brandName.trim()) {
         set.add(p.brandName.trim());
       }
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [products]);
+  }, [products, brandDirectory]);
 
   const categoryOptions = React.useMemo<SelectOption[]>(() => {
     return STANDARD_CATEGORIES.map((cat) => ({
@@ -695,13 +758,28 @@ export default function ProductsPage() {
     return list;
   }, [availableBrands, newBrandName]);
 
+  async function fetchBrands() {
+    try {
+      const res = await fetch('/api/brands');
+      const data = await res.json();
+      if (res.ok && data.brands) {
+        setBrandDirectory(data.brands);
+      }
+    } catch (err) {
+      console.error('Error loading brands:', err);
+    }
+  }
+
   async function fetchProducts() {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       params.set('limit', '500');
 
-      const res = await fetch(`/api/products?${params.toString()}`);
+      const [res] = await Promise.all([
+        fetch(`/api/products?${params.toString()}`),
+        fetchBrands(),
+      ]);
       const data = await res.json();
       if (data.products) setProducts(data.products);
     } catch (err) {
@@ -726,6 +804,7 @@ export default function ProductsPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    fetchBrands();
     return () => {
       active = false;
     };
@@ -854,6 +933,14 @@ export default function ProductsPage() {
             <Eye size={11} />
             <span>Details</span>
           </button>
+          <button
+            onClick={() => handleDeleteProduct(p)}
+            disabled={deletingProductId === p.id}
+            className="min-h-[32px] px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-md text-xs font-mono transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
+            title="Guarded delete (requires 0 stock & zero sales/PO history)"
+          >
+            {deletingProductId === p.id ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />}
+          </button>
         </div>
       ),
     },
@@ -886,6 +973,95 @@ export default function ProductsPage() {
             icon: FileSpreadsheet,
           }}
         />
+
+        {/* Stock Health Filters & Utility Actions Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 px-2.5 bg-white border border-stone-200 rounded-lg shrink-0 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider font-semibold mr-1">
+              Health:
+            </span>
+            {(
+              [
+                { id: 'ALL', label: 'All Stock' },
+                { id: 'LOW', label: 'Low Stock' },
+                { id: 'EXPIRING', label: 'Expiring <=90d' },
+                { id: 'EXPIRED', label: 'Expired Lots' },
+              ] as const
+            ).map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setStockHealthFilter(h.id)}
+                className={`min-h-[28px] px-2.5 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition ${
+                  stockHealthFilter === h.id
+                    ? h.id === 'EXPIRED'
+                      ? 'bg-rose-700 text-white'
+                      : h.id === 'EXPIRING' || h.id === 'LOW'
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-stone-900 text-white'
+                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                }`}
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setBrandModalError('');
+                setIsBrandsModalOpen(true);
+              }}
+              className="min-h-[30px] px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition"
+            >
+              <Tag size={12} />
+              <span>Manage Brands ({brandDirectory.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nowMs = Date.now();
+                const filteredForPdf = products.filter((p) => {
+                  if (selectedCategory !== 'ALL' && p.productType !== selectedCategory) return false;
+                  if (selectedBrand !== 'ALL' && p.brandName?.trim() !== selectedBrand) return false;
+                  if (stockHealthFilter === 'LOW' && p.stockQuantity > p.minStockAlert) return false;
+                  if (stockHealthFilter === 'EXPIRED') {
+                    const hasExp = (p.batches || []).some(
+                      (b) => (b.quantity || 0) > 0 && b.expiryDate && new Date(b.expiryDate).getTime() < nowMs
+                    );
+                    if (!hasExp) return false;
+                  }
+                  if (stockHealthFilter === 'EXPIRING') {
+                    const cutoff = nowMs + 90 * 86400000;
+                    const hasWarn = (p.batches || []).some(
+                      (b) =>
+                        (b.quantity || 0) > 0 &&
+                        b.expiryDate &&
+                        new Date(b.expiryDate).getTime() >= nowMs &&
+                        new Date(b.expiryDate).getTime() <= cutoff
+                    );
+                    if (!hasWarn) return false;
+                  }
+                  if (search.trim()) {
+                    const q = search.trim().toLowerCase();
+                    const hay = `${p.titleEn} ${p.brandName || ''} ${p.sku} ${p.barcode || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                  }
+                  return true;
+                });
+                downloadProductsPdf(filteredForPdf, {
+                  filterLabel: `${selectedCategory} · ${selectedBrand} · ${stockHealthFilter}`,
+                });
+              }}
+              className="min-h-[30px] px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition"
+            >
+              <Download size={12} />
+              <span>Export Catalog PDF</span>
+            </button>
+          </div>
+        </div>
 
         {/* Brand Filter Bar */}
         {brandFilters.length > 2 && (
@@ -929,6 +1105,26 @@ export default function ProductsPage() {
           filterFn={(p) => {
             if (selectedCategory !== 'ALL' && p.productType !== selectedCategory) return false;
             if (selectedBrand !== 'ALL' && p.brandName?.trim() !== selectedBrand) return false;
+            if (stockHealthFilter === 'LOW') {
+              return p.stockQuantity <= p.minStockAlert;
+            }
+            if (stockHealthFilter === 'EXPIRED') {
+              const nowMs = Date.now();
+              return (p.batches || []).some(
+                (b) => (b.quantity || 0) > 0 && b.expiryDate && new Date(b.expiryDate).getTime() < nowMs
+              );
+            }
+            if (stockHealthFilter === 'EXPIRING') {
+              const nowMs = Date.now();
+              const cutoff = nowMs + 90 * 86400000;
+              return (p.batches || []).some(
+                (b) =>
+                  (b.quantity || 0) > 0 &&
+                  b.expiryDate &&
+                  new Date(b.expiryDate).getTime() >= nowMs &&
+                  new Date(b.expiryDate).getTime() <= cutoff
+              );
+            }
             return true;
           }}
           pageSize={10}
@@ -1183,7 +1379,7 @@ export default function ProductsPage() {
                     </div>
 
                     {/* Pricing & Stock Alert */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-stone-50/70 p-3 rounded-lg border border-stone-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-stone-50/70 p-3 rounded-lg border border-stone-200">
                       <div>
                         <label className="block text-[11px] font-medium text-stone-700 mb-1">
                           Retail Price (QAR) *
@@ -1196,6 +1392,34 @@ export default function ProductsPage() {
                           value={editSalePrice}
                           onChange={(e) => setEditSalePrice(e.target.value)}
                           className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono font-medium text-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                          Unit Cost (QAR)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={editCostPrice}
+                          onChange={(e) => setEditCostPrice(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                          Stock Qty {(editingProduct.batches?.length || 0) > 0 ? '(Batch-Managed)' : ''}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          disabled={(editingProduct.batches?.length || 0) > 0}
+                          value={editStockQuantity}
+                          onChange={(e) => setEditStockQuantity(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white disabled:bg-stone-100 disabled:text-stone-500"
                         />
                       </div>
 
@@ -1327,6 +1551,37 @@ export default function ProductsPage() {
                             className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
                           />
                         </div>
+                        <div>
+                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Cylinder (CYL)</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. -0.75"
+                            value={batchCylinder}
+                            onChange={(e) => setBatchCylinder(e.target.value)}
+                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Axis (1-180)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="180"
+                            placeholder="e.g. 90"
+                            value={batchAxis}
+                            onChange={(e) => setBatchAxis(e.target.value)}
+                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Mfg Date</label>
+                          <input
+                            type="date"
+                            value={batchMfgDate}
+                            onChange={(e) => setBatchMfgDate(e.target.value)}
+                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                          />
+                        </div>
                       </div>
 
                       <div className="flex justify-end pt-1">
@@ -1371,6 +1626,14 @@ export default function ProductsPage() {
                                 <span className="font-semibold text-stone-900 tabular-nums">
                                   {b.quantity} pcs
                                 </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBatch(b.id, b.quantity)}
+                                  className="p-1 text-rose-600 hover:bg-rose-50 rounded border border-rose-200/70 transition cursor-pointer"
+                                  title="Delete empty batch lot (blocked if qty > 0 or linked to sales/write-offs)"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
                               </div>
                             </div>
                           ))}
@@ -1817,7 +2080,7 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-stone-700 mb-1">Retail Price (QAR) *</label>
                     <input
@@ -1829,6 +2092,30 @@ export default function ProductsPage() {
                       value={newSalePrice}
                       onChange={(e) => setNewSalePrice(e.target.value)}
                       className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono font-medium focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">Unit Cost (QAR)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={newCostPrice}
+                      onChange={(e) => setNewCostPrice(e.target.value)}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">Opening Stock</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newStockQty}
+                      onChange={(e) => setNewStockQty(e.target.value)}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
                     />
                   </div>
 
@@ -1903,6 +2190,142 @@ export default function ProductsPage() {
         onClose={() => setIsBulkModalOpen(false)}
         onSuccess={fetchProducts}
       />
+
+      <ResponsiveDialog
+        open={isBrandsModalOpen}
+        onClose={() => setIsBrandsModalOpen(false)}
+        title="Brand Directory Management"
+        subtitle="Create manufacturers and remove unlinked brands"
+        maxWidthClass="sm:max-w-lg"
+      >
+        <div className="p-4 space-y-4">
+          {brandModalError && (
+            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>{brandModalError}</span>
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newBrandDirectoryEn.trim()) return;
+              setBrandSaving(true);
+              setBrandModalError('');
+              try {
+                const res = await fetch('/api/brands', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    nameEn: newBrandDirectoryEn.trim(),
+                    nameAr: newBrandDirectoryAr.trim() || undefined,
+                    countryOfOrigin: newBrandOrigin.trim() || undefined,
+                  }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                  setBrandModalError(data.error || 'Failed to save brand');
+                } else {
+                  setNewBrandDirectoryEn('');
+                  setNewBrandDirectoryAr('');
+                  setNewBrandOrigin('');
+                  await fetchBrands();
+                  showToast('Brand Saved', `Brand '${data.brand.nameEn}' added to directory`, true);
+                }
+              } catch (err: unknown) {
+                setBrandModalError(err instanceof Error ? err.message : 'Network error');
+              } finally {
+                setBrandSaving(false);
+              }
+            }}
+            className="p-3 bg-stone-50 border border-stone-200 rounded-xl grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"
+          >
+            <div>
+              <label className="block text-[10px] font-semibold text-stone-600 mb-1">Brand Name (EN) *</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Bella"
+                value={newBrandDirectoryEn}
+                onChange={(e) => setNewBrandDirectoryEn(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-stone-600 mb-1">Arabic Name</label>
+              <input
+                type="text"
+                dir="auto"
+                placeholder="بيلا"
+                value={newBrandDirectoryAr}
+                onChange={(e) => setNewBrandDirectoryAr(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-stone-600 mb-1">Origin Country</label>
+              <input
+                type="text"
+                placeholder="e.g. Korea"
+                value={newBrandOrigin}
+                onChange={(e) => setNewBrandOrigin(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={brandSaving}
+              className="min-h-[34px] px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              {brandSaving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
+              <span>Add / Save Brand</span>
+            </button>
+          </form>
+
+          <div className="border border-stone-200 rounded-xl divide-y divide-stone-100 max-h-72 overflow-y-auto">
+            {brandDirectory.length === 0 ? (
+              <div className="p-6 text-center text-xs text-stone-400">
+                No brands registered in directory yet.
+              </div>
+            ) : (
+              brandDirectory.map((b) => (
+                <div key={b.id} className="p-2.5 flex items-center justify-between gap-2 text-xs hover:bg-stone-50">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-stone-900 flex items-center gap-2">
+                      <span>{b.nameEn}</span>
+                      {b.nameAr && <span className="text-stone-400 font-normal">({b.nameAr})</span>}
+                    </div>
+                    <div className="text-[11px] text-stone-500">
+                      {b.countryOfOrigin ? `${b.countryOfOrigin} · ` : ''}
+                      {b.productCount} active product{b.productCount === 1 ? '' : 's'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setBrandModalError('');
+                      const res = await fetch(`/api/brands?id=${encodeURIComponent(b.id)}`, {
+                        method: 'DELETE',
+                      });
+                      const data = await res.json();
+                      if (!res.ok) {
+                        setBrandModalError(data.error || 'Cannot delete brand');
+                      } else {
+                        await fetchBrands();
+                        showToast('Brand Deleted', `Removed brand '${b.nameEn}'`, true);
+                      }
+                    }}
+                    className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    title="Delete brand (blocked if linked products exist)"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </ResponsiveDialog>
     </Shell>
   );
 }

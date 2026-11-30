@@ -207,7 +207,7 @@ export function Sidebar() {
 
             <button
               type="button"
-              onClick={lockStation}
+              onClick={() => lockStation('LOCK')}
               title="Lock Station"
               aria-label="Lock Station"
               className="w-8 h-8 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-900 flex items-center justify-center transition cursor-pointer shrink-0"
@@ -281,7 +281,7 @@ export function Sidebar() {
         <div className="border-t border-stone-200 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-1 text-[11px] text-stone-600 bg-white shrink-0">
           <button
             type="button"
-            onClick={lockStation}
+            onClick={() => lockStation('LOCK')}
             title="Lock Register"
             className="flex-1 min-h-[38px] md:min-h-[32px] flex items-center justify-center gap-1.5 py-1.5 rounded-lg hover:bg-stone-100 transition cursor-pointer"
           >

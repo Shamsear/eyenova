@@ -138,6 +138,34 @@ export interface SupplierDto {
   poCount: number;
   openPoCount: number;
   unpaidBalanceQar: number;
+  paymentCount?: number;
+  returnCount?: number;
+}
+
+export interface SupplierReturnItemDto {
+  id: string;
+  returnId: string;
+  productId: string;
+  productTitle: string;
+  sku: string | null;
+  quantity: number;
+  unitCostQar: number;
+  reason: string | null;
+}
+
+export interface SupplierReturnDto {
+  id: string;
+  returnNumber: string;
+  supplierId: string;
+  supplierName: string;
+  poNumber: string | null;
+  returnDate: string;
+  totalAmountQar: number;
+  reason: string;
+  refundDestination: 'SUPPLIER_CREDIT' | 'CASH_SAFE' | 'BANK' | string;
+  operatorName: string;
+  notes: string | null;
+  items: SupplierReturnItemDto[];
 }
 
 export interface SupplyContactDto {
@@ -181,6 +209,7 @@ export interface PurchasesDashboardData {
   shipments: ShipmentDto[];
   orders: PurchaseOrderDto[];
   suppliers: SupplierDto[];
+  supplierReturns: SupplierReturnDto[];
   supplyContacts: SupplyContactDto[];
   lowStock: LowStockItemDto[];
   products: ProductOptionDto[];

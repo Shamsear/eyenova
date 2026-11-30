@@ -18,6 +18,7 @@ import {
   PackagePlus,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
   Truck,
@@ -25,13 +26,19 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Shell } from '@/components/layout/shell';
-import { buildPdfModelFromPo, buildPdfModelFromShipment, downloadPurchasePdf } from '@/lib/purchase-pdf';
+import {
+  buildPdfModelFromPo,
+  buildPdfModelFromShipment,
+  downloadPurchasePdf,
+  downloadRtvPdf,
+} from '@/lib/purchase-pdf';
 import { formatQatarDate, formatQar } from '@/lib/utils';
 import { useSessionStore } from '@/stores/session-store';
 import { CreatePoModal } from '@/components/purchases/CreatePoModal';
 import { ReceivePoModal } from '@/components/purchases/ReceivePoModal';
 import { PoPaymentModal } from '@/components/purchases/PoPaymentModal';
 import { DirectInboundModal } from '@/components/purchases/DirectInboundModal';
+import { SupplierReturnModal } from '@/components/purchases/SupplierReturnModal';
 import {
   VendorModal,
   ViewEditShipmentModal,
@@ -43,11 +50,12 @@ import {
   PurchasesDashboardData,
   ShipmentDto,
   SupplierDto,
+  SupplierReturnDto,
   getCreditTermBadgeClass,
   isProductAssociatedWithSupplier,
 } from '@/components/purchases/types';
 
-type TabKey = 'ORDERS' | 'SHIPMENTS' | 'REORDER' | 'SUPPLIERS';
+type TabKey = 'ORDERS' | 'SHIPMENTS' | 'REORDER' | 'RETURNS' | 'SUPPLIERS';
 type PoFilterKey = 'ALL' | 'DRAFT' | 'ORDERED' | 'PARTIAL' | 'RECEIVED' | 'UNPAID';
 
 export default function PurchasesPage() {
@@ -90,6 +98,8 @@ export default function PurchasesPage() {
 
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierDto | null>(null);
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [rtvSupplierId, setRtvSupplierId] = useState<string | null>(null);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -206,6 +216,45 @@ export default function PurchasesPage() {
       );
     });
   }, [data, searchQuery]);
+
+  const filteredReturns = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return (data?.supplierReturns || []).filter((r) => {
+      if (!q) return true;
+      return (
+        r.returnNumber.toLowerCase().includes(q) ||
+        r.supplierName.toLowerCase().includes(q) ||
+        (r.poNumber || '').toLowerCase().includes(q) ||
+        r.reason.toLowerCase().includes(q) ||
+        r.items.some((i) => i.productTitle.toLowerCase().includes(q))
+      );
+    });
+  }, [data, searchQuery]);
+
+  const handleDeleteReturn = async (ret: SupplierReturnDto) => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    if (
+      !window.confirm(
+        `Delete & revert Supplier Return ${ret.returnNumber} (${formatQar(ret.totalAmountQar)})?\n\nThis will restore returned units back to inventory and reverse the supplier credit or safe/bank refund.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/purchases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'DELETE_SUPPLIER_RETURN', id: ret.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to delete Supplier Return');
+      setBannerSuccess(`Reverted & deleted Supplier Return ${ret.returnNumber}.`);
+      await loadData();
+    } catch (err: unknown) {
+      setBannerError(err instanceof Error ? err.message : 'Cannot revert Supplier Return.');
+    }
+  };
 
   const handleDeletePo = async (po: PurchaseOrderDto) => {
     setBannerError(null);
@@ -350,6 +399,16 @@ export default function PurchasesPage() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setRtvSupplierId(null);
+                setReturnModalOpen(true);
+              }}
+              className="px-3 py-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Return (RTV)
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('REORDER')}
               className="px-3 py-1.5 text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg flex items-center gap-1.5"
             >
@@ -491,6 +550,7 @@ export default function PurchasesPage() {
                 ['ORDERS', `Purchase Orders (${data?.orders.length ?? 0})`, FileText],
                 ['SHIPMENTS', `Inbound Shipments (${data?.shipments.length ?? 0})`, Truck],
                 ['REORDER', `Reorder Radar (${kpis.lowStockCount})`, AlertTriangle],
+                ['RETURNS', `Returns / RTV (${data?.supplierReturns?.length ?? 0})`, RotateCcw],
                 ['SUPPLIERS', `Vendors (${kpis.totalSuppliers})`, Building2],
               ] as [TabKey, string, React.ElementType][]
             ).map(([key, label, Icon]) => (
@@ -704,11 +764,11 @@ export default function PurchasesPage() {
                             >
                               PDF
                             </button>
-                            {canDelete && (
+                            {canDelete && canPayBank && (
                               <button
                                 type="button"
                                 onClick={() => handleDeletePo(po)}
-                                title="Delete untouched PO"
+                                title="Delete untouched PO (Admin)"
                                 className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -876,6 +936,92 @@ export default function PurchasesPage() {
           </div>
         )}
 
+        {activeTab === 'RETURNS' && (
+          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3 text-left">Debit Note # / Date</th>
+                  <th className="px-4 py-3 text-left">Supplier / PO #</th>
+                  <th className="px-4 py-3 text-left">Reason / Items</th>
+                  <th className="px-4 py-3 text-center">Refund Settlement</th>
+                  <th className="px-4 py-3 text-right">Total Value</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredReturns.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                      No vendor return notes (RTV) found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredReturns.map((ret) => (
+                    <tr key={ret.id} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-3">
+                        <div className="font-bold font-mono text-rose-700">{ret.returnNumber}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatQatarDate(ret.returnDate)} | {ret.operatorName}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-800">{ret.supplierName}</div>
+                        {ret.poNumber && (
+                          <div className="text-[11px] font-mono text-blue-600">{ret.poNumber}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 max-w-xs">
+                        <div className="font-semibold text-slate-800">{ret.reason.replace(/_/g, ' ')}</div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {ret.items.map((it) => `${it.productTitle} x${it.quantity}`).join(', ')}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+                            ret.refundDestination === 'SUPPLIER_CREDIT'
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                              : ret.refundDestination === 'CASH_SAFE'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-sky-50 text-sky-700 border-sky-200'
+                          }`}
+                        >
+                          {ret.refundDestination.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-black text-rose-700">
+                        {formatQar(ret.totalAmountQar)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => downloadRtvPdf(ret, data?.companyProfile)}
+                            className="px-2.5 py-1 text-[11px] font-semibold bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+                          >
+                            Debit Note PDF
+                          </button>
+                          {canPayBank && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReturn(ret)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                              title="Delete & revert vendor return (Admin)"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {activeTab === 'SUPPLIERS' && (
           <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
             <table className="w-full text-xs">
@@ -941,6 +1087,17 @@ export default function PurchasesPage() {
                           <button
                             type="button"
                             onClick={() => {
+                              setRtvSupplierId(sup.id);
+                              setReturnModalOpen(true);
+                            }}
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                            title="Return goods (RTV) to vendor"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
                               setEditingSupplier(sup);
                               setVendorModalOpen(true);
                             }}
@@ -949,14 +1106,16 @@ export default function PurchasesPage() {
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSupplier(sup)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                            title="Delete vendor"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canPayBank && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSupplier(sup)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                              title="Delete vendor (Admin)"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1037,6 +1196,7 @@ export default function PurchasesPage() {
           open={viewShipOpen}
           shipment={viewingShipment}
           companyProfile={data?.companyProfile || null}
+          canDeleteShipment={canPayBank}
           onClose={() => setViewShipOpen(false)}
           onSaved={loadData}
         />
@@ -1070,6 +1230,20 @@ export default function PurchasesPage() {
           open={vendorModalOpen}
           editingSupplier={editingSupplier}
           onClose={() => setVendorModalOpen(false)}
+          onSaved={loadData}
+        />
+      )}
+
+      {returnModalOpen && (
+        <SupplierReturnModal
+          key={`rtv-${rtvSupplierId || 'new'}`}
+          open={returnModalOpen}
+          suppliers={data?.suppliers || []}
+          orders={data?.orders || []}
+          products={data?.products || []}
+          preselectedSupplierId={rtvSupplierId}
+          operatorName={operatorName}
+          onClose={() => setReturnModalOpen(false)}
           onSaved={loadData}
         />
       )}

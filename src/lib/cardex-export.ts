@@ -36,6 +36,7 @@ export interface CardexBatch {
   axis: number | null;
   quantity: number;
   costPriceQar: number;
+  isFoc?: boolean;
   totalValueQar: number;
   expiryDate: string | null;
   status: string;
@@ -43,8 +44,35 @@ export interface CardexBatch {
   expiryBadgeVariant: string;
 }
 
+export interface BrandCardexSummary {
+  brandName: string;
+  totalProductsCount: number;
+  physicalShelfStock: number;
+  totalShelfValueQar: number;
+  totalReceivedUnits: number;
+  totalSoldUnits: number;
+  totalReturnedUnits: number;
+  totalAdjustedUnits: number;
+  totalWrittenOffUnits: number;
+}
+
+export interface BrandProductRow {
+  productId: string;
+  titleEn: string;
+  sku: string;
+  physicalShelfStock: number;
+  activeBatchesCount: number;
+  costPriceQar: number;
+  totalShelfValueQar: number;
+  totalReceived: number;
+  totalSold: number;
+  totalReturned: number;
+}
+
 export interface CardexEntry {
   timestamp: string;
+  productTitle?: string;
+  productSku?: string;
   transactionType: string;
   typeBadgeText: string;
   typeBadgeVariant: string;
@@ -146,16 +174,18 @@ export function exportCardexToExcel(
 export function exportCardexToPdf(
   summary: CardexSummary,
   batches: CardexBatch[],
-  entries: CardexEntry[]
+  entries: CardexEntry[],
+  landscape = false
 ) {
   const doc = new jsPDF({
-    orientation: 'portrait',
+    orientation: landscape ? 'landscape' : 'portrait',
     unit: 'mm',
     format: 'a4',
   });
 
   const MARGIN = 12;
-  const PAGE_W = 210;
+  const PAGE_W = landscape ? 297 : 210;
+  const PAGE_H = landscape ? 210 : 297;
   const RIGHT = PAGE_W - MARGIN;
   let y = 14;
 
@@ -241,13 +271,14 @@ export function exportCardexToPdf(
 
   y += 28;
 
-  // 3. Balance Audit Equation Strip (5 metrics)
-  const stripW = (RIGHT - MARGIN) / 5;
+  // 3. Balance Audit Equation Strip (6 metrics incl. Write-offs)
+  const stripW = (RIGHT - MARGIN) / 6;
   const metrics = [
     { label: '(+) Inbound', value: `+${summary.totalReceivedUnits}`, color: [21, 128, 61] },
     { label: '(-) Sales', value: `-${summary.totalSoldUnits}`, color: [29, 78, 216] },
     { label: '(+) Returns', value: `+${summary.totalReturnedUnits}`, color: [194, 65, 12] },
     { label: '(±) Adjustments', value: summary.totalAdjustedUnits >= 0 ? `+${summary.totalAdjustedUnits}` : `${summary.totalAdjustedUnits}`, color: [71, 85, 105] },
+    { label: '(-) Write-offs', value: `-${summary.totalWrittenOffUnits}`, color: [185, 28, 28] },
     { label: '(=) Book Balance', value: `${summary.calculatedBalance}`, color: [15, 23, 42] },
   ];
 
@@ -390,11 +421,169 @@ export function exportCardexToPdf(
     doc.text(
       `EyeNova Optical W.L.L — Confidential Stock Audit Report — Page ${i} of ${totalPages}`,
       PAGE_W / 2,
-      290,
+      PAGE_H - 7,
       { align: 'center' }
     );
   }
 
   const filename = `Stock_Cardex_${summary.sku || 'Product'}_${summary.selectedPowerFilter.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
   doc.save(filename);
+}
+
+export function exportCardexToCsv(filenameBase: string, entries: CardexEntry[]) {
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const header = [
+    'Date & Time',
+    'Product',
+    'SKU',
+    'Event Type',
+    'Ref / Doc #',
+    'Party',
+    'Operator',
+    'Power',
+    'CYL',
+    'Axis',
+    'Batch #',
+    'Qty Delta',
+    'Running Balance',
+    'Unit QAR',
+    'Notes',
+  ];
+  const rows = entries.map((e) =>
+    [
+      esc(formatQatarDateTime(e.timestamp)),
+      esc(e.productTitle || ''),
+      esc(e.productSku || ''),
+      esc(e.typeBadgeText),
+      esc(e.referenceNumber),
+      esc(e.partyName),
+      esc(e.operator),
+      esc(e.power),
+      esc(e.cylinder || ''),
+      esc(e.axis ?? ''),
+      esc(e.batchNumber || ''),
+      e.quantityDelta,
+      e.runningBalance,
+      Number(e.unitPriceQar || 0).toFixed(2),
+      esc(e.notes),
+    ].join(',')
+  );
+
+  const blob = new Blob([[header.join(','), ...rows].join('\n')], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${filenameBase}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function exportBrandCardexToExcel(
+  brandSummary: BrandCardexSummary,
+  brandProducts: BrandProductRow[],
+  entries: CardexEntry[]
+) {
+  const wb = XLSX.utils.book_new();
+  const wsProducts = XLSX.utils.json_to_sheet(
+    brandProducts.map((p) => ({
+      SKU: p.sku,
+      Title: p.titleEn,
+      'Physical Stock': p.physicalShelfStock,
+      'Active Lots': p.activeBatchesCount,
+      'Cost (QAR)': p.costPriceQar.toFixed(2),
+      'Shelf Value (QAR)': p.totalShelfValueQar.toFixed(2),
+      'Total Received': p.totalReceived,
+      'Total Sold': p.totalSold,
+      'Total Returned': p.totalReturned,
+    }))
+  );
+  XLSX.utils.book_append_sheet(wb, wsProducts, 'Brand Products');
+
+  const wsEntries = XLSX.utils.json_to_sheet(
+    entries.map((e) => ({
+      'Date & Time': formatQatarDateTime(e.timestamp),
+      Product: e.productTitle || '',
+      SKU: e.productSku || '',
+      Type: e.typeBadgeText,
+      Ref: e.referenceNumber,
+      Party: e.partyName,
+      Power: e.power,
+      Batch: e.batchNumber || '—',
+      Delta: e.quantityDelta,
+      Balance: e.runningBalance,
+      Notes: e.notes,
+    }))
+  );
+  XLSX.utils.book_append_sheet(wb, wsEntries, 'Brand Ledger');
+  XLSX.writeFile(wb, `Brand_Cardex_${brandSummary.brandName.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+}
+
+export function exportBrandCardexToPdf(
+  brandSummary: BrandCardexSummary,
+  brandProducts: BrandProductRow[],
+  entries: CardexEntry[],
+  landscape = false
+) {
+  const doc = new jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+  const margin = 12;
+
+  try {
+    doc.addImage(LOGO_BASE64, 'PNG', margin, 8, 26, 11);
+  } catch {}
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text(`BRAND CARDEX REPORT · ${brandSummary.brandName.toUpperCase()}`, margin + 30, 14);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text(
+    `SKUs: ${brandSummary.totalProductsCount} | Shelf Stock: ${brandSummary.physicalShelfStock} pcs (${brandSummary.totalShelfValueQar.toFixed(2)} QAR) | +${brandSummary.totalReceivedUnits} In / -${brandSummary.totalSoldUnits} Sold / -${brandSummary.totalWrittenOffUnits} Write-Off`,
+    margin + 30,
+    19
+  );
+
+  autoTable(doc, {
+    startY: 25,
+    margin: { left: margin, right: margin },
+    head: [['SKU', 'Product Title', 'Shelf Qty', 'Lots', 'Cost QAR', 'Shelf Value', 'In', 'Sold', 'Ret']],
+    body: brandProducts.map((p) => [
+      p.sku,
+      p.titleEn,
+      String(p.physicalShelfStock),
+      String(p.activeBatchesCount),
+      p.costPriceQar.toFixed(2),
+      p.totalShelfValueQar.toFixed(2),
+      `+${p.totalReceived}`,
+      `-${p.totalSold}`,
+      `+${p.totalReturned}`,
+    ]),
+    theme: 'grid',
+    styles: { fontSize: 7, cellPadding: 1.7 },
+    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const y = ((doc as any).lastAutoTable?.finalY || 40) + 6;
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['Date/Time', 'Product', 'Type', 'Ref #', 'Party', 'Power', 'Delta', 'Bal']],
+    body: entries.slice(0, 250).map((e) => [
+      formatQatarDateTime(e.timestamp),
+      e.productTitle || e.productSku || '—',
+      e.typeBadgeText,
+      e.referenceNumber,
+      e.partyName,
+      e.power,
+      e.quantityDelta > 0 ? `+${e.quantityDelta}` : String(e.quantityDelta),
+      String(e.runningBalance),
+    ]),
+    theme: 'grid',
+    styles: { fontSize: 6.5, cellPadding: 1.5 },
+    headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
+  });
+
+  doc.save(`Brand_Cardex_${brandSummary.brandName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
 }

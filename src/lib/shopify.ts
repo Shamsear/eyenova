@@ -163,3 +163,76 @@ export async function cancelOrRefundShopifyOrder(
     return { success: false, action: 'error', message: errorMsg };
   }
 }
+
+/**
+ * Marks a Shopify order as fulfilled when dispatched or delivered in EyeNova POS.
+ */
+export async function fulfillShopifyOrder(
+  shopifyOrderIdRaw: string,
+  trackingNumber?: string | null
+): Promise<{ success: boolean; message?: string }> {
+  const domain = process.env.SHOPIFY_STORE_DOMAIN;
+  if (!domain) return { success: false, message: 'No SHOPIFY_STORE_DOMAIN configured' };
+
+  const token = await getShopifyAccessToken();
+  if (!token) return { success: false, message: 'No Shopify access token available' };
+
+  const cleanId = shopifyOrderIdRaw
+    .replace('gid://shopify/Order/', '')
+    .replace('ORD-SH-', '')
+    .replace('SH-', '')
+    .trim();
+
+  if (!cleanId || isNaN(Number(cleanId))) {
+    return { success: false, message: 'Not a numeric Shopify order ID' };
+  }
+
+  try {
+    const foRes = await fetch(
+      `https://${domain}/admin/api/2024-01/orders/${cleanId}/fulfillment_orders.json`,
+      { headers: { 'X-Shopify-Access-Token': token } }
+    );
+    if (!foRes.ok) {
+      return { success: false, message: `Fulfillment orders lookup failed (${foRes.status})` };
+    }
+    const foData = await foRes.json();
+    const openFos = (foData.fulfillment_orders || []).filter(
+      (f: { status?: string }) => f.status === 'open' || f.status === 'in_progress'
+    );
+    if (openFos.length === 0) {
+      return { success: true, message: 'Already fulfilled on Shopify' };
+    }
+
+    const lineItemsByFo = openFos.map((fo: { id: number | string }) => ({
+      fulfillment_order_id: fo.id,
+    }));
+
+    const createRes = await fetch(`https://${domain}/admin/api/2024-01/fulfillments.json`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Access-Token': token,
+      },
+      body: JSON.stringify({
+        fulfillment: {
+          notify_customer: false,
+          tracking_info: trackingNumber
+            ? {
+                number: trackingNumber,
+                company: 'EyeNova Courier',
+              }
+            : undefined,
+          line_items_by_fulfillment_order: lineItemsByFo,
+        },
+      }),
+    });
+
+    if (createRes.ok) {
+      return { success: true };
+    }
+    const errBody = await createRes.text().catch(() => '');
+    return { success: false, message: `Shopify fulfillment HTTP ${createRes.status}: ${errBody}` };
+  } catch (err: unknown) {
+    return { success: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}

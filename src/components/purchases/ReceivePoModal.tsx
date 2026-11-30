@@ -446,18 +446,45 @@ export function ReceivePoModal({
                   <UserPlus className="w-3 h-3" /> Add Rep
                 </button>
               </div>
-              <select
-                value={selectedContactId}
-                onChange={(e) => handleSelectSavedRep(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
-              >
-                <option value="">-- Choose saved rep --</option>
-                {supplyContacts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.phone ? `(${c.phone})` : ''}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-1">
+                <select
+                  value={selectedContactId}
+                  onChange={(e) => handleSelectSavedRep(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Choose saved rep --</option>
+                  {supplyContacts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {c.phone ? `(${c.phone})` : ''}
+                    </option>
+                  ))}
+                </select>
+                {selectedContactId && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm('Remove this saved delivery contact?')) return;
+                      try {
+                        const res = await fetch('/api/purchases', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'DELETE_SUPPLY_CONTACT', id: selectedContactId }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok) throw new Error(json.error || 'Cannot remove contact');
+                        setSelectedContactId('');
+                        await onSaved();
+                      } catch (err: unknown) {
+                        setErrorMsg(err instanceof Error ? err.message : 'Failed to remove contact');
+                      }
+                    }}
+                    className="p-2 text-rose-500 hover:bg-rose-50 border border-rose-200 rounded-lg shrink-0"
+                    title="Delete selected rep (Admin only)"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">

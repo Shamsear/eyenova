@@ -30,6 +30,8 @@ export function Topbar({ title, subtitle }: TopbarProps) {
     setCommandPaletteOpen,
     lockStation,
     isStaff,
+    isAdmin,
+    canUseShift,
     isFullscreen,
     toggleFullscreen,
   } = useSessionStore();
@@ -54,50 +56,64 @@ export function Topbar({ title, subtitle }: TopbarProps) {
   }, []);
 
   useEffect(() => {
-    if (!isStaff()) {
+    if (!canUseShift() || !user?.fullName) {
       setShift(null);
       return;
     }
     async function initShift() {
       try {
         const storeId = store?.id || 'STORE-MAIN';
-        const res = await fetch(`/api/shifts?storeId=${storeId}`);
+        const res = await fetch(
+          `/api/shifts?storeId=${encodeURIComponent(storeId)}&cashierName=${encodeURIComponent(user?.fullName || '')}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
         const data = await res.json();
         if (data.shift && data.shift.status === 'OPEN') {
           const expected =
             Number(data.shift.openingFloat || 0) +
             Number(data.shift.cashSales || 0) +
+            Number(data.shift.splitCashSales || 0) +
             Number(data.shift.cashIn || 0) -
             Number(data.shift.pettyCashOut || 0);
 
           setShift({
             id: data.shift.id,
-            userId: data.shift.cashierName || 'USR-STAFF',
-            userName: data.shift.cashierName || 'Cashier',
+            userId: user?.id || data.shift.cashierName || 'USR-STAFF',
+            userName: data.shift.cashierName || user?.fullName || 'Cashier',
             storeId: data.shift.storeId || storeId,
             storeName: store?.name || 'EyeNova Optical',
             openedAt: data.shift.openedAt,
             openingCash: Number(data.shift.openingFloat || 0),
             expectedClosingCash: expected,
             cashSalesAmount: Number(data.shift.cashSales || 0),
+            splitCashSalesAmount: Number(data.shift.splitCashSales || 0),
             cardSalesAmount: Number(data.shift.cardSales || 0),
-            totalSalesAmount: Number(data.shift.cashSales || 0) + Number(data.shift.cardSales || 0),
+            cashInAmount: Number(data.shift.cashIn || 0),
+            pettyCashOutAmount: Number(data.shift.pettyCashOut || 0),
+            totalSalesAmount:
+              Number(data.shift.cashSales || 0) +
+              Number(data.shift.splitCashSales || 0) +
+              Number(data.shift.cardSales || 0),
             status: 'OPEN',
           });
         } else {
           setShift(null);
+          if (isStaff() && !isAdmin()) {
+            setShiftModalOpen(true);
+          }
         }
       } catch {
         // silent fallback
       }
     }
     initShift();
-  }, [store?.id, store?.name, setShift, isStaff]);
+  }, [store?.id, store?.name, user?.id, user?.fullName, setShift, canUseShift, isStaff, isAdmin, setShiftModalOpen]);
 
   const currentUser = mounted ? user : null;
   const currentStore = mounted ? store : null;
   const currentShift = mounted ? shift : null;
-  const showShiftBadge = mounted && isStaff();
+  const showShiftBadge = mounted && canUseShift();
 
   return (
     <header className="h-12 md:h-11 border-b border-stone-200 bg-white flex items-center justify-between px-2.5 sm:px-3.5 gap-2 select-none shrink-0">
@@ -233,7 +249,7 @@ export function Topbar({ title, subtitle }: TopbarProps) {
         {/* Lock Station Button */}
         <button
           type="button"
-          onClick={lockStation}
+          onClick={() => lockStation('LOCK')}
           title="Lock Register"
           aria-label="Lock Register"
           className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-lg hover:bg-stone-100 text-stone-500 hover:text-stone-900 transition flex items-center gap-1 cursor-pointer shrink-0"

@@ -62,109 +62,135 @@ export async function GET() {
       Date.UTC(qatarNow.getUTCFullYear(), qatarNow.getUTCMonth(), 1) - 3 * 60 * 60 * 1000
     );
 
-    const [
-      treasury,
-      openShiftsRaw,
-      companyProfile,
-      supplyContacts,
-      shipmentsRaw,
-      ordersRaw,
-      paymentsRaw,
-      suppliersRaw,
-      productsRaw,
-      storesRaw,
-      supplierStatsRaw,
-      poStatsRaw,
-    ] = await Promise.all([
-      prisma.companyTreasury.findFirst({ where: { id: 'COMPANY_MAIN' } }),
-      prisma.cashRegisterShift.findMany({
-        where: { status: 'OPEN' },
-        orderBy: { openedAt: 'desc' },
-      }),
-      prisma.companyProfile.findFirst(),
-      prisma.supplyContact.findMany({
-        where: { isActive: true },
-        orderBy: [{ role: 'asc' }, { name: 'asc' }],
-      }),
-      prisma.supplierPurchase.findMany({
-        orderBy: { receivedAt: 'desc' },
-        take: 500,
-        include: { SupplierPurchaseItem: true },
-      }),
-      prisma.purchaseOrder.findMany({
-        orderBy: { orderDate: 'desc' },
-        take: 500,
-        include: {
-          Supplier: true,
-          PurchaseOrderItem: {
-            orderBy: { createdAt: 'asc' },
-            include: {
-              Product: {
-                select: {
-                  id: true,
-                  titleEn: true,
-                  sku: true,
-                  barcode: true,
-                  brandName: true,
-                  productType: true,
-                  costPriceQar: true,
-                  hasPrescription: true,
-                  hasPlanoOption: true,
-                  availablePowers: true,
-                  power: true,
-                  cylinder: true,
-                  axis: true,
-                },
+    const treasury = await prisma.companyTreasury.findFirst({ where: { id: 'COMPANY_MAIN' } });
+    const openShiftsRaw = await prisma.cashRegisterShift.findMany({
+      where: { status: 'OPEN' },
+      orderBy: { openedAt: 'desc' },
+    });
+    const companyProfile = await prisma.companyProfile.findFirst();
+    const supplyContacts = await prisma.supplyContact.findMany({
+      where: { isActive: true },
+      orderBy: [{ role: 'asc' }, { name: 'asc' }],
+    });
+    const shipmentsRaw = await prisma.supplierPurchase.findMany({
+      orderBy: { receivedAt: 'desc' },
+      take: 250,
+      include: { SupplierPurchaseItem: true },
+    });
+    const ordersRaw = await prisma.purchaseOrder.findMany({
+      orderBy: { orderDate: 'desc' },
+      take: 250,
+      include: {
+        Supplier: true,
+        PurchaseOrderItem: {
+          orderBy: { createdAt: 'asc' },
+          include: {
+            Product: {
+              select: {
+                id: true,
+                titleEn: true,
+                sku: true,
+                barcode: true,
+                brandName: true,
+                productType: true,
+                costPriceQar: true,
+                hasPrescription: true,
+                hasPlanoOption: true,
+                availablePowers: true,
+                power: true,
+                cylinder: true,
+                axis: true,
               },
             },
           },
         },
-      }),
-      prisma.supplierPayment.findMany({
-        orderBy: { paidAt: 'desc' },
-        take: 1500,
-      }),
-      prisma.supplier.findMany({
-        orderBy: { name: 'asc' },
-      }),
-      prisma.product.findMany({
-        where: { isActive: true },
-        orderBy: { titleEn: 'asc' },
-        include: {
-          batches: {
-            select: {
-              id: true,
-              power: true,
-              quantity: true,
-              costPriceQar: true,
-              isFoc: true,
-            },
-          },
-        },
-      }),
-      prisma.store.findMany({
-        where: { isActive: true },
-        orderBy: { createdAt: 'asc' },
-        select: { id: true, name: true },
-      }),
-      prisma.$queryRawUnsafe<{ keyName: string; cnt: bigint; spend: string }[]>(`
-        SELECT LOWER(TRIM("supplierName")) AS "keyName",
-               COUNT(*)::bigint AS "cnt",
-               COALESCE(SUM("totalCostQar"), 0)::text AS "spend"
-        FROM "SupplierPurchase"
-        GROUP BY LOWER(TRIM("supplierName"))
-      `),
-      prisma.$queryRawUnsafe<
-        { supplierId: string; poCount: bigint; openCount: bigint; unpaid: string }[]
-      >(`
-        SELECT "supplierId",
-               COUNT(*)::bigint AS "poCount",
-               COUNT(*) FILTER (WHERE "receivingStatus"::text IN ('DRAFT','ORDERED','PARTIALLY_RECEIVED'))::bigint AS "openCount",
-               COALESCE(SUM(CASE WHEN "receivingStatus"::text <> 'CANCELLED' THEN GREATEST(0, COALESCE("totalAmountQar",0) - COALESCE("paidAmountQar",0)) ELSE 0 END), 0)::text AS "unpaid"
-        FROM "PurchaseOrder"
-        GROUP BY "supplierId"
-      `),
-    ]);
+      },
+    });
+    const paymentsRaw = await prisma.supplierPayment.findMany({
+      orderBy: { paidAt: 'desc' },
+      take: 800,
+    });
+    const suppliersRaw = await prisma.supplier.findMany({
+      orderBy: { name: 'asc' },
+    });
+    const productsRaw = await prisma.product.findMany({
+      where: { isActive: true },
+      orderBy: { titleEn: 'asc' },
+      select: {
+        id: true,
+        titleEn: true,
+        sku: true,
+        barcode: true,
+        brandName: true,
+        productType: true,
+        costPriceQar: true,
+        basePriceQar: true,
+        stockQuantity: true,
+        minStockAlert: true,
+        hasPrescription: true,
+        hasPlanoOption: true,
+        availablePowers: true,
+        power: true,
+        cylinder: true,
+        axis: true,
+      },
+    });
+    const batchLowStockRows = await prisma.$queryRawUnsafe<
+      {
+        productId: string;
+        titleEn: string;
+        sku: string | null;
+        barcode: string | null;
+        brandName: string | null;
+        power: string;
+        currentStock: bigint;
+        minStockAlert: number;
+        costPriceQar: string;
+        basePriceQar: string;
+      }[]
+    >(`
+      SELECT p."id" AS "productId", p."titleEn", p."sku", p."barcode", p."brandName", pb."power",
+             COALESCE(SUM(pb."quantity"), 0)::bigint AS "currentStock",
+             p."minStockAlert",
+             COALESCE(p."costPriceQar", 0)::text AS "costPriceQar",
+             COALESCE(p."basePriceQar", 0)::text AS "basePriceQar"
+      FROM "ProductBatch" pb
+      JOIN "Product" p ON p."id" = pb."productId"
+      WHERE p."isActive" = true AND pb."power" IS NOT NULL AND TRIM(pb."power") <> ''
+      GROUP BY p."id", p."titleEn", p."sku", p."barcode", p."brandName", pb."power", p."minStockAlert", p."costPriceQar", p."basePriceQar"
+      HAVING COALESCE(SUM(pb."quantity"), 0) <= p."minStockAlert"
+    `);
+    const batchedProductIdSet = new Set(
+      (
+        await prisma.$queryRawUnsafe<{ productId: string }[]>(`
+          SELECT DISTINCT "productId" FROM "ProductBatch" WHERE "power" IS NOT NULL AND TRIM("power") <> ''
+        `)
+      ).map((r) => r.productId)
+    );
+    const storesRaw = await prisma.store.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true },
+    });
+    const supplierStatsRaw = await prisma.$queryRawUnsafe<
+      { keyName: string; cnt: bigint; spend: string }[]
+    >(`
+      SELECT LOWER(TRIM("supplierName")) AS "keyName",
+             COUNT(*)::bigint AS "cnt",
+             COALESCE(SUM("totalCostQar"), 0)::text AS "spend"
+      FROM "SupplierPurchase"
+      GROUP BY LOWER(TRIM("supplierName"))
+    `);
+    const poStatsRaw = await prisma.$queryRawUnsafe<
+      { supplierId: string; poCount: bigint; openCount: bigint; unpaid: string }[]
+    >(`
+      SELECT "supplierId",
+             COUNT(*)::bigint AS "poCount",
+             COUNT(*) FILTER (WHERE "receivingStatus"::text IN ('DRAFT','ORDERED','PARTIALLY_RECEIVED'))::bigint AS "openCount",
+             COALESCE(SUM(CASE WHEN "receivingStatus"::text <> 'CANCELLED' THEN GREATEST(0, COALESCE("totalAmountQar",0) - COALESCE("paidAmountQar",0)) ELSE 0 END), 0)::text AS "unpaid"
+      FROM "PurchaseOrder"
+      GROUP BY "supplierId"
+    `);
 
     const openShifts = openShiftsRaw.map((sh) => {
       const drawerCashQar =
@@ -360,38 +386,26 @@ export async function GET() {
       basePriceQar: number;
     }[] = [];
 
+    for (const b of batchLowStockRows) {
+      lowStock.push({
+        productId: b.productId,
+        titleEn: b.titleEn,
+        sku: b.sku,
+        barcode: b.barcode,
+        brandName: b.brandName,
+        power: b.power,
+        currentStock: Number(b.currentStock || 0),
+        minStockAlert: b.minStockAlert,
+        costPriceQar: Number(b.costPriceQar || 0),
+        basePriceQar: Number(b.basePriceQar || 0),
+      });
+    }
+
     const products = productsRaw.map((p) => {
       const prodCost = Number(p.costPriceQar || 0);
       totalInventoryCostValue += Math.max(0, p.stockQuantity) * prodCost;
 
-      const powerMap = new Map<string, number>();
-      let hasPowerBatches = false;
-      for (const b of p.batches) {
-        if (b.power && b.power.trim()) {
-          hasPowerBatches = true;
-          const pKey = b.power.trim();
-          powerMap.set(pKey, (powerMap.get(pKey) || 0) + Number(b.quantity || 0));
-        }
-      }
-
-      if (hasPowerBatches) {
-        for (const [pwr, qty] of powerMap.entries()) {
-          if (qty <= p.minStockAlert) {
-            lowStock.push({
-              productId: p.id,
-              titleEn: p.titleEn,
-              sku: p.sku,
-              barcode: p.barcode,
-              brandName: p.brandName,
-              power: pwr,
-              currentStock: qty,
-              minStockAlert: p.minStockAlert,
-              costPriceQar: prodCost,
-              basePriceQar: Number(p.basePriceQar || 0),
-            });
-          }
-        }
-      } else if (p.stockQuantity <= p.minStockAlert) {
+      if (!batchedProductIdSet.has(p.id) && p.stockQuantity <= p.minStockAlert) {
         lowStock.push({
           productId: p.id,
           titleEn: p.titleEn,
@@ -1137,25 +1151,23 @@ async function handleDeletePo(body: ApiBody) {
         );
       }
 
-      const [payCnt, spCnt, retCnt, recItems] = await Promise.all([
-        tx.$queryRawUnsafe<{ cnt: bigint }[]>(
-          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
-          poId,
-          po.poNumber
-        ),
-        tx.$queryRawUnsafe<{ cnt: bigint }[]>(
-          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPurchase" WHERE "notes" LIKE '%' || $1 || '%'`,
-          po.poNumber
-        ),
-        tx.$queryRawUnsafe<{ cnt: bigint }[]>(
-          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
-          po.poNumber
-        ),
-        tx.$queryRawUnsafe<{ recSum: bigint }[]>(
-          `SELECT COALESCE(SUM("receivedQuantity"), 0)::bigint AS "recSum" FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1`,
-          poId
-        ),
-      ]);
+      const payCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+        `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
+        poId,
+        po.poNumber
+      );
+      const spCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+        `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPurchase" WHERE "notes" LIKE '%' || $1 || '%'`,
+        po.poNumber
+      );
+      const retCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+        `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
+        po.poNumber
+      );
+      const recItems = await tx.$queryRawUnsafe<{ recSum: bigint }[]>(
+        `SELECT COALESCE(SUM("receivedQuantity"), 0)::bigint AS "recSum" FROM "PurchaseOrderItem" WHERE "purchaseOrderId" = $1`,
+        poId
+      );
 
       if (Number(payCnt[0]?.cnt ?? 0) > 0) {
         throw new BusinessValidationError(
@@ -2654,17 +2666,15 @@ async function handleDeleteShipment(body: ApiBody) {
       }
 
       if (linkedPoId && poNumber) {
-        const [payCnt, retCnt] = await Promise.all([
-          tx.$queryRawUnsafe<{ cnt: bigint }[]>(
-            `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
-            linkedPoId,
-            poNumber
-          ),
-          tx.$queryRawUnsafe<{ cnt: bigint }[]>(
-            `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
-            poNumber
-          ),
-        ]);
+        const payCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierPayment" WHERE "poId" = $1 OR "poNumber" = $2`,
+          linkedPoId,
+          poNumber
+        );
+        const retCnt = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS "cnt" FROM "SupplierReturn" WHERE "poNumber" = $1`,
+          poNumber
+        );
         if (Number(payCnt[0]?.cnt ?? 0) > 0) {
           throw new BusinessValidationError(
             `Cannot delete inbound shipment: linked Purchase Order '${poNumber}' has ${Number(payCnt[0].cnt)} supplier payment record(s).`

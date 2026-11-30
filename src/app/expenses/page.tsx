@@ -241,7 +241,7 @@ export default function ExpensesPage() {
     {
       key: 'expenseNumber',
       header: 'Voucher #',
-      className: 'w-32 font-mono text-[11px] font-semibold text-stone-800 whitespace-nowrap',
+      className: 'w-32 font-mono text-[11px] font-semibold text-[#0B1220] whitespace-nowrap',
       render: (exp) => (
         <div className="flex items-center gap-1.5">
           <span className="truncate">{exp.expenseNumber || exp.id.slice(0, 10)}</span>
@@ -256,7 +256,7 @@ export default function ExpensesPage() {
     {
       key: 'expenseDate',
       header: 'Date / Time',
-      className: 'w-36 font-mono text-[11px] text-stone-500 whitespace-nowrap',
+      className: 'w-36 font-mono text-[11px] text-slate-500 whitespace-nowrap',
       render: (exp) => (
         <span className="truncate block">{formatQatarDateTime(exp.expenseDate)}</span>
       ),
@@ -264,12 +264,12 @@ export default function ExpensesPage() {
     {
       key: 'title',
       header: 'Description & Notes',
-      className: 'min-w-[170px] font-medium text-stone-900',
+      className: 'min-w-[170px] font-medium text-[#0B1220]',
       render: (exp) => (
         <div className="truncate max-w-[260px]">
-          <span className="text-xs font-semibold text-stone-900 truncate block">{exp.title}</span>
+          <span className="text-xs font-semibold text-[#0B1220] truncate block">{exp.title}</span>
           {exp.notes && (
-            <span className="text-[10px] text-stone-400 font-mono truncate block">
+            <span className="text-[10px] text-slate-400 font-mono truncate block">
               {exp.notes}
             </span>
           )}
@@ -282,10 +282,10 @@ export default function ExpensesPage() {
       className: 'w-32 whitespace-nowrap',
       render: (exp) => (
         <span
-          className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border truncate ${
+          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider border truncate ${
             exp.category === 'STAFF_SALARY'
-              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-              : 'bg-stone-100 text-stone-700 border-stone-200'
+              ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+              : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0]'
           }`}
         >
           {exp.category.replace(/_/g, ' ')}
@@ -297,7 +297,7 @@ export default function ExpensesPage() {
       header: 'Source',
       className: 'w-32 whitespace-nowrap',
       render: (exp) => (
-        <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-stone-100 text-stone-600 border border-stone-200 truncate">
+        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] truncate">
           {exp.paymentSource.replace(/_/g, ' ')}
         </span>
       ),
@@ -306,7 +306,7 @@ export default function ExpensesPage() {
       key: 'vendorName',
       header: 'Paid To / Ref #',
       priority: 'standard',
-      className: 'w-32 text-stone-600 whitespace-nowrap',
+      className: 'w-32 text-slate-600 whitespace-nowrap',
       render: (exp) => (
         <span className="truncate block text-xs">
           {exp.vendorName || exp.receiptNumber || '—'}
@@ -317,7 +317,7 @@ export default function ExpensesPage() {
       key: 'recordedBy',
       header: 'By',
       priority: 'wide',
-      className: 'w-28 text-stone-500 whitespace-nowrap',
+      className: 'w-28 text-slate-500 whitespace-nowrap',
       render: (exp) => (
         <span className="truncate block text-xs">{exp.recordedBy || exp.userName || '—'}</span>
       ),
@@ -345,7 +345,7 @@ export default function ExpensesPage() {
               openEditModal(exp);
             }}
             title="Edit expense voucher"
-            className="p-1.5 rounded-md border border-stone-200 text-stone-600 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+            className="p-1.5 rounded-md border border-[#E2E8F0] text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] transition cursor-pointer"
           >
             <Pencil size={12} />
           </button>
@@ -362,7 +362,7 @@ export default function ExpensesPage() {
                 ? `Linked to ${exp.linkedSalaryId} (Revert from Staff & Payroll)`
                 : 'Delete expense voucher & restore treasury'
             }
-            className="p-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+            className="p-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer"
           >
             <Trash2 size={12} />
           </button>
@@ -378,9 +378,9 @@ export default function ExpensesPage() {
       title="Store Expenses & OPEX"
       subtitle="Front-counter petty cash payouts and treasury expense vouchers"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 gap-3 sm:gap-4 overflow-hidden bg-stone-100/60">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* 4 KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 shrink-0">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           <KpiCard
             label="Today's OPEX"
             value={formatQar(summary.todayTotal)}
@@ -406,7 +406,7 @@ export default function ExpensesPage() {
             label="Expense Vouchers"
             value={`${summary.totalCount} records`}
             sublabel="Audited expense slips"
-            tone="teal"
+            tone="cobalt"
             icon={<Receipt size={15} />}
           />
         </div>
@@ -429,78 +429,76 @@ export default function ExpensesPage() {
         />
 
         {/* Expenses Table */}
-        <div className="flex-1 min-h-0 bg-white border border-stone-200 rounded-lg flex flex-col overflow-hidden">
-          <DataTable
-            data={expenses}
-            columns={columns}
-            keyExtractor={(exp) => exp.id}
-            loading={loading}
-            searchQuery={search}
-            searchFields={[
-              (exp) => exp.expenseNumber || '',
-              (exp) => exp.title,
-              (exp) => exp.vendorName || '',
-              (exp) => exp.receiptNumber || '',
-              (exp) => exp.category,
-            ]}
-            filterFn={(exp) => {
-              if (selectedCategory === 'ALL') return true;
-              return exp.category === selectedCategory;
-            }}
-            pageSize={25}
-            pageSizeOptions={[10, 25, 50, 100]}
-            emptyTitle="No expenses found"
-            emptyDescription={
-              loading ? 'Loading expenses...' : 'No expense records found matching criteria.'
-            }
-            renderCard={(exp) => (
-              <>
-                <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
-                  <div className="min-w-0">
-                    <span className="font-mono text-[10px] text-stone-400 mr-1.5">
-                      {exp.expenseNumber}
-                    </span>
-                    <span className="font-semibold text-xs text-stone-900 truncate">
-                      {exp.title}
-                    </span>
-                  </div>
-                  <span className="font-mono text-xs font-bold text-rose-700 tabular-nums shrink-0">
-                    {formatQar(exp.amountQar)}
+        <DataTable
+          data={expenses}
+          columns={columns}
+          keyExtractor={(exp) => exp.id}
+          loading={loading}
+          searchQuery={search}
+          searchFields={[
+            (exp) => exp.expenseNumber || '',
+            (exp) => exp.title,
+            (exp) => exp.vendorName || '',
+            (exp) => exp.receiptNumber || '',
+            (exp) => exp.category,
+          ]}
+          filterFn={(exp) => {
+            if (selectedCategory === 'ALL') return true;
+            return exp.category === selectedCategory;
+          }}
+          pageSize={25}
+          pageSizeOptions={[10, 25, 50, 100]}
+          emptyTitle="No expenses found"
+          emptyDescription={
+            loading ? 'Loading expenses...' : 'No expense records found matching criteria.'
+          }
+          renderCard={(exp) => (
+            <>
+              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-[#E2E8F0]">
+                <div className="min-w-0">
+                  <span className="font-mono text-[10px] text-slate-400 mr-1.5">
+                    {exp.expenseNumber}
+                  </span>
+                  <span className="font-semibold text-xs text-[#0B1220] truncate">
+                    {exp.title}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] min-w-0 text-stone-600">
-                  <span className="truncate">{exp.vendorName || exp.category.replace(/_/g, ' ')}</span>
-                  <span className="font-mono text-[10px] text-stone-400 shrink-0">
-                    {exp.paymentSource.replace(/_/g, ' ')}
-                  </span>
+                <span className="font-mono text-xs font-bold text-rose-700 tabular-nums shrink-0">
+                  {formatQar(exp.amountQar)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] min-w-0 text-slate-600">
+                <span className="truncate">{exp.vendorName || exp.category.replace(/_/g, ' ')}</span>
+                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                  {exp.paymentSource.replace(/_/g, ' ')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-slate-400 pt-1">
+                <span className="truncate">{formatQatarDateTime(exp.expenseDate)}</span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(exp)}
+                    className="px-2 py-1 rounded border border-[#E2E8F0] text-slate-700 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError('');
+                      setDeletePin('');
+                      setDeletingExpense(exp);
+                    }}
+                    className="px-2 py-1 rounded border border-rose-200 text-rose-700 bg-rose-50"
+                  >
+                    Delete
+                  </button>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-stone-400 pt-1">
-                  <span className="truncate">{formatQatarDateTime(exp.expenseDate)}</span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(exp)}
-                      className="px-2 py-1 rounded border border-stone-200 text-stone-700 bg-stone-50"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeleteError('');
-                        setDeletePin('');
-                        setDeletingExpense(exp);
-                      }}
-                      className="px-2 py-1 rounded border border-rose-200 text-rose-700 bg-rose-50"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          />
-        </div>
+              </div>
+            </>
+          )}
+        />
       </div>
 
       {/* Create / Edit Expense Modal */}
@@ -508,7 +506,7 @@ export default function ExpensesPage() {
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="sm:max-w-md"
-        icon={<Wallet size={16} className="text-teal-700" />}
+        icon={<Wallet size={16} className="text-[#1D4ED8]" />}
         title={
           editingExpense
             ? `Edit Expense Voucher ${editingExpense.expenseNumber}`
@@ -537,7 +535,7 @@ export default function ExpensesPage() {
           )}
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">
+            <label className="block text-slate-700 font-semibold mb-1">
               Expense Title / Purpose
             </label>
             <input
@@ -546,13 +544,13 @@ export default function ExpensesPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Tea & Pantry Supplies"
-              className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600"
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Amount (QAR)</label>
+              <label className="block text-slate-700 font-semibold mb-1">Amount (QAR)</label>
               <input
                 type="number"
                 step="0.01"
@@ -561,11 +559,11 @@ export default function ExpensesPage() {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600 disabled:opacity-60"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 disabled:opacity-60"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Payment Source</label>
+              <label className="block text-slate-700 font-semibold mb-1">Payment Source</label>
               <div className={isPayrollLocked ? 'pointer-events-none opacity-60' : ''}>
                 <SearchableSelect
                   value={paymentSource}
@@ -579,7 +577,7 @@ export default function ExpensesPage() {
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Category</label>
+            <label className="block text-slate-700 font-semibold mb-1">Category</label>
             <div className={isPayrollLocked ? 'pointer-events-none opacity-60' : ''}>
               <SearchableSelect
                 value={category}
@@ -593,41 +591,41 @@ export default function ExpensesPage() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Vendor / Paid To</label>
+              <label className="block text-slate-700 font-semibold mb-1">Vendor / Paid To</label>
               <input
                 type="text"
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
                 placeholder="Vendor Name"
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Receipt / Invoice #</label>
+              <label className="block text-slate-700 font-semibold mb-1">Receipt / Invoice #</label>
               <input
                 type="text"
                 value={receiptNumber}
                 onChange={(e) => setReceiptNumber(e.target.value)}
                 placeholder="Receipt #"
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Notes</label>
+            <label className="block text-slate-700 font-semibold mb-1">Notes</label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Additional remarks"
-              className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600"
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
             />
           </div>
 
           {!userIsAdmin && (editingExpense || paymentSource === 'CORPORATE_CARD') && (
             <div>
-              <label className="block text-stone-700 font-medium mb-1">
+              <label className="block text-slate-700 font-semibold mb-1">
                 Manager PIN Authorization
               </label>
               <input
@@ -635,23 +633,23 @@ export default function ExpensesPage() {
                 value={managerPin}
                 onChange={(e) => setManagerPin(e.target.value)}
                 placeholder="Enter Admin / Manager PIN"
-                className="w-full min-h-[40px] px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg font-mono text-xs"
+                className="w-full min-h-[40px] px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg font-mono text-xs text-[#0B1220]"
               />
             </div>
           )}
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="min-h-[42px] px-4 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer"
+              className="min-h-[42px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[42px] px-4 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+              className="min-h-[42px] px-4 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
             >
               {submitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
               <span>{editingExpense ? 'Update Voucher' : 'Save Expense'}</span>
@@ -677,7 +675,7 @@ export default function ExpensesPage() {
             </div>
           )}
 
-          <p className="text-stone-700">
+          <p className="text-slate-700">
             Delete expense <b>{deletingExpense?.title}</b> (
             <span className="font-mono font-bold">
               {formatQar(deletingExpense?.amountQar || 0)}
@@ -689,7 +687,7 @@ export default function ExpensesPage() {
 
           {!userIsAdmin && (
             <div>
-              <label className="block text-stone-700 font-medium mb-1">
+              <label className="block text-slate-700 font-semibold mb-1">
                 Manager PIN Required
               </label>
               <input
@@ -698,16 +696,16 @@ export default function ExpensesPage() {
                 value={deletePin}
                 onChange={(e) => setDeletePin(e.target.value)}
                 placeholder="Enter Admin PIN"
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-xs"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setDeletingExpense(null)}
-              className="min-h-[38px] px-3.5 rounded-lg border border-stone-200 text-stone-700 font-medium cursor-pointer"
+              className="min-h-[38px] px-3.5 rounded-lg border border-[#E2E8F0] text-slate-700 font-medium hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>

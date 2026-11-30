@@ -255,11 +255,11 @@ export function SearchableSelect({
         disabled={disabled}
         onClick={() => (isOpen ? handleClose() : handleOpen())}
         onKeyDown={handleTriggerKeyDown}
-        className={`w-full flex items-center justify-between text-left transition select-none outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-400 ${
+        className={`w-full flex items-center justify-between text-left transition select-none outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8] ${
           compact
-            ? 'px-1.5 py-0.5 text-[11px] font-mono rounded bg-transparent border-0 text-stone-800'
-            : 'px-2.5 py-1.5 text-xs rounded border border-stone-300 bg-white text-stone-900 shadow-2xs'
-        } ${disabled ? 'opacity-50 cursor-not-allowed bg-stone-100' : 'cursor-pointer hover:border-stone-400'} ${buttonClassName}`}
+            ? 'px-1.5 py-0.5 text-[11px] font-mono rounded bg-transparent border-0 text-[#0B1220]'
+            : 'px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] bg-white text-[#0B1220] shadow-2xs'
+        } ${disabled ? 'opacity-50 cursor-not-allowed bg-slate-100' : 'cursor-pointer hover:border-slate-300'} ${buttonClassName}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
@@ -425,8 +425,8 @@ export function SearchableSelect({
                             : 'cursor-pointer'
                         } ${
                           isHighlighted && !opt.disabled
-                            ? 'bg-teal-50/70 text-stone-900 font-medium'
-                            : 'text-stone-700 hover:bg-stone-50'
+                            ? 'bg-[#EFF6FF] text-[#0B1220] font-medium'
+                            : 'text-slate-700 hover:bg-slate-50'
                         }`}
                       >
                       {renderOption ? (

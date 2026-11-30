@@ -452,7 +452,7 @@ export default function InvoicesPage() {
       key: 'invoiceNumber',
       header: 'Invoice #',
       render: (row) => (
-        <span className="font-mono font-medium text-stone-900 truncate block">
+        <span className="font-mono font-semibold text-[#0B1220] truncate block">
           {row.invoiceNumber}
         </span>
       ),
@@ -462,7 +462,7 @@ export default function InvoicesPage() {
       header: 'Date & Time',
       priority: 'standard',
       render: (row) => (
-        <span className="font-mono text-[11px] text-stone-500 truncate block">
+        <span className="font-mono text-[11px] text-slate-500 truncate block">
           {formatQatarDateTime(row.issuedAt || row.createdAt)}
         </span>
       ),
@@ -472,8 +472,8 @@ export default function InvoicesPage() {
       header: 'Customer',
       render: (row) => (
         <div className="truncate">
-          <span className="font-medium text-stone-800 truncate block leading-tight">{row.customerName}</span>
-          <span className="text-[10px] text-stone-400 font-mono truncate block leading-tight">
+          <span className="font-medium text-[#0B1220] truncate block leading-tight">{row.customerName}</span>
+          <span className="text-[10px] text-slate-400 font-mono truncate block leading-tight">
             {row.customerPhone || 'Counter Client'}
           </span>
         </div>
@@ -484,7 +484,7 @@ export default function InvoicesPage() {
       header: 'Channel',
       priority: 'standard',
       render: (row) => (
-        <span className="text-[10px] font-mono text-stone-500 uppercase truncate block">
+        <span className="text-[10px] font-mono text-slate-500 uppercase truncate block">
           {row.channel?.replace('_', ' ') || 'POS'}
         </span>
       ),
@@ -494,7 +494,7 @@ export default function InvoicesPage() {
       header: 'Payment',
       priority: 'standard',
       render: (row) => (
-        <span className="text-[11px] font-mono text-stone-600 truncate block">
+        <span className="text-[11px] font-mono text-slate-600 truncate block">
           {row.paymentMethod}
         </span>
       ),
@@ -513,7 +513,7 @@ export default function InvoicesPage() {
       render: (row) => (
         <AnimatedQar
           value={row.totalQar}
-          className="font-mono font-medium text-stone-900 tabular-nums truncate block justify-end"
+          className="font-mono font-semibold text-[#0B1220] tabular-nums truncate block justify-end"
         />
       ),
     },
@@ -562,7 +562,7 @@ export default function InvoicesPage() {
                 setSelectedInvoice(row);
               }}
               title="View invoice details"
-              className="w-7 h-7 flex items-center justify-center text-stone-500 hover:text-stone-900 rounded-md hover:bg-stone-100 transition cursor-pointer"
+              className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-[#1D4ED8] rounded-md hover:bg-[#EFF6FF] transition cursor-pointer"
             >
               <Eye size={14} />
             </button>
@@ -574,7 +574,7 @@ export default function InvoicesPage() {
                   setEditingInvoice(row);
                 }}
                 title="Edit invoice"
-                className="w-7 h-7 flex items-center justify-center text-stone-500 hover:text-teal-700 hover:bg-teal-50 rounded-md transition cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EFF6FF] rounded-md transition cursor-pointer"
               >
                 <Pencil size={13} />
               </button>
@@ -586,7 +586,7 @@ export default function InvoicesPage() {
                 downloadReceiptPdf(toReceiptPayload(row));
               }}
               title="Download 80mm receipt PDF"
-              className="w-7 h-7 flex items-center justify-center text-stone-500 hover:text-stone-900 rounded-md hover:bg-stone-100 transition cursor-pointer"
+              className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-[#0B1220] rounded-md hover:bg-[#F8FAFC] transition cursor-pointer"
             >
               <Download size={13} />
             </button>
@@ -598,7 +598,7 @@ export default function InvoicesPage() {
                   openRefundModal(row);
                 }}
                 title="Return / Refund items"
-                className="w-7 h-7 flex items-center justify-center text-stone-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition cursor-pointer"
               >
                 <RotateCcw size={13} />
               </button>
@@ -611,7 +611,7 @@ export default function InvoicesPage() {
                   handleDeleteInvoice(row);
                 }}
                 title="Delete unpaid invoice"
-                className="w-7 h-7 flex items-center justify-center text-stone-400 hover:text-rose-700 rounded-md hover:bg-rose-50 transition cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-rose-700 rounded-md hover:bg-rose-50 transition cursor-pointer"
               >
                 <Trash2 size={13} />
               </button>
@@ -624,7 +624,7 @@ export default function InvoicesPage() {
 
   return (
     <Shell title="Invoices & Receipts" subtitle="Register Billing History">
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-2.5 overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         <PageHeader
           title="Invoices Registry"
           subtitle={`${filteredInvoices.length} Shown (${invoices.length} Total)`}
@@ -654,8 +654,8 @@ export default function InvoicesPage() {
                 onClick={() => setSelectedChannel(ch.id)}
                 className={`h-7 px-2.5 rounded-lg border font-mono transition cursor-pointer shrink-0 ${
                   selectedChannel === ch.id
-                    ? 'bg-stone-900 text-white border-stone-900'
-                    : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                    ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                    : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                 }`}
               >
                 {ch.label}
@@ -664,14 +664,14 @@ export default function InvoicesPage() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200">
+            <div className="flex items-center bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0]">
               {DATE_PRESETS.map((dp) => (
                 <button
                   key={dp.id}
                   type="button"
                   onClick={() => setDatePreset(dp.id)}
                   className={`h-6 px-2 rounded-md font-mono transition cursor-pointer ${
-                    datePreset === dp.id ? 'bg-white text-teal-800 font-semibold shadow-2xs' : 'text-stone-600'
+                    datePreset === dp.id ? 'bg-white text-[#1D4ED8] font-semibold shadow-2xs' : 'text-slate-600 hover:text-[#0B1220]'
                   }`}
                 >
                   {dp.label}
@@ -688,9 +688,9 @@ export default function InvoicesPage() {
                 })
               }
               disabled={filteredInvoices.length === 0}
-              className="h-7 px-2.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-mono flex items-center gap-1 cursor-pointer disabled:opacity-40"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] text-slate-700 font-mono flex items-center gap-1 cursor-pointer disabled:opacity-40 transition"
             >
-              <FileText size={12} className="text-teal-700" /> Export List PDF
+              <FileText size={12} className="text-[#1D4ED8]" /> Export List PDF
             </button>
           </div>
         </div>
@@ -707,29 +707,29 @@ export default function InvoicesPage() {
             (inv) => inv.customerPhone,
             (inv) => inv.salespersonName,
           ]}
-          pageSize={12}
-          pageSizeOptions={[12, 25, 50, 100]}
+          pageSize={15}
+          pageSizeOptions={[15, 25, 50, 100]}
           onRowClick={(inv) => setSelectedInvoice(inv)}
           renderCard={(inv) => (
             <>
-              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
-                <span className="font-mono font-medium text-xs text-stone-900 truncate">
+              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-[#E2E8F0]">
+                <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
                   {inv.invoiceNumber}
                 </span>
                 <StatusIndicator status={inv.status} variant={statusToVariant(inv.status)} />
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] min-w-0 text-stone-600">
+              <div className="flex items-center justify-between gap-2 text-[11px] min-w-0 text-slate-600">
                 <span className="truncate">{inv.customerName || 'Walk-in Client'}</span>
-                <span className="font-mono text-[10px] text-stone-400 shrink-0">
+                <span className="font-mono text-[10px] text-slate-400 shrink-0">
                   {formatQatarDateTime(inv.issuedAt || inv.createdAt)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-100">
+              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0]">
                 <AnimatedQar
                   value={inv.totalQar}
-                  className="font-mono font-medium text-xs text-stone-900 tabular-nums"
+                  className="font-mono font-semibold text-xs text-[#0B1220] tabular-nums"
                 />
                 <div className="flex items-center gap-1.5 shrink-0 text-xs">
                   {isAdmin() && (
@@ -739,7 +739,7 @@ export default function InvoicesPage() {
                         e.stopPropagation();
                         setEditingInvoice(inv);
                       }}
-                      className="min-h-[36px] px-2.5 rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50 font-mono text-[11px] cursor-pointer flex items-center gap-1"
+                      className="min-h-[36px] px-2.5 rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] font-mono text-[11px] cursor-pointer flex items-center gap-1"
                     >
                       <Pencil size={11} /> Edit
                     </button>
@@ -750,7 +750,7 @@ export default function InvoicesPage() {
                       e.stopPropagation();
                       setSelectedInvoice(inv);
                     }}
-                    className="min-h-[36px] px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-mono text-[11px] font-medium cursor-pointer transition"
+                    className="min-h-[36px] px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-mono text-[11px] font-semibold cursor-pointer transition"
                   >
                     View
                   </button>
@@ -791,7 +791,7 @@ export default function InvoicesPage() {
                     <button
                       type="button"
                       onClick={() => setEditingInvoice(selectedInvoice)}
-                      className="min-h-[38px] px-2.5 border border-teal-200 bg-teal-50/70 hover:bg-teal-100 rounded-lg text-xs font-semibold text-teal-900 flex items-center gap-1 cursor-pointer"
+                      className="min-h-[38px] px-2.5 border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] rounded-lg text-xs font-semibold text-[#1D4ED8] flex items-center gap-1 cursor-pointer"
                     >
                       <Pencil size={12} /> Edit
                     </button>
@@ -825,7 +825,7 @@ export default function InvoicesPage() {
                 <button
                   type="button"
                   onClick={() => downloadA4InvoicePdf(toReceiptPayload(selectedInvoice))}
-                  className="min-h-[38px] px-2.5 border border-stone-300 bg-white hover:bg-stone-100 rounded-lg text-xs font-semibold text-stone-800 flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] rounded-lg text-xs font-semibold text-[#0B1220] flex items-center gap-1 cursor-pointer"
                 >
                   <Download size={12} /> A4 PDF
                 </button>
@@ -853,14 +853,14 @@ export default function InvoicesPage() {
                       })),
                     })
                   }
-                  className="min-h-[38px] px-2.5 border border-stone-200 bg-white hover:bg-stone-100 rounded-lg text-xs font-medium text-stone-700 flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] rounded-lg text-xs font-medium text-slate-700 flex items-center gap-1 cursor-pointer"
                 >
                   <Truck size={12} /> Delivery Note
                 </button>
                 <button
                   type="button"
                   onClick={() => downloadReceiptPdf(toReceiptPayload(selectedInvoice))}
-                  className="min-h-[38px] px-2.5 border border-stone-200 bg-white hover:bg-stone-100 rounded-lg text-xs font-medium text-stone-700 flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] rounded-lg text-xs font-medium text-slate-700 flex items-center gap-1 cursor-pointer"
                 >
                   <Download size={12} /> 80mm
                 </button>
@@ -869,7 +869,7 @@ export default function InvoicesPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="min-h-[38px] px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs ml-auto"
+                className="min-h-[38px] px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs ml-auto"
               >
                 <Printer size={13} /> Print
               </button>
@@ -879,18 +879,18 @@ export default function InvoicesPage() {
       >
         {selectedInvoice && (
           <div className="-m-4 flex flex-col min-h-full">
-            <div className="sticky top-0 z-10 px-4 py-2.5 bg-white border-b border-stone-200 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
+            <div className="sticky top-0 z-10 px-4 py-2.5 bg-white border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
                 Bill Format
               </span>
-              <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200 text-[11px] font-medium">
+              <div className="flex items-center bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0] text-[11px] font-medium">
                 <button
                   type="button"
                   onClick={() => setBillPreviewMode('A4')}
                   className={`min-h-[32px] px-3 rounded-md transition cursor-pointer flex items-center gap-1.5 ${
                     billPreviewMode === 'A4'
-                      ? 'bg-white text-teal-800 font-semibold shadow-2xs border border-stone-200/80'
-                      : 'text-stone-600 hover:text-stone-900'
+                      ? 'bg-white text-[#1D4ED8] font-semibold shadow-2xs border border-[#E2E8F0]'
+                      : 'text-slate-600 hover:text-[#0B1220]'
                   }`}
                 >
                   <FileText size={12} /> A4 Tax Invoice
@@ -900,8 +900,8 @@ export default function InvoicesPage() {
                   onClick={() => setBillPreviewMode('80MM')}
                   className={`min-h-[32px] px-3 rounded-md transition cursor-pointer flex items-center gap-1.5 ${
                     billPreviewMode === '80MM'
-                      ? 'bg-white text-teal-800 font-semibold shadow-2xs border border-stone-200/80'
-                      : 'text-stone-600 hover:text-stone-900'
+                      ? 'bg-white text-[#1D4ED8] font-semibold shadow-2xs border border-[#E2E8F0]'
+                      : 'text-slate-600 hover:text-[#0B1220]'
                   }`}
                 >
                   <Printer size={12} /> 80mm Slip
@@ -909,7 +909,7 @@ export default function InvoicesPage() {
               </div>
             </div>
 
-            <div className="flex-1 p-3 sm:p-5 bg-stone-100 flex justify-center items-start">
+            <div className="flex-1 p-3 sm:p-5 bg-[#F5F7FA] flex justify-center items-start">
               {billPreviewMode === 'A4' ? (
                 <A4InvoiceBill data={toReceiptPayload(selectedInvoice)} className="w-full shadow-sm" />
               ) : (
@@ -940,19 +940,19 @@ export default function InvoicesPage() {
         {refundModalInvoice && (
           <form onSubmit={handleRefundSubmit} className="space-y-3 text-xs">
             {/* Select items & return quantities */}
-            <div className="border border-stone-200 rounded-xl overflow-hidden">
-              <div className="px-3 py-2 bg-stone-50 border-b border-stone-200 flex items-center justify-between text-[10px] font-mono uppercase text-stone-500">
+            <div className="border border-[#E2E8F0] rounded-xl overflow-hidden">
+              <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between text-[10px] font-mono uppercase text-slate-500">
                 <span>Return Line Items</span>
                 <span>Restock Qty</span>
               </div>
-              <div className="divide-y divide-stone-100 max-h-40 overflow-y-auto">
+              <div className="divide-y divide-[#E2E8F0] max-h-40 overflow-y-auto">
                 {(refundModalInvoice.items || []).map((it) => {
                   const q = returnQtyByLine[it.id] ?? 0;
                   return (
                     <div key={it.id} className="px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium text-stone-900 truncate">{it.name}</div>
-                        <div className="text-[10px] text-stone-500 font-mono">
+                        <div className="font-medium text-[#0B1220] truncate">{it.name}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">
                           {it.specs || 'Standard'} · {it.quantity} × {formatQar(it.unitPrice)}
                         </div>
                       </div>
@@ -966,9 +966,9 @@ export default function InvoicesPage() {
                             const next = Math.max(0, Math.min(it.quantity, parseInt(e.target.value || '0', 10)));
                             setReturnQtyByLine((prev) => ({ ...prev, [it.id]: next }));
                           }}
-                          className="w-16 h-8 bg-stone-50 border border-stone-300 rounded-lg text-center font-mono font-semibold"
+                          className="w-16 h-8 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-center font-mono font-semibold text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                         />
-                        <span className="text-[10px] text-stone-400 font-mono">/ {it.quantity}</span>
+                        <span className="text-[10px] text-slate-400 font-mono">/ {it.quantity}</span>
                       </div>
                     </div>
                   );
@@ -978,7 +978,7 @@ export default function InvoicesPage() {
 
             {/* Destination */}
             <div>
-              <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+              <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
                 Refund Destination
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -993,10 +993,10 @@ export default function InvoicesPage() {
                     key={val}
                     type="button"
                     onClick={() => setRefundDestination(val)}
-                    className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                    className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer transition ${
                       refundDestination === val
-                        ? 'bg-stone-900 text-white border-stone-900'
-                        : 'bg-white text-stone-700 border-stone-200'
+                        ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                        : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                     }`}
                   >
                     {lbl}
@@ -1007,13 +1007,13 @@ export default function InvoicesPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
                   Return Reason
                 </label>
                 <select
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
-                  className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2 text-xs"
+                  className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2 text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                 >
                   <option value="CUSTOMER_RETURN">Customer Return</option>
                   <option value="PRESCRIPTION_CHANGE">Prescription Change</option>
@@ -1022,7 +1022,7 @@ export default function InvoicesPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
                   Notes (Optional)
                 </label>
                 <input
@@ -1030,19 +1030,19 @@ export default function InvoicesPage() {
                   value={refundCustomReason}
                   onChange={(e) => setRefundCustomReason(e.target.value)}
                   placeholder="Optional details..."
-                  className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 text-xs"
+                  className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             </div>
 
-            <label className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+            <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <input
                 type="checkbox"
                 checked={refundRestock}
                 onChange={(e) => setRefundRestock(e.target.checked)}
-                className="w-4 h-4 rounded border-stone-300 text-teal-700"
+                className="w-4 h-4 rounded border-[#CBD5E1] text-[#1D4ED8]"
               />
-              <span className="text-xs font-medium text-stone-800">
+              <span className="text-xs font-medium text-[#0B1220]">
                 Restock returned unopened items back into shelf batch inventory
               </span>
             </label>
@@ -1077,11 +1077,11 @@ export default function InvoicesPage() {
               </div>
             )}
 
-            <div className="pt-2 flex justify-end gap-2">
+            <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setRefundModalInvoice(null)}
-                className="min-h-[42px] px-4 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer transition"
+                className="min-h-[42px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer transition"
               >
                 Cancel
               </button>

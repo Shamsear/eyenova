@@ -309,16 +309,17 @@ export default function OnlineStockPage() {
     <Shell
       title="Online Power & Variant Availability"
       subtitle="Configure contact lens powers, cylinders and axes for online storefront"
+      lockViewport
     >
-      <div className="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden bg-stone-100/60">
+      <div className="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden bg-[#F5F7FA]">
         {/* Top Control Bar */}
-        <div className="bg-white border border-stone-200 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 min-w-0">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 min-w-0 shadow-2xs">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-stone-900 truncate">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0B1220] truncate">
               Storefront Availability
             </span>
             {statusMessage && (
-              <span className="text-[11px] font-mono text-stone-600 bg-stone-100 border border-stone-200 px-2 py-0.5 rounded truncate max-w-[200px] sm:max-w-none">
+              <span className="text-[11px] font-mono text-slate-600 bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded truncate max-w-[200px] sm:max-w-none">
                 {statusMessage}
               </span>
             )}
@@ -327,16 +328,16 @@ export default function OnlineStockPage() {
           <div className="flex items-center flex-wrap gap-2 shrink-0 justify-start sm:justify-end min-w-0">
             <button
               onClick={() => setIsBulkModalOpen(true)}
-              className="flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition border border-teal-200 cursor-pointer whitespace-nowrap shadow-2xs"
+              className="flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-bold text-[#1D4ED8] bg-[#EFF6FF] hover:bg-blue-100 rounded-lg transition border border-[#BFDBFE] cursor-pointer whitespace-nowrap shadow-2xs"
             >
-              <FileSpreadsheet size={13} className="text-teal-700" />
+              <FileSpreadsheet size={13} className="text-[#1D4ED8]" />
               <span className="truncate">Bulk Excel Shopify Update</span>
             </button>
 
             <button
               onClick={loadProducts}
               disabled={isLoading}
-              className="flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-lg transition border border-stone-200 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-[#F8FAFC] hover:bg-slate-100 hover:text-[#0B1220] rounded-lg transition border border-[#E2E8F0] cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <RotateCcw size={12} className={isLoading ? 'animate-spin' : ''} />
               <span className="truncate">Refresh</span>
@@ -345,7 +346,7 @@ export default function OnlineStockPage() {
             <button
               onClick={handleSaveAndSync}
               disabled={isSaving || !selectedProduct}
-              className="flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition disabled:opacity-50 cursor-pointer whitespace-nowrap shadow-xs"
+              className="flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition disabled:opacity-50 cursor-pointer whitespace-nowrap shadow-xs"
             >
               <Save size={12} />
               <span className="truncate">{isSaving ? 'Syncing...' : 'Save & Sync'}</span>
@@ -354,23 +355,23 @@ export default function OnlineStockPage() {
         </div>
 
         {/* Mobile Tab Switcher (< md) */}
-        <div className="md:hidden flex bg-white border border-stone-200 rounded-lg p-1 gap-1 shrink-0">
+        <div className="md:hidden flex bg-white border border-[#E2E8F0] rounded-xl p-1 gap-1 shrink-0">
           <button
             onClick={() => setMobileTab('PRODUCTS')}
-            className={`flex-1 min-h-[38px] py-1.5 rounded-md text-xs font-semibold transition cursor-pointer truncate ${
+            className={`flex-1 min-h-[38px] py-1.5 rounded-lg text-xs font-bold transition cursor-pointer truncate ${
               mobileTab === 'PRODUCTS'
-                ? 'bg-teal-700 text-white'
-                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                ? 'bg-[#0B1220] text-white'
+                : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100'
             }`}
           >
             Products ({filteredProducts.length})
           </button>
           <button
             onClick={() => setMobileTab('MATRIX')}
-            className={`flex-1 min-h-[38px] py-1.5 rounded-md text-xs font-semibold transition cursor-pointer truncate px-2 ${
+            className={`flex-1 min-h-[38px] py-1.5 rounded-lg text-xs font-bold transition cursor-pointer truncate px-2 ${
               mobileTab === 'MATRIX'
-                ? 'bg-teal-700 text-white'
-                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                ? 'bg-[#0B1220] text-white'
+                : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100'
             }`}
           >
             Matrix {selectedProduct ? `• ${selectedProduct.titleEn}` : ''}
@@ -381,13 +382,13 @@ export default function OnlineStockPage() {
         <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2.5 sm:gap-3 overflow-hidden">
           {/* Left Column: Product Search & Paginated List */}
           <div
-            className={`bg-white border border-stone-200 rounded-lg flex-col p-3 overflow-hidden shrink-0 ${
+            className={`bg-white border border-[#E2E8F0] rounded-xl flex-col p-3 overflow-hidden shrink-0 shadow-2xs ${
               mobileTab === 'PRODUCTS' ? 'flex flex-1 w-full' : 'hidden md:flex md:w-80'
             }`}
           >
             {/* Search Input */}
             <div className="relative mb-2 shrink-0">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
@@ -396,7 +397,7 @@ export default function OnlineStockPage() {
                   setCurrentPage(1);
                 }}
                 placeholder="Search catalog, SKU, brand..."
-                className="w-full min-h-[38px] bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-8 py-1.5 text-[16px] sm:text-xs text-stone-900 focus:bg-white focus:outline-none focus:border-teal-600 transition"
+                className="w-full min-h-[38px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg pl-8 pr-8 py-1.5 text-[16px] sm:text-xs text-[#0B1220] placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition"
               />
               {searchQuery && (
                 <button
@@ -404,7 +405,7 @@ export default function OnlineStockPage() {
                     setSearchQuery('');
                     setCurrentPage(1);
                   }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 p-1 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
                 >
                   <X size={12} />
                 </button>
@@ -422,8 +423,8 @@ export default function OnlineStockPage() {
                   }}
                   className={`px-2.5 py-1 rounded-md text-[10px] font-mono uppercase tracking-wider transition shrink-0 cursor-pointer ${
                     selectedCategory === cat
-                      ? 'bg-teal-700 text-white font-semibold'
-                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      ? 'bg-[#0B1220] text-white font-semibold'
+                      : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-slate-100'
                   }`}
                 >
                   {cat}
@@ -432,9 +433,9 @@ export default function OnlineStockPage() {
             </div>
 
             {/* Products List - strictly single line per item */}
-            <div className="flex-1 overflow-y-auto divide-y divide-stone-100 pr-1 space-y-0.5">
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 pr-1 space-y-0.5">
               {paginatedProducts.length === 0 ? (
-                <div className="py-8 text-center text-xs text-stone-400">
+                <div className="py-8 text-center text-xs text-slate-400">
                   No matching products.
                 </div>
               ) : (
@@ -446,23 +447,23 @@ export default function OnlineStockPage() {
                       onClick={() => selectProductItem(p, true)}
                       className={`p-2.5 rounded-lg cursor-pointer transition flex items-center justify-between gap-2 ${
                         isSelected
-                          ? 'bg-teal-700 text-white'
-                          : 'hover:bg-stone-50 text-stone-900'
+                          ? 'bg-[#0B1220] text-white shadow-2xs'
+                          : 'hover:bg-[#EFF6FF]/65 text-[#0B1220]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className={`text-xs font-medium truncate ${isSelected ? 'text-white' : 'text-stone-900'}`}>
+                        <p className={`text-xs font-semibold truncate ${isSelected ? 'text-white' : 'text-[#0B1220]'}`}>
                           {p.titleEn}
                         </p>
-                        <p className={`text-[10px] font-mono truncate ${isSelected ? 'text-teal-100' : 'text-stone-500'}`}>
+                        <p className={`text-[10px] font-mono truncate ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
                           {p.sku || p.brandName || 'EyeNova'}
                         </p>
                       </div>
                       <span
                         className={`text-[9px] font-mono px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0 ${
                           isSelected
-                            ? 'bg-teal-800 text-teal-100'
-                            : 'bg-stone-100 text-stone-600'
+                            ? 'bg-[#1D4ED8] text-white'
+                            : 'bg-slate-100 text-slate-600'
                         }`}
                       >
                         {p.productType || 'LENS'}
@@ -474,7 +475,7 @@ export default function OnlineStockPage() {
             </div>
 
             {/* List Pagination Bar */}
-            <div className="pt-2 mt-1 border-t border-stone-200 flex items-center justify-between text-xs text-stone-500 shrink-0">
+            <div className="pt-2 mt-1 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-slate-500 shrink-0">
               <span className="font-mono text-[10px] truncate">
                 {filteredProducts.length} total • p. {safeCurrentPage}/{totalPages}
               </span>
@@ -482,7 +483,7 @@ export default function OnlineStockPage() {
                 <button
                   disabled={safeCurrentPage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="w-8 h-8 flex items-center justify-center rounded-md border border-stone-200 hover:bg-stone-100 disabled:opacity-40 cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-md border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                   title="Previous page"
                 >
                   <ChevronLeft size={13} />
@@ -490,7 +491,7 @@ export default function OnlineStockPage() {
                 <button
                   disabled={safeCurrentPage >= totalPages}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="w-8 h-8 flex items-center justify-center rounded-md border border-stone-200 hover:bg-stone-100 disabled:opacity-40 cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-md border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                   title="Next page"
                 >
                   <ChevronRight size={13} />
@@ -501,69 +502,69 @@ export default function OnlineStockPage() {
 
           {/* Right Column: Click-to-Toggle Grid */}
           <div
-            className={`bg-white border border-stone-200 rounded-lg flex-col p-3 sm:p-4 overflow-hidden ${
+            className={`bg-white border border-[#E2E8F0] rounded-xl flex-col p-3 sm:p-4 overflow-hidden shadow-2xs ${
               mobileTab === 'MATRIX' ? 'flex flex-1 w-full' : 'hidden md:flex md:flex-1'
             }`}
           >
             {selectedProduct ? (
               <>
                 {/* Product Header Banner - strictly single line rows */}
-                <div className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 flex items-center justify-between gap-3 shrink-0 mb-3">
+                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 flex items-center justify-between gap-3 shrink-0 mb-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setMobileTab('PRODUCTS')}
-                        className="md:hidden text-xs font-mono text-stone-600 hover:text-stone-900 bg-stone-100 px-2 py-0.5 rounded border border-stone-200 shrink-0"
+                        className="md:hidden text-xs font-mono text-slate-700 hover:text-[#0B1220] bg-white px-2 py-0.5 rounded border border-[#E2E8F0] shrink-0"
                       >
                         Back
                       </button>
-                      <h2 className="text-xs sm:text-sm font-semibold text-stone-900 truncate">
+                      <h2 className="text-xs sm:text-sm font-bold text-[#0B1220] truncate">
                         {selectedProduct.titleEn}
                       </h2>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-stone-500 mt-0.5 font-mono">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 font-mono">
                       <span className="truncate">{selectedProduct.brandName || 'EyeNova'}</span>
                       <span>•</span>
                       {selectedProduct.shopifyProductId ? (
-                        <span className="text-stone-600 font-mono text-[11px] flex items-center gap-1 truncate">
+                        <span className="text-[#1D4ED8] font-mono text-[11px] flex items-center gap-1 truncate">
                           Shopify: {selectedProduct.shopifyProductId}
                           <ExternalLink size={10} />
                         </span>
                       ) : (
-                        <span className="text-stone-400">Offline only</span>
+                        <span className="text-slate-400">Offline only</span>
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 font-mono text-xs">
-                    <span className="bg-stone-100 text-stone-900 border border-stone-300 font-medium px-2 py-0.5 rounded">
+                    <span className="bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-bold px-2.5 py-0.5 rounded-md tabular-nums">
                       {availableCount} Available
                     </span>
-                    <span className="bg-stone-100 text-stone-400 border border-stone-200 font-medium px-2 py-0.5 rounded line-through">
+                    <span className="bg-slate-100 text-slate-500 border border-[#E2E8F0] font-medium px-2.5 py-0.5 rounded-md line-through tabular-nums">
                       {soldOutCount} Sold Out
                     </span>
                   </div>
                 </div>
 
                 {/* Quick Presets Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-stone-200 shrink-0 mb-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0] shrink-0 mb-3 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[11px] text-stone-500 uppercase tracking-wider">Presets:</span>
+                    <span className="font-mono text-[11px] text-slate-500 uppercase tracking-wider">Presets:</span>
                     <button
                       onClick={makeAllAvailable}
-                      className="px-2.5 py-1 rounded text-xs font-mono font-medium bg-stone-100 text-stone-800 border border-stone-200 hover:bg-stone-200 transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-[#F8FAFC] text-[#0B1220] border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#1D4ED8] transition cursor-pointer"
                     >
                       All Available
                     </button>
                     <button
                       onClick={disableHighNegative}
-                      className="px-2.5 py-1 rounded text-xs font-mono font-medium bg-stone-100 text-stone-800 border border-stone-200 hover:bg-stone-200 transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-[#F8FAFC] text-[#0B1220] border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#1D4ED8] transition cursor-pointer"
                     >
                       Disable &lt; -6.00
                     </button>
                     <button
                       onClick={disablePlusPowers}
-                      className="px-2.5 py-1 rounded text-xs font-mono font-medium bg-stone-100 text-stone-800 border border-stone-200 hover:bg-stone-200 transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-[#F8FAFC] text-[#0B1220] border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#1D4ED8] transition cursor-pointer"
                     >
                       Disable (+) Powers
                     </button>
@@ -571,12 +572,12 @@ export default function OnlineStockPage() {
 
                   <div className="flex items-center gap-3 text-xs font-mono shrink-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                      <span className="text-stone-700 text-[11px]">Active</span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8]" />
+                      <span className="text-slate-700 text-[11px] font-medium">Active</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-stone-300" />
-                      <span className="text-stone-400 text-[11px]">Sold Out</span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                      <span className="text-slate-400 text-[11px]">Sold Out</span>
                     </div>
                   </div>
                 </div>
@@ -585,7 +586,7 @@ export default function OnlineStockPage() {
                 <div className="flex-1 overflow-y-auto space-y-4 pr-1">
                   {/* SECTION 1: POWER / SPHERE (SPH) */}
                   <div>
-                    <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-stone-500 mb-2">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-600 mb-2">
                       Power / Sphere (SPH)
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -595,10 +596,10 @@ export default function OnlineStockPage() {
                           <button
                             key={pwr}
                             onClick={() => togglePower(pwr)}
-                            className={`min-w-[58px] min-h-[38px] sm:min-h-[32px] px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium transition cursor-pointer border ${
+                            className={`min-w-[58px] min-h-[38px] sm:min-h-[32px] px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition cursor-pointer border ${
                               isOos
-                                ? 'bg-stone-100 border-stone-200 text-stone-400 line-through hover:bg-stone-200'
-                                : 'bg-white border-stone-300 text-stone-900 hover:border-teal-600 hover:bg-teal-50/40 shadow-2xs'
+                                ? 'bg-slate-100 border-[#E2E8F0] text-slate-400 line-through hover:bg-slate-200'
+                                : 'bg-white border-[#CBD5E1] text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] shadow-2xs'
                             }`}
                           >
                             {pwr}
@@ -611,7 +612,7 @@ export default function OnlineStockPage() {
                   {/* SECTION 2: CYLINDER (FOR TORIC) */}
                   {isToric && (
                     <div>
-                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-stone-500 mb-2">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-600 mb-2">
                         Cylinder (CYL) — Astigmatism
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -621,10 +622,10 @@ export default function OnlineStockPage() {
                             <button
                               key={cyl}
                               onClick={() => toggleCyl(cyl)}
-                              className={`min-w-[58px] min-h-[38px] sm:min-h-[32px] px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium transition cursor-pointer border ${
+                              className={`min-w-[58px] min-h-[38px] sm:min-h-[32px] px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition cursor-pointer border ${
                                 isOos
-                                  ? 'bg-stone-100 border-stone-200 text-stone-400 line-through hover:bg-stone-200'
-                                  : 'bg-white border-stone-300 text-stone-900 hover:border-teal-600 hover:bg-teal-50/40 shadow-2xs'
+                                  ? 'bg-slate-100 border-[#E2E8F0] text-slate-400 line-through hover:bg-slate-200'
+                                  : 'bg-white border-[#CBD5E1] text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] shadow-2xs'
                               }`}
                             >
                               {cyl}
@@ -638,7 +639,7 @@ export default function OnlineStockPage() {
                   {/* SECTION 3: AXIS (FOR TORIC) */}
                   {isToric && (
                     <div>
-                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-stone-500 mb-2">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-600 mb-2">
                         Axis — Astigmatism (10° to 180°)
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -648,10 +649,10 @@ export default function OnlineStockPage() {
                             <button
                               key={ax}
                               onClick={() => toggleAxis(ax)}
-                              className={`min-w-[52px] min-h-[38px] sm:min-h-[32px] px-2 py-1.5 rounded-lg text-xs font-mono font-medium transition cursor-pointer border ${
+                              className={`min-w-[52px] min-h-[38px] sm:min-h-[32px] px-2 py-1.5 rounded-lg text-xs font-mono font-semibold transition cursor-pointer border ${
                                 isOos
-                                  ? 'bg-stone-100 border-stone-200 text-stone-400 line-through hover:bg-stone-200'
-                                  : 'bg-white border-stone-300 text-stone-900 hover:border-teal-600 hover:bg-teal-50/40 shadow-2xs'
+                                  ? 'bg-slate-100 border-[#E2E8F0] text-slate-400 line-through hover:bg-slate-200'
+                                  : 'bg-white border-[#CBD5E1] text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] shadow-2xs'
                               }`}
                             >
                               {ax}°
@@ -665,7 +666,7 @@ export default function OnlineStockPage() {
                   {/* SECTION 4: ADD POWER (FOR MULTIFOCAL) */}
                   {isMultifocal && (
                     <div>
-                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-stone-500 mb-2">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-600 mb-2">
                         Add Power — Multifocal / Presbyopia
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -675,10 +676,10 @@ export default function OnlineStockPage() {
                             <button
                               key={add}
                               onClick={() => toggleAdd(add)}
-                              className={`min-w-[68px] min-h-[38px] sm:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition cursor-pointer border ${
+                              className={`min-w-[68px] min-h-[38px] sm:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition cursor-pointer border ${
                                 isOos
-                                  ? 'bg-stone-100 border-stone-200 text-stone-400 line-through hover:bg-stone-200'
-                                  : 'bg-white border-stone-300 text-stone-900 hover:border-teal-600 hover:bg-teal-50/40 shadow-2xs'
+                                  ? 'bg-slate-100 border-[#E2E8F0] text-slate-400 line-through hover:bg-slate-200'
+                                  : 'bg-white border-[#CBD5E1] text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] shadow-2xs'
                               }`}
                             >
                               {add}
@@ -691,7 +692,7 @@ export default function OnlineStockPage() {
                 </div>
               </>
             ) : (
-              <div className="h-full flex items-center justify-center text-stone-400 text-xs">
+              <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                 Select a product from the list to configure availability.
               </div>
             )}

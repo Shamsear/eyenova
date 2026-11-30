@@ -31,34 +31,37 @@ export function Pagination({
 
   return (
     <div
-      className={`flex items-center justify-between px-3 py-2 bg-white border-t border-stone-200 text-xs select-none min-w-0 ${className}`}
+      className={`flex items-center justify-between px-3.5 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] text-xs select-none min-w-0 ${className}`}
     >
-      {/* Left: Range and Item Count Summary */}
-      <div className="text-[11px] font-mono text-stone-500 truncate whitespace-nowrap">
+      {/* Left: Range and Item Count */}
+      <div className="text-[11px] font-mono text-slate-500 truncate whitespace-nowrap">
         {totalItems > 0 ? (
           <>
-            Showing <span className="font-medium text-stone-800 tabular-nums">{startItem}–{endItem}</span> of{' '}
-            <span className="font-medium text-stone-800 tabular-nums">{totalItems}</span>
+            Showing{' '}
+            <span className="font-semibold text-[#0B1220] tabular-nums">
+              {startItem}–{endItem}
+            </span>{' '}
+            of <span className="font-semibold text-[#0B1220] tabular-nums">{totalItems}</span>
           </>
         ) : (
           <span>0 items</span>
         )}
       </div>
 
-      {/* Center: Rows per page selector (Desktop) */}
+      {/* Center: Rows per page */}
       {onPageSizeChange && (
-        <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-stone-500 whitespace-nowrap">
+        <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 whitespace-nowrap">
           <span>Rows:</span>
-          <div className="flex items-center border border-stone-200 rounded overflow-hidden">
+          <div className="flex items-center border border-[#E2E8F0] rounded-lg overflow-hidden bg-white">
             {pageSizeOptions.map((size) => (
               <button
                 key={size}
                 type="button"
                 onClick={() => onPageSizeChange(size)}
-                className={`px-1.5 py-0.5 font-mono text-[10px] transition cursor-pointer ${
+                className={`px-2 py-0.5 font-mono text-[10px] transition cursor-pointer ${
                   pageSize === size
-                    ? 'bg-stone-900 text-white font-medium'
-                    : 'bg-stone-50 hover:bg-stone-100 text-stone-600'
+                    ? 'bg-[#0B1220] text-white font-semibold'
+                    : 'bg-white hover:bg-slate-100 text-slate-600'
                 }`}
               >
                 {size}
@@ -68,14 +71,14 @@ export function Pagination({
         </div>
       )}
 
-      {/* Right: Page Navigation Controls */}
+      {/* Right: Navigation Controls */}
       <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => onPageChange(1)}
           disabled={!canPrev}
           title="First Page"
-          className="hidden sm:flex p-1 rounded hover:bg-stone-100 text-stone-500 hover:text-stone-900 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+          className="hidden sm:flex p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-[#0B1220] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
         >
           <ChevronsLeft size={13} />
         </button>
@@ -84,15 +87,15 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={!canPrev}
-          className="px-2 py-0.5 rounded border border-stone-200 hover:bg-stone-100 text-stone-700 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-0.5 text-[11px] cursor-pointer"
+          className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-0.5 text-[11px] font-medium cursor-pointer"
         >
           <ChevronLeft size={12} />
           <span className="hidden sm:inline">Prev</span>
         </button>
 
-        <div className="px-2 py-0.5 text-[11px] font-mono text-stone-700 whitespace-nowrap">
-          <span className="font-medium text-stone-900 tabular-nums">{currentPage}</span>
-          <span className="text-stone-400"> / </span>
+        <div className="px-2.5 py-1 text-[11px] font-mono text-slate-600 whitespace-nowrap">
+          <span className="font-semibold text-[#0B1220] tabular-nums">{currentPage}</span>
+          <span className="text-slate-400"> / </span>
           <span className="tabular-nums">{totalPages}</span>
         </div>
 
@@ -100,7 +103,7 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={!canNext}
-          className="px-2 py-0.5 rounded border border-stone-200 hover:bg-stone-100 text-stone-700 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-0.5 text-[11px] cursor-pointer"
+          className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-0.5 text-[11px] font-medium cursor-pointer"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight size={12} />
@@ -111,7 +114,7 @@ export function Pagination({
           onClick={() => onPageChange(totalPages)}
           disabled={!canNext}
           title="Last Page"
-          className="hidden sm:flex p-1 rounded hover:bg-stone-100 text-stone-500 hover:text-stone-900 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+          className="hidden sm:flex p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-[#0B1220] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
         >
           <ChevronsRight size={13} />
         </button>

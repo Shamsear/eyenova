@@ -229,7 +229,7 @@ export default function OnlineOrdersPage() {
       key: 'orderNumber',
       header: 'Order #',
       render: (o) => (
-        <span className="font-mono font-medium text-stone-900 truncate block">
+        <span className="font-mono font-semibold text-[#0B1220] truncate block">
           {o.orderNumber}
         </span>
       ),
@@ -239,7 +239,7 @@ export default function OnlineOrdersPage() {
       header: 'Platform',
       priority: 'standard',
       render: (o) => (
-        <span className="font-mono text-[10px] text-stone-600 uppercase px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200">
+        <span className="font-mono text-[10px] text-slate-600 uppercase px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
           {o.orderSource}
         </span>
       ),
@@ -249,8 +249,8 @@ export default function OnlineOrdersPage() {
       header: 'Customer',
       render: (o) => (
         <div className="truncate">
-          <span className="font-medium text-stone-800 truncate block leading-tight">{o.customerName}</span>
-          <span className="text-[10px] text-stone-400 font-mono truncate block leading-tight">
+          <span className="font-medium text-[#0B1220] truncate block leading-tight">{o.customerName}</span>
+          <span className="text-[10px] text-slate-400 font-mono truncate block leading-tight">
             {o.customerPhone}
           </span>
         </div>
@@ -261,7 +261,7 @@ export default function OnlineOrdersPage() {
       header: 'Date & Time',
       priority: 'standard',
       render: (o) => (
-        <span className="font-mono text-[11px] text-stone-500 truncate block">
+        <span className="font-mono text-[11px] text-slate-500 truncate block">
           {formatQatarDateTime(o.createdAt)}
         </span>
       ),
@@ -271,7 +271,7 @@ export default function OnlineOrdersPage() {
       header: 'Total',
       align: 'right',
       render: (o) => (
-        <span className="font-mono font-medium text-stone-900 tabular-nums truncate block">
+        <span className="font-mono font-semibold text-[#0B1220] tabular-nums truncate block">
           {formatQar(o.totalQar)}
         </span>
       ),
@@ -313,7 +313,7 @@ export default function OnlineOrdersPage() {
               setDispatchMessage('');
               setSelectedOrder(o);
             }}
-            className="w-8 h-8 inline-flex items-center justify-center text-stone-500 hover:text-teal-700 hover:bg-teal-50 rounded-md transition cursor-pointer"
+            className="w-8 h-8 inline-flex items-center justify-center text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EFF6FF] rounded-md transition cursor-pointer"
             title="Fulfill / inspect order"
           >
             <Eye size={14} />
@@ -335,11 +335,11 @@ export default function OnlineOrdersPage() {
       title="Online Orders & Store Fulfillment"
       subtitle="E-Commerce, WhatsApp, Snoonu & Talabat Dispatch"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-2.5 overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* KPI Summary Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
           <KpiCard label="Needs Dispatch" value={kpis.needsDispatch} tone="amber" />
-          <KpiCard label="Out for Delivery" value={kpis.inDelivery} tone="teal" />
+          <KpiCard label="Out for Delivery" value={kpis.inDelivery} tone="cobalt" />
           <KpiCard label="Awaiting Stock" value={kpis.awaitingStock} tone="rose" />
           <KpiCard label="Unpaid COD" value={kpis.unpaidCod} tone="amber" />
           <KpiCard label="Delivered" value={kpis.delivered} tone="emerald" />
@@ -362,7 +362,7 @@ export default function OnlineOrdersPage() {
         />
 
         {/* Fulfillment Status Filter Strip */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] shrink-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
           {FULFILLMENT_FILTERS.map((ff) => (
             <button
               key={ff.id}
@@ -370,8 +370,8 @@ export default function OnlineOrdersPage() {
               onClick={() => setFilterFulfillment(ff.id)}
               className={`h-7 px-2.5 rounded-lg border font-mono cursor-pointer shrink-0 transition ${
                 filterFulfillment === ff.id
-                  ? 'bg-teal-700 text-white border-teal-700'
-                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                  ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                  : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               {ff.label}
@@ -391,8 +391,8 @@ export default function OnlineOrdersPage() {
             (o) => o.customerPhone,
             (o) => o.orderSource,
           ]}
-          pageSize={10}
-          pageSizeOptions={[10, 25, 50, 100]}
+          pageSize={15}
+          pageSizeOptions={[15, 25, 50, 100]}
           onRowClick={(o) => {
             setDispatchError('');
             setDispatchMessage('');
@@ -400,23 +400,23 @@ export default function OnlineOrdersPage() {
           }}
           renderCard={(o) => (
             <>
-              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
-                <span className="font-mono font-medium text-xs text-stone-900 truncate">
+              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-[#E2E8F0]">
+                <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
                   {o.orderNumber}
                 </span>
-                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 border border-stone-200 shrink-0">
+                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] shrink-0">
                   {o.orderSource}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-stone-600 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 min-w-0">
                 <span className="truncate">{o.customerName}</span>
-                <span className="font-mono text-[10px] text-stone-400 shrink-0">
+                <span className="font-mono text-[10px] text-slate-400 shrink-0">
                   {formatQatarDateTime(o.createdAt)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-100 text-xs">
+              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0] text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono font-medium text-stone-900 tabular-nums">
+                  <span className="font-mono font-semibold text-[#0B1220] tabular-nums">
                     {formatQar(o.totalQar)}
                   </span>
                   <StatusIndicator
@@ -430,7 +430,7 @@ export default function OnlineOrdersPage() {
                     e.stopPropagation();
                     setSelectedOrder(o);
                   }}
-                  className="min-h-[36px] px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-mono text-[11px] font-medium cursor-pointer transition shrink-0"
+                  className="min-h-[36px] px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-mono text-[11px] font-semibold cursor-pointer transition shrink-0"
                 >
                   Inspect
                 </button>
@@ -466,7 +466,7 @@ export default function OnlineOrdersPage() {
                 <button
                   type="button"
                   onClick={() => downloadDeliveryNotePdf(selectedOrder)}
-                  className="min-h-[38px] px-2.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <FileText size={13} /> A4 Delivery
                 </button>
@@ -506,7 +506,7 @@ export default function OnlineOrdersPage() {
                       })),
                     })
                   }
-                  className="min-h-[38px] px-2.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <Download size={13} /> 80mm
                 </button>
@@ -555,7 +555,7 @@ export default function OnlineOrdersPage() {
                     type="button"
                     onClick={() => runFulfillmentAction('DISPATCH')}
                     disabled={dispatching}
-                    className="min-h-[40px] px-3 rounded-lg border border-teal-700 text-teal-800 hover:bg-teal-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] px-3 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition"
                   >
                     {dispatching ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                     Dispatch
@@ -564,7 +564,7 @@ export default function OnlineOrdersPage() {
                     type="button"
                     onClick={() => runFulfillmentAction('DELIVER')}
                     disabled={dispatching}
-                    className="min-h-[40px] px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition"
                   >
                     <Truck size={13} /> Mark Delivered
                   </button>
@@ -588,38 +588,38 @@ export default function OnlineOrdersPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5 p-3 bg-stone-50 rounded-lg border border-stone-200 text-[11px]">
+            <div className="grid grid-cols-2 gap-2.5 p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] text-[11px]">
               <div>
-                <span className="text-stone-400 font-mono text-[9px] uppercase block">Platform &amp; Customer</span>
-                <span className="font-medium text-stone-900 truncate block mt-0.5">{selectedOrder.orderSource}</span>
-                <span className="text-stone-700 truncate block">{selectedOrder.customerName}</span>
-                <span className="text-stone-500 font-mono">{selectedOrder.customerPhone}</span>
+                <span className="text-slate-400 font-mono text-[9px] uppercase block">Platform &amp; Customer</span>
+                <span className="font-semibold text-[#0B1220] truncate block mt-0.5">{selectedOrder.orderSource}</span>
+                <span className="text-slate-700 truncate block">{selectedOrder.customerName}</span>
+                <span className="text-slate-500 font-mono">{selectedOrder.customerPhone}</span>
               </div>
               <div>
-                <span className="text-stone-400 font-mono text-[9px] uppercase block">Payment &amp; Total</span>
-                <span className="font-medium text-stone-900 truncate block mt-0.5">
+                <span className="text-slate-400 font-mono text-[9px] uppercase block">Payment &amp; Total</span>
+                <span className="font-semibold text-[#0B1220] truncate block mt-0.5">
                   {selectedOrder.paymentMethod} ({selectedOrder.paymentStatus})
                 </span>
-                <span className="font-mono font-semibold text-teal-800 tabular-nums block text-sm mt-0.5">
+                <span className="font-mono font-bold text-[#1D4ED8] tabular-nums block text-sm mt-0.5">
                   {formatQar(selectedOrder.totalQar)}
                 </span>
               </div>
             </div>
 
-            <div className="border border-stone-200 rounded-lg overflow-hidden overflow-x-auto">
+            <div className="border border-[#E2E8F0] rounded-lg overflow-hidden overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-stone-50 border-b border-stone-200 font-mono text-[10px] text-stone-500 uppercase">
+                <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] font-mono text-[10px] text-slate-500 uppercase">
                   <tr>
                     <th className="p-2.5">Item &amp; Specs</th>
                     <th className="p-2.5 text-center">Qty</th>
                     <th className="p-2.5 text-right">Total</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-[#E2E8F0]">
                   {(selectedOrder.items || []).map((it) => (
                     <tr key={it.id} className="h-9">
                       <td className="p-2.5">
-                        <div className="font-medium text-stone-800 flex items-center gap-1.5">
+                        <div className="font-medium text-[#0B1220] flex items-center gap-1.5">
                           <span>{it.productTitle}</span>
                           {it.isBackorder && (
                             <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-rose-100 text-rose-700">
@@ -627,10 +627,10 @@ export default function OnlineOrdersPage() {
                             </span>
                           )}
                         </div>
-                        {it.specs && <div className="text-[10px] font-mono text-stone-500">{it.specs}</div>}
+                        {it.specs && <div className="text-[10px] font-mono text-slate-500">{it.specs}</div>}
                       </td>
                       <td className="p-2.5 text-center font-mono tabular-nums">{it.quantity}</td>
-                      <td className="p-2.5 text-right font-mono tabular-nums">{formatQar(it.total)}</td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-[#0B1220] tabular-nums">{formatQar(it.total)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -640,13 +640,13 @@ export default function OnlineOrdersPage() {
             {!isSelectedDone && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
                     Courier Preset
                   </label>
                   <select
                     value={courierPreset}
                     onChange={(e) => setCourierPreset(e.target.value)}
-                    className="w-full h-9 px-2.5 bg-stone-50 border border-stone-200 rounded-lg text-xs"
+                    className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                   >
                     {COURIER_PRESETS.map((c) => (
                       <option key={c} value={c}>
@@ -656,7 +656,7 @@ export default function OnlineOrdersPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
                     AWB / Rider Tracking #
                   </label>
                   <input
@@ -664,7 +664,7 @@ export default function OnlineOrdersPage() {
                     value={dispatchTracking}
                     onChange={(e) => setDispatchTracking(e.target.value)}
                     placeholder="e.g. RIDER-8821"
-                    className="w-full h-9 px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono text-xs focus:bg-white focus:border-teal-600 focus:outline-none"
+                    className="w-full h-9 px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </div>
               </div>

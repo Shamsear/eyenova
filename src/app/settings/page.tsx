@@ -411,17 +411,17 @@ export default function SettingsPage() {
       title="System Settings & Store Profile"
       subtitle="Company identity, AI & SMTP executive reports, and Shopify live inventory reconciliation"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 gap-3 sm:gap-4 overflow-y-auto bg-stone-100/60">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* Top Action & Navigation Header */}
-        <div className="bg-white border border-stone-200 rounded-lg px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0 min-w-0">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-2xs min-w-0">
           <div className="flex items-center flex-wrap gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab('PROFILE')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+              className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                 activeTab === 'PROFILE'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? 'bg-[#0B1220] text-white shadow-xs'
+                  : 'bg-[#F8FAFC] text-slate-700 hover:bg-slate-200/70 border border-[#E2E8F0]'
               }`}
             >
               <Building size={13} />
@@ -430,10 +430,10 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('AI_SMTP')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+              className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                 activeTab === 'AI_SMTP'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? 'bg-[#0B1220] text-white shadow-xs'
+                  : 'bg-[#F8FAFC] text-slate-700 hover:bg-slate-200/70 border border-[#E2E8F0]'
               }`}
             >
               <Mail size={13} />
@@ -442,10 +442,10 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('SHOPIFY_AUDIT')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+              className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                 activeTab === 'SHOPIFY_AUDIT'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? 'bg-[#0B1220] text-white shadow-xs'
+                  : 'bg-[#F8FAFC] text-slate-700 hover:bg-slate-200/70 border border-[#E2E8F0]'
               }`}
             >
               <RefreshCw size={13} />
@@ -464,7 +464,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={loadSettings}
                 disabled={loading || saving}
-                className="flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-lg transition border border-stone-200 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-[#F8FAFC] hover:bg-slate-100 hover:text-[#0B1220] rounded-lg transition border border-[#E2E8F0] cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw size={12} className={loading ? 'animate-spin' : ''} />
                 <span>Reload</span>
@@ -474,7 +474,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => handleSave()}
                 disabled={saving}
-                className="min-h-[36px] px-4 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs min-w-[130px]"
+                className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1D4ED8] text-white text-xs font-bold hover:bg-[#1E40AF] transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs min-w-[130px]"
               >
                 {saving ? (
                   <>
@@ -519,22 +519,22 @@ export default function SettingsPage() {
         {/* TAB 1: Company Legal Profile & Hardware */}
         {activeTab === 'PROFILE' && (
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Building size={14} className="text-teal-700 shrink-0" />
-                  <h3 className="font-semibold text-xs text-stone-900 truncate">
+                  <Building size={14} className="text-[#1D4ED8] shrink-0" />
+                  <h3 className="font-bold text-xs text-[#0B1220] truncate">
                     Company Legal Registration &amp; Receipt Header
                   </h3>
                 </div>
-                <span className="text-[10px] font-mono font-medium text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
+                <span className="text-[10px] font-mono font-bold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
                   MOCI Registered
                 </span>
               </div>
 
               <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Company Name (English)
                   </label>
                   <input
@@ -542,12 +542,12 @@ export default function SettingsPage() {
                     value={company.nameEn}
                     onChange={(e) => setCompany({ ...company, nameEn: e.target.value })}
                     placeholder="EyeNova Optical Trading"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Company Name (Arabic)
                   </label>
                   <input
@@ -555,34 +555,34 @@ export default function SettingsPage() {
                     value={company.nameAr}
                     onChange={(e) => setCompany({ ...company, nameAr: e.target.value })}
                     placeholder="آي نوفا للتجارة البصرية"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs text-stone-900 text-right focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] text-right focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Qatar CR Number</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Qatar CR Number</label>
                   <input
                     type="text"
                     value={company.crNumber}
                     onChange={(e) => setCompany({ ...company, crNumber: e.target.value })}
                     placeholder="e.g. 182940"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs font-mono text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Website</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Website</label>
                   <input
                     type="text"
                     value={company.website}
                     onChange={(e) => setCompany({ ...company, website: e.target.value })}
                     placeholder="eyenova.com.qa"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs font-mono text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Store Address (English)
                   </label>
                   <input
@@ -590,34 +590,34 @@ export default function SettingsPage() {
                     value={company.addressEn}
                     onChange={(e) => setCompany({ ...company, addressEn: e.target.value })}
                     placeholder="02 Mall, 79 Street 773, Al Kheesa, Doha, Qatar"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Official Phone</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Official Phone</label>
                   <input
                     type="text"
                     value={company.phone}
                     onChange={(e) => setCompany({ ...company, phone: e.target.value })}
                     placeholder="+974 6633 7371"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs font-mono text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Official Email</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Official Email</label>
                   <input
                     type="email"
                     value={company.email}
                     onChange={(e) => setCompany({ ...company, email: e.target.value })}
                     placeholder="info@eyenova.qa"
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Receipt &amp; Invoice Footer Note
                   </label>
                   <input
@@ -625,65 +625,65 @@ export default function SettingsPage() {
                     value={company.invoiceFooter}
                     onChange={(e) => setCompany({ ...company, invoiceFooter: e.target.value })}
                     placeholder="Thank you for choosing EyeNova Optical Trading · Exchanges within 7 days with original box."
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg text-[16px] sm:text-xs text-stone-900 focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
               </div>
             </div>
 
             {/* POS Hardware & Protocols Configuration */}
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Printer size={14} className="text-teal-700 shrink-0" />
-                  <h3 className="font-semibold text-xs text-stone-900 truncate">
+                  <Printer size={14} className="text-[#1D4ED8] shrink-0" />
+                  <h3 className="font-bold text-xs text-[#0B1220] truncate">
                     POS Hardware &amp; Thermal Roll Configuration
                   </h3>
                 </div>
-                <span className="text-[10px] font-mono font-medium text-stone-600 bg-stone-100 border border-stone-200 px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
+                <span className="text-[10px] font-mono font-semibold text-slate-600 bg-slate-100 border border-[#E2E8F0] px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
                   Hardware
                 </span>
               </div>
 
               <div className="p-4 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-stone-50 border border-stone-200 gap-2">
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] gap-2">
                   <div className="min-w-0 flex-1">
-                    <span className="font-medium text-stone-900 block">
+                    <span className="font-semibold text-[#0B1220] block">
                       Thermal Receipt Roll Format
                     </span>
-                    <span className="text-[11px] text-stone-500 block font-mono">
+                    <span className="text-[11px] text-slate-500 block font-mono">
                       ESC/POS 80mm continuous thermal paper (264px viewport)
                     </span>
                   </div>
-                  <span className="bg-stone-100 text-stone-800 border border-stone-200 text-[10px] font-mono px-2 py-0.5 rounded uppercase shrink-0">
+                  <span className="bg-white text-[#0B1220] border border-[#E2E8F0] text-[10px] font-mono font-semibold px-2 py-0.5 rounded uppercase shrink-0">
                     80mm Active
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-stone-50 border border-stone-200 gap-2">
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] gap-2">
                   <div className="min-w-0 flex-1">
-                    <span className="font-medium text-stone-900 block">
+                    <span className="font-semibold text-[#0B1220] block">
                       A4 Tax Invoice, Rx Card &amp; RTV Debit Note PDFs
                     </span>
-                    <span className="text-[11px] text-stone-500 block font-mono">
+                    <span className="text-[11px] text-slate-500 block font-mono">
                       Vector jsPDF generation with bilingual QR code, CR/VAT &amp; Optical Rx card
                     </span>
                   </div>
-                  <span className="bg-stone-100 text-stone-800 border border-stone-200 text-[10px] font-mono px-2 py-0.5 rounded uppercase shrink-0">
+                  <span className="bg-white text-[#0B1220] border border-[#E2E8F0] text-[10px] font-mono font-semibold px-2 py-0.5 rounded uppercase shrink-0">
                     PDF Enabled
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-stone-50 border border-stone-200 gap-2">
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] gap-2">
                   <div className="min-w-0 flex-1">
-                    <span className="font-medium text-stone-900 block">
+                    <span className="font-semibold text-[#0B1220] block">
                       ECR Bank Card Terminal Mode
                     </span>
-                    <span className="text-[11px] text-stone-500 block font-mono">
+                    <span className="text-[11px] text-slate-500 block font-mono">
                       One-click terminal confirmation with auth code (QNB, CBQ, Doha Bank, PAX)
                     </span>
                   </div>
-                  <span className="bg-teal-700 text-white text-[10px] font-mono px-2 py-0.5 rounded uppercase shrink-0">
+                  <span className="bg-[#1D4ED8] text-white text-[10px] font-mono font-semibold px-2 py-0.5 rounded uppercase shrink-0">
                     1-Click Active
                   </span>
                 </div>
@@ -696,11 +696,11 @@ export default function SettingsPage() {
         {activeTab === 'AI_SMTP' && (
           <div className="space-y-4">
             {/* Gemini AI Advisor Card */}
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Bot size={14} className="text-teal-700" />
-                  <h3 className="font-semibold text-xs text-stone-900">
+                  <Bot size={14} className="text-[#1D4ED8]" />
+                  <h3 className="font-bold text-xs text-[#0B1220]">
                     Gemini AI Commercial Advisor &amp; Invoice OCR Configuration
                   </h3>
                 </div>
@@ -708,7 +708,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleTestAi}
                   disabled={testingAi}
-                  className="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
                 >
                   {testingAi ? <Loader2 size={12} className="animate-spin" /> : <Bot size={12} />}
                   <span>Test AI Connection</span>
@@ -716,7 +716,7 @@ export default function SettingsPage() {
               </div>
               <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Gemini API Key</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Gemini API Key</label>
                   <input
                     type="password"
                     value={systemSettings.geminiApiKey}
@@ -724,17 +724,17 @@ export default function SettingsPage() {
                       setSystemSettings({ ...systemSettings, geminiApiKey: e.target.value })
                     }
                     placeholder="AIzaSy..."
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">AI Model Name</label>
+                  <label className="block text-slate-700 font-semibold mb-1">AI Model Name</label>
                   <select
                     value={systemSettings.aiModelName}
                     onChange={(e) =>
                       setSystemSettings({ ...systemSettings, aiModelName: e.target.value })
                     }
-                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                   >
                     <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
                     <option value="gemini-flash-latest">gemini-flash-latest</option>
@@ -757,11 +757,11 @@ export default function SettingsPage() {
             </div>
 
             {/* SMTP & Executive Email Reports Card */}
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Mail size={14} className="text-teal-700" />
-                  <h3 className="font-semibold text-xs text-stone-900">
+                  <Mail size={14} className="text-[#1D4ED8]" />
+                  <h3 className="font-bold text-xs text-[#0B1220]">
                     SMTP Server &amp; Executive Email Reports
                   </h3>
                 </div>
@@ -770,7 +770,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => dispatchEmailAction('TEST')}
                     disabled={testingEmail || sendingReportNow}
-                    className="px-3 py-1 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-100 text-[#0B1220] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {testingEmail ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
                     <span>Send Test Email</span>
@@ -779,7 +779,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => dispatchEmailAction('SEND_REPORT')}
                     disabled={testingEmail || sendingReportNow}
-                    className="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {sendingReportNow ? (
                       <Loader2 size={12} className="animate-spin" />
@@ -793,7 +793,7 @@ export default function SettingsPage() {
 
               <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">SMTP Host</label>
+                  <label className="block text-slate-700 font-semibold mb-1">SMTP Host</label>
                   <input
                     type="text"
                     value={systemSettings.smtpHost}
@@ -801,11 +801,11 @@ export default function SettingsPage() {
                       setSystemSettings({ ...systemSettings, smtpHost: e.target.value })
                     }
                     placeholder="smtp.zoho.com"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">SMTP Port</label>
+                  <label className="block text-slate-700 font-semibold mb-1">SMTP Port</label>
                   <input
                     type="number"
                     value={systemSettings.smtpPort}
@@ -813,11 +813,11 @@ export default function SettingsPage() {
                       setSystemSettings({ ...systemSettings, smtpPort: e.target.value })
                     }
                     placeholder="587"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div className="flex items-end pb-2">
-                  <label className="inline-flex items-center gap-2 text-stone-700 font-medium cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
                     <input
                       type="checkbox"
                       checked={systemSettings.smtpSsl === 'true'}
@@ -827,14 +827,14 @@ export default function SettingsPage() {
                           smtpSsl: e.target.checked ? 'true' : 'false',
                         })
                       }
-                      className="rounded border-stone-300"
+                      className="rounded border-[#E2E8F0] accent-[#1D4ED8]"
                     />
                     <span>Enable SSL / TLS Encryption</span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">SMTP Username</label>
+                  <label className="block text-slate-700 font-semibold mb-1">SMTP Username</label>
                   <input
                     type="text"
                     value={systemSettings.smtpUser}
@@ -842,11 +842,11 @@ export default function SettingsPage() {
                       setSystemSettings({ ...systemSettings, smtpUser: e.target.value })
                     }
                     placeholder="admin@eyenova.com.qa"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">SMTP Password</label>
+                  <label className="block text-slate-700 font-semibold mb-1">SMTP Password</label>
                   <input
                     type="password"
                     value={systemSettings.smtpPass}
@@ -854,11 +854,11 @@ export default function SettingsPage() {
                       setSystemSettings({ ...systemSettings, smtpPass: e.target.value })
                     }
                     placeholder="App password"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">From Email</label>
+                  <label className="block text-slate-700 font-semibold mb-1">From Email</label>
                   <input
                     type="email"
                     value={systemSettings.smtpFrom}
@@ -866,12 +866,12 @@ export default function SettingsPage() {
                       setSystemSettings({ ...systemSettings, smtpFrom: e.target.value })
                     }
                     placeholder="admin@eyenova.com.qa"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Executive Report Recipients (comma-separated)
                   </label>
                   <input
@@ -884,11 +884,11 @@ export default function SettingsPage() {
                       })
                     }
                     placeholder="admin@eyenova.com.qa"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Daily Schedule Time (Qatar)
                   </label>
                   <input
@@ -901,12 +901,12 @@ export default function SettingsPage() {
                       })
                     }
                     placeholder="23:00"
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
 
                 <div className="md:col-span-3 flex flex-wrap gap-4 pt-1">
-                  <label className="inline-flex items-center gap-2 text-stone-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={systemSettings.enableDailyEmailReport === 'true'}
@@ -916,10 +916,11 @@ export default function SettingsPage() {
                           enableDailyEmailReport: e.target.checked ? 'true' : 'false',
                         })
                       }
+                      className="accent-[#1D4ED8]"
                     />
                     <span>Enable Daily EOD Report</span>
                   </label>
-                  <label className="inline-flex items-center gap-2 text-stone-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={systemSettings.enableWeeklyEmailReport === 'true'}
@@ -929,10 +930,11 @@ export default function SettingsPage() {
                           enableWeeklyEmailReport: e.target.checked ? 'true' : 'false',
                         })
                       }
+                      className="accent-[#1D4ED8]"
                     />
                     <span>Enable Weekly Report (Friday)</span>
                   </label>
-                  <label className="inline-flex items-center gap-2 text-stone-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={systemSettings.enableMonthlyEmailReport === 'true'}
@@ -942,6 +944,7 @@ export default function SettingsPage() {
                           enableMonthlyEmailReport: e.target.checked ? 'true' : 'false',
                         })
                       }
+                      className="accent-[#1D4ED8]"
                     />
                     <span>Enable Monthly Closing Report</span>
                   </label>
@@ -962,16 +965,16 @@ export default function SettingsPage() {
             </div>
 
             {/* Operational Security & Channel Commission Defaults */}
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center gap-2">
-                <Sliders size={14} className="text-teal-700" />
-                <h3 className="font-semibold text-xs text-stone-900">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2">
+                <Sliders size={14} className="text-[#1D4ED8]" />
+                <h3 className="font-bold text-xs text-[#0B1220]">
                   Security Auto-Lock &amp; Aggregator Commission Defaults
                 </h3>
               </div>
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Station Auto-Lock
                   </label>
                   <select
@@ -979,7 +982,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setSystemSettings({ ...systemSettings, autoLockMinutes: e.target.value })
                     }
-                    className="w-full min-h-[38px] px-2.5 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-2.5 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   >
                     <option value="0">Never Lock</option>
                     <option value="5">5 Minutes</option>
@@ -991,7 +994,7 @@ export default function SettingsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Talabat Comm %</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Talabat Comm %</label>
                   <input
                     type="number"
                     step="0.5"
@@ -1002,11 +1005,11 @@ export default function SettingsPage() {
                         talabatCommissionPercent: e.target.value,
                       })
                     }
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Snoonu Comm %</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Snoonu Comm %</label>
                   <input
                     type="number"
                     step="0.5"
@@ -1017,11 +1020,11 @@ export default function SettingsPage() {
                         snoonuCommissionPercent: e.target.value,
                       })
                     }
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">Rafeeq Comm %</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Rafeeq Comm %</label>
                   <input
                     type="number"
                     step="0.5"
@@ -1032,11 +1035,11 @@ export default function SettingsPage() {
                         rafeeqCommissionPercent: e.target.value,
                       })
                     }
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
-                  <label className="block text-stone-700 font-medium mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     Default Delivery Fee
                   </label>
                   <input
@@ -1049,7 +1052,7 @@ export default function SettingsPage() {
                         defaultDeliveryFeeQar: e.target.value,
                       })
                     }
-                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-xs"
+                    className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
               </div>
@@ -1061,7 +1064,7 @@ export default function SettingsPage() {
         {activeTab === 'SHOPIFY_AUDIT' && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <KpiCard label="Audited Products" value={auditKpis.total} icon={<RefreshCw size={15} />} />
+              <KpiCard label="Audited Products" value={auditKpis.total} tone="cobalt" icon={<RefreshCw size={15} />} />
               <KpiCard label="Matched" value={auditKpis.match} tone="emerald" icon={<ShieldCheck size={15} />} />
               <KpiCard
                 label="Stock Mismatches"
@@ -1077,13 +1080,13 @@ export default function SettingsPage() {
               />
             </div>
 
-            <div className="bg-white rounded-xl border border-stone-200 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={runShopifyAudit}
                   disabled={scanningAudit}
-                  className="min-h-[36px] px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="min-h-[36px] px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
                 >
                   {scanningAudit ? (
                     <Loader2 size={13} className="animate-spin" />
@@ -1106,7 +1109,7 @@ export default function SettingsPage() {
                       )
                     }
                     disabled={syncingAudit}
-                    className="min-h-[36px] px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="min-h-[36px] px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {syncingAudit ? (
                       <Loader2 size={13} className="animate-spin" />
@@ -1121,7 +1124,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={exportAuditCsv}
-                    className="min-h-[36px] px-3 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[36px] px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-[#0B1220] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download size={13} />
                     <span>Export CSV</span>
@@ -1135,17 +1138,17 @@ export default function SettingsPage() {
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
                   placeholder="Filter title, SKU, brand..."
-                  className="min-h-[34px] px-3 py-1 bg-stone-50 border border-stone-200 rounded-lg text-xs"
+                  className="min-h-[34px] px-3 py-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs text-[#0B1220] placeholder:text-slate-400 focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
                 />
                 {(['ALL', 'MISMATCHES', 'MATCH', 'UNLINKED'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setAuditFilter(f)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-mono cursor-pointer border ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold cursor-pointer border transition ${
                       auditFilter === f
-                        ? 'bg-stone-900 text-white border-stone-900'
-                        : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                        ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                        : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                     }`}
                   >
                     {f}
@@ -1166,9 +1169,9 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
               {discrepancies.length === 0 ? (
-                <div className="p-10 text-center text-xs text-stone-500">
+                <div className="p-10 text-center text-xs text-slate-500">
                   Click <b>Run Live Shopify Audit</b> above to compare your active database batches
                   against live Shopify storefront variant quantities.
                 </div>
@@ -1176,7 +1179,7 @@ export default function SettingsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-stone-50 border-b border-stone-200 text-[10px] font-mono uppercase text-stone-500">
+                      <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[10px] font-mono uppercase text-slate-600">
                         <th className="py-2.5 px-3">Product &amp; SKU</th>
                         <th className="py-2.5 px-3">Brand</th>
                         <th className="py-2.5 px-3 text-right">POS Stock</th>
@@ -1186,7 +1189,7 @@ export default function SettingsPage() {
                         <th className="py-2.5 px-3 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stone-100">
+                    <tbody className="divide-y divide-slate-100">
                       {filteredDiscrepancies.map((d) => {
                         const isMismatch =
                           d.status === 'MISMATCH_OVER' || d.status === 'MISMATCH_UNDER';
@@ -1197,26 +1200,26 @@ export default function SettingsPage() {
                               onClick={() =>
                                 setExpandedProductId(isExpanded ? null : d.productId)
                               }
-                              className="hover:bg-stone-50 cursor-pointer"
+                              className="hover:bg-[#EFF6FF]/65 cursor-pointer transition-colors"
                             >
                               <td className="py-2.5 px-3">
-                                <div className="font-semibold text-stone-900">{d.title}</div>
-                                <div className="text-[10px] font-mono text-stone-400">
+                                <div className="font-semibold text-[#0B1220]">{d.title}</div>
+                                <div className="text-[10px] font-mono text-slate-400">
                                   SKU: {d.sku}
                                   {d.variants.length > 0 ? ` · ${d.variants.length} variants` : ''}
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 text-stone-600">{d.brand || '—'}</td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-stone-900">
+                              <td className="py-2.5 px-3 text-slate-600">{d.brand || '—'}</td>
+                              <td className="py-2.5 px-3 text-right font-mono font-bold text-[#0B1220] tabular-nums">
                                 {d.supabaseStock}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono text-stone-700">
+                              <td className="py-2.5 px-3 text-right font-mono text-slate-700 tabular-nums">
                                 {d.shopifyStock}
                               </td>
                               <td
-                                className={`py-2.5 px-3 text-right font-mono font-bold ${
+                                className={`py-2.5 px-3 text-right font-mono font-bold tabular-nums ${
                                   d.difference === 0
-                                    ? 'text-stone-400'
+                                    ? 'text-slate-400'
                                     : d.difference > 0
                                     ? 'text-amber-700'
                                     : 'text-rose-700'
@@ -1246,7 +1249,7 @@ export default function SettingsPage() {
                                       e.stopPropagation();
                                       syncDiscrepancyItems([d]);
                                     }}
-                                    className="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-semibold cursor-pointer disabled:opacity-50"
+                                    className="px-2.5 py-1 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
                                   >
                                     {syncingProductId === d.productId ? 'Syncing...' : 'Sync POS → Shopify'}
                                   </button>
@@ -1254,7 +1257,7 @@ export default function SettingsPage() {
                               </td>
                             </tr>
                             {isExpanded && d.variants.length > 0 && (
-                              <tr className="bg-stone-50/70">
+                              <tr className="bg-[#F8FAFC]">
                                 <td colSpan={7} className="px-4 py-2.5">
                                   <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
                                     {d.variants.map((v) => (
@@ -1262,7 +1265,7 @@ export default function SettingsPage() {
                                         key={v.variantId}
                                         className={`px-2 py-1 rounded border font-mono text-[10px] flex items-center justify-between ${
                                           v.diff === 0
-                                            ? 'bg-white border-stone-200 text-stone-600'
+                                            ? 'bg-white border-[#E2E8F0] text-slate-600'
                                             : 'bg-rose-50 border-rose-200 text-rose-800 font-semibold'
                                         }`}
                                       >

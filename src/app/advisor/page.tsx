@@ -193,19 +193,19 @@ export default function AdvisorPage() {
       title="AI Commercial Advisor & Executive Intelligence"
       subtitle="Live Gemini retail briefing, financial margins, interactive Q&A copilot & stock mitigations"
     >
-      <div className="flex-1 min-h-0 p-3 sm:p-5 overflow-y-auto space-y-4 bg-stone-100/60 pb-8">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* Controls Toolbar */}
-        <div className="p-3 bg-white border border-stone-200 rounded-xl flex flex-wrap items-center justify-between gap-2.5">
+        <div className="p-3 bg-white border border-[#E2E8F0] rounded-xl shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {PERIODS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPreset(p.id)}
-                className={`min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                className={`min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition ${
                   preset === p.id
-                    ? 'bg-teal-700 text-white'
-                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                    ? 'bg-[#0B1220] text-white'
+                    : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                 }`}
               >
                 {p.label}
@@ -214,14 +214,14 @@ export default function AdvisorPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-stone-500 hidden sm:inline">
+            <span className="text-[11px] font-mono text-slate-500 hidden sm:inline">
               {data?.insights?.healthyStockCount || 0} Stable SKUs
             </span>
             <button
               type="button"
               onClick={handleEmailReport}
               disabled={emailing || !data}
-              className="min-h-[34px] px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[34px] px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 hover:bg-[#F8FAFC] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {emailing ? <Loader2 size={12} className="animate-spin" /> : <Mail size={12} />}
               <span>Email Executive Report</span>
@@ -230,7 +230,7 @@ export default function AdvisorPage() {
               type="button"
               onClick={loadAdvisor}
               disabled={loading}
-              className="min-h-[34px] px-3 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[34px] px-3 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
             >
               <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
               <span>Analyze Store Performance</span>
@@ -239,7 +239,7 @@ export default function AdvisorPage() {
         </div>
 
         {statusBanner && (
-          <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-xs font-mono">
+          <div className="p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] text-xs font-mono">
             {statusBanner}
           </div>
         )}
@@ -250,7 +250,7 @@ export default function AdvisorPage() {
             label={`Paid Revenue (${data?.rangeLabel || ''})`}
             value={formatQar(sum?.revenue || 0)}
             sublabel={`POS: ${formatQar(sum?.posRevenue || 0)} | Online: ${formatQar(sum?.onlineRevenue || 0)}`}
-            tone="teal"
+            tone="cobalt"
             icon={<Wallet size={15} />}
           />
           <KpiCard
@@ -279,47 +279,47 @@ export default function AdvisorPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Executive Briefing + Category Velocity */}
           <div className="space-y-4">
-            <div className="bg-white p-4 rounded-xl border border-stone-200 space-y-2.5">
-              <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                <div className="flex items-center gap-1.5 font-semibold text-xs text-stone-900">
-                  <Sparkles size={14} className="text-teal-700" />
+            <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-2xs space-y-2.5">
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                <div className="flex items-center gap-1.5 font-semibold text-xs text-[#0B1220]">
+                  <Sparkles size={14} className="text-[#1D4ED8]" />
                   <span>Executive Commercial Briefing</span>
                 </div>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
                   {data?.aiSource || 'LIVE'}
                 </span>
               </div>
               {loading ? (
-                <div className="py-10 flex items-center justify-center gap-2 text-xs text-stone-500 font-mono">
-                  <Loader2 size={14} className="animate-spin text-teal-700" />
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500 font-mono">
+                  <Loader2 size={14} className="animate-spin text-[#1D4ED8]" />
                   <span>Generating executive briefing...</span>
                 </div>
               ) : (
-                <div className="text-xs text-stone-700 whitespace-pre-line leading-relaxed">
+                <div className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">
                   {data?.aiBriefing || 'No insights available.'}
                 </div>
               )}
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-stone-200 space-y-2.5">
-              <h3 className="text-xs font-semibold text-stone-900 border-b border-stone-200 pb-1.5">
+            <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-2xs space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#0B1220] border-b border-[#E2E8F0] pb-1.5">
                 Category Margin Velocity
               </h3>
               <div className="space-y-2 text-xs">
                 {(data?.categoryBreakdown || []).length === 0 ? (
-                  <p className="text-stone-400 text-center py-4">No category sales in period.</p>
+                  <p className="text-slate-400 text-center py-4">No category sales in period.</p>
                 ) : (
                   data!.categoryBreakdown.map((c) => (
                     <div
                       key={c.category}
-                      className="flex items-center justify-between p-2 rounded-lg bg-stone-50 border border-stone-200"
+                      className="flex items-center justify-between p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]"
                     >
                       <div>
-                        <div className="font-semibold text-stone-900">{c.category}</div>
-                        <div className="text-[10px] font-mono text-stone-500">{c.units} pcs sold</div>
+                        <div className="font-semibold text-[#0B1220]">{c.category}</div>
+                        <div className="text-[10px] font-mono text-slate-500">{c.units} pcs sold</div>
                       </div>
                       <div className="text-right font-mono">
-                        <div className="font-bold text-stone-900">{formatQar(c.revenue)}</div>
+                        <div className="font-bold text-[#0B1220]">{formatQar(c.revenue)}</div>
                         <div className="text-[10px] text-emerald-700">
                           Profit: {formatQar(c.profit)} ({c.marginPercent.toFixed(1)}%)
                         </div>
@@ -332,14 +332,14 @@ export default function AdvisorPage() {
           </div>
 
           {/* Interactive Copilot Chat */}
-          <div className="bg-white p-4 rounded-xl border border-stone-200 flex flex-col justify-between min-h-[380px]">
+          <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-2xs flex flex-col justify-between min-h-[380px]">
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                <div className="flex items-center gap-1.5 font-semibold text-xs text-stone-900">
-                  <Bot size={15} className="text-teal-700" />
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                <div className="flex items-center gap-1.5 font-semibold text-xs text-[#0B1220]">
+                  <Bot size={15} className="text-[#1D4ED8]" />
                   <span>Ask EyeNova Retail Copilot</span>
                 </div>
-                <span className="text-[10px] font-mono text-stone-400">Live Context Attached</span>
+                <span className="text-[10px] font-mono text-slate-400">Live Context Attached</span>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -349,16 +349,16 @@ export default function AdvisorPage() {
                     type="button"
                     onClick={() => askCopilot(qa)}
                     disabled={asking}
-                    className="px-2 py-1 rounded-md bg-stone-100 hover:bg-teal-50 hover:text-teal-800 border border-stone-200 text-[11px] font-medium text-stone-700 cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] border border-[#E2E8F0] text-[11px] font-medium text-slate-700 cursor-pointer transition"
                   >
                     {qa}
                   </button>
                 ))}
               </div>
 
-              <div className="h-60 overflow-y-auto space-y-2 p-2.5 bg-stone-50 rounded-lg border border-stone-200 text-xs">
+              <div className="h-60 overflow-y-auto space-y-2 p-2.5 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] text-xs">
                 {chatHistory.length === 0 ? (
-                  <p className="text-stone-400 text-center py-12">
+                  <p className="text-slate-400 text-center py-12">
                     Ask a question about margins, AOV growth, supplier reorders, or expiring stock.
                   </p>
                 ) : (
@@ -367,8 +367,8 @@ export default function AdvisorPage() {
                       key={idx}
                       className={`p-2.5 rounded-lg whitespace-pre-line ${
                         m.role === 'USER'
-                          ? 'bg-teal-700 text-white ml-8'
-                          : 'bg-white border border-stone-200 text-stone-800 mr-6'
+                          ? 'bg-[#0B1220] text-white ml-8'
+                          : 'bg-white border border-[#E2E8F0] text-[#0B1220] mr-6'
                       }`}
                     >
                       <div className="text-[9.5px] font-mono opacity-75 mb-0.5">
@@ -393,12 +393,12 @@ export default function AdvisorPage() {
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask about sales velocity, margins, or inventory..."
-                className="flex-1 min-h-[38px] px-3 text-xs border border-stone-200 rounded-lg bg-stone-50 focus:bg-white focus:outline-none focus:border-teal-600"
+                className="flex-1 min-h-[38px] px-3 text-xs border border-[#E2E8F0] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
               <button
                 type="submit"
                 disabled={asking || !question.trim()}
-                className="min-h-[38px] px-3.5 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="min-h-[38px] px-3.5 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
               >
                 {asking ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                 <span>Ask</span>
@@ -409,22 +409,22 @@ export default function AdvisorPage() {
 
         {/* Bottom Alerts Row: Low Stock Reorder & FEFO Expiry */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-          <div className="bg-white p-3.5 rounded-xl border border-stone-200 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-stone-200">
-              <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs">
-                <TrendingUp size={14} className="text-teal-700" />
+          <div className="bg-white p-3.5 rounded-xl border border-[#E2E8F0] shadow-2xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <div className="flex items-center gap-1.5 text-[#0B1220] font-semibold text-xs">
+                <TrendingUp size={14} className="text-[#1D4ED8]" />
                 <span>Reorder Suggestions ({lowStockSuggestions.length})</span>
               </div>
               <Link
                 href="/purchases"
-                className="min-h-[30px] px-2.5 rounded-md bg-teal-50 border border-teal-200 text-xs font-mono font-semibold text-teal-800 hover:bg-teal-100 flex items-center gap-1 transition"
+                className="min-h-[30px] px-2.5 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-mono font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE] flex items-center gap-1 transition"
               >
                 <ShoppingCart size={12} />
                 <span>Create PO</span>
               </Link>
             </div>
             {lowStockSuggestions.length === 0 ? (
-              <p className="text-xs text-stone-400 py-3 text-center">
+              <p className="text-xs text-slate-400 py-3 text-center">
                 All catalog items have healthy stock levels.
               </p>
             ) : (
@@ -432,11 +432,11 @@ export default function AdvisorPage() {
                 {lowStockSuggestions.map((item) => (
                   <div
                     key={item.id}
-                    className="p-2.5 bg-stone-50 rounded-lg border border-stone-200 flex items-center justify-between gap-3 text-xs"
+                    className="p-2.5 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-medium text-stone-900 truncate">{item.title}</div>
-                      <div className="text-[10px] text-stone-500 font-mono truncate">
+                      <div className="font-medium text-[#0B1220] truncate">{item.title}</div>
+                      <div className="text-[10px] text-slate-500 font-mono truncate">
                         {item.brand} • SKU: {item.sku}
                       </div>
                     </div>
@@ -444,7 +444,7 @@ export default function AdvisorPage() {
                       <span className="font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[11px] block tabular-nums">
                         {item.stockQuantity} in stock
                       </span>
-                      <span className="text-[10px] text-teal-700 font-semibold mt-0.5 block tabular-nums">
+                      <span className="text-[10px] text-[#1D4ED8] font-semibold mt-0.5 block tabular-nums">
                         +{item.suggestedReorder} pcs
                       </span>
                     </div>
@@ -454,22 +454,22 @@ export default function AdvisorPage() {
             )}
           </div>
 
-          <div className="bg-white p-3.5 rounded-xl border border-stone-200 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-stone-200">
-              <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs">
+          <div className="bg-white p-3.5 rounded-xl border border-[#E2E8F0] shadow-2xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <div className="flex items-center gap-1.5 text-[#0B1220] font-semibold text-xs">
                 <AlertTriangle size={14} className="text-amber-600" />
                 <span>FEFO Expiry Mitigation ({expiringBatches.length})</span>
               </div>
               <Link
                 href="/batches"
-                className="min-h-[30px] px-2.5 rounded-md bg-stone-100 border border-stone-200 text-xs font-mono font-semibold text-stone-700 hover:bg-stone-200 flex items-center gap-1 transition"
+                className="min-h-[30px] px-2.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-mono font-semibold text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] flex items-center gap-1 transition"
               >
                 <PackageCheck size={12} />
                 <span>View Batches</span>
               </Link>
             </div>
             {expiringBatches.length === 0 ? (
-              <p className="text-xs text-stone-400 py-3 text-center">
+              <p className="text-xs text-slate-400 py-3 text-center">
                 No active batches expiring within 180 days.
               </p>
             ) : (
@@ -477,11 +477,11 @@ export default function AdvisorPage() {
                 {expiringBatches.map((batch) => (
                   <div
                     key={batch.id}
-                    className="p-2.5 bg-stone-50 rounded-lg border border-stone-200 flex items-center justify-between gap-3 text-xs"
+                    className="p-2.5 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-medium text-stone-900 truncate">{batch.productName}</div>
-                      <div className="text-[10px] text-stone-500 font-mono truncate">
+                      <div className="font-medium text-[#0B1220] truncate">{batch.productName}</div>
+                      <div className="text-[10px] text-slate-500 font-mono truncate">
                         Batch: {batch.batchNumber} • PWR: {batch.power} • Qty: {batch.quantity}
                       </div>
                     </div>
@@ -492,12 +492,12 @@ export default function AdvisorPage() {
                             ? 'text-rose-800 bg-rose-50 border-rose-200'
                             : batch.daysUntilExpiry <= 90
                             ? 'text-amber-800 bg-amber-50 border-amber-200'
-                            : 'text-stone-900 bg-stone-100 border-stone-300'
+                            : 'text-[#0B1220] bg-[#F1F5F9] border-[#CBD5E1]'
                         }`}
                       >
                         Exp: {batch.expiryDate}
                       </span>
-                      <span className="text-[10px] text-stone-500 mt-0.5 block tabular-nums">
+                      <span className="text-[10px] text-slate-500 mt-0.5 block tabular-nums">
                         {batch.daysUntilExpiry > 0 ? `${batch.daysUntilExpiry}d remaining` : 'Expired'}
                       </span>
                     </div>

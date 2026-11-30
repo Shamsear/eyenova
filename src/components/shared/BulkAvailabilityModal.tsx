@@ -337,7 +337,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
       disableDismiss={isSyncing}
       maxWidthClass="sm:max-w-5xl"
       icon={
-        <div className="p-1.5 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 shrink-0">
+        <div className="p-1.5 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] shrink-0">
           <Sparkles className="w-4 h-4" />
         </div>
       }
@@ -350,15 +350,15 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
             type="button"
             onClick={onClose}
             disabled={isSyncing}
-            className="w-full sm:w-auto min-h-[44px] px-4 text-xs font-semibold rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 transition text-center cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 text-xs font-semibold rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 transition text-center cursor-pointer"
           >
             Close
           </button>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             {isSyncing && (
-              <div className="flex items-center justify-center gap-2 text-xs text-stone-600 font-medium">
-                <RefreshCw className="w-4 h-4 animate-spin text-teal-700" />
+              <div className="flex items-center justify-center gap-2 text-xs text-slate-600 font-medium">
+                <RefreshCw className="w-4 h-4 animate-spin text-[#1D4ED8]" />
                 <span className="truncate">{syncProgress || 'Processing...'}</span>
               </div>
             )}
@@ -367,9 +367,9 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
               type="button"
               onClick={handleApplySync}
               disabled={!previewData || isSyncing}
-              className="w-full sm:w-auto min-h-[44px] px-5 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-5 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4 text-teal-200" />
+              <CheckCircle2 className="w-4 h-4 text-blue-200" />
               <span>Proceed &amp; Sync to Shopify Storefront</span>
             </button>
           </div>
@@ -378,14 +378,14 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
     >
 
           {/* FILE UPLOAD & CONFIGURATION SECTION */}
-          <div className="bg-neutral-50 rounded-xl p-3 sm:p-4 border border-neutral-200 space-y-3 shrink-0">
+          <div className="bg-[#F8FAFC] rounded-xl p-3 sm:p-4 border border-[#E2E8F0] space-y-3 shrink-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                <h3 className="text-xs sm:text-sm font-bold text-[#0B1220] flex items-center gap-1.5">
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                   Excel Source File
                 </h3>
-                <p className="text-[11px] text-neutral-500 mt-0.5">
+                <p className="text-[11px] text-slate-500 mt-0.5">
                   Upload an Excel file containing product particulars and closing balances.
                 </p>
               </div>
@@ -428,9 +428,9 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold rounded-xl border-2 border-dashed border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100 hover:border-emerald-500 transition flex items-center justify-center gap-2 shadow-2xs"
+                    className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold rounded-xl border-2 border-dashed border-[#CBD5E1] bg-white text-[#0B1220] hover:bg-[#EFF6FF]/60 hover:border-[#1D4ED8] transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
                   >
-                    <Upload className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <Upload className="w-4 h-4 text-[#1D4ED8] shrink-0" />
                     <span>Choose Excel File (.xlsx)</span>
                   </button>
                 )}
@@ -438,9 +438,9 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
             </div>
 
             {/* Scope & Inspect Button */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-neutral-200">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-[#E2E8F0]">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <label className="flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer select-none">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={markUnlistedOos}
@@ -448,7 +448,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                       setMarkUnlistedOos(e.target.checked);
                       setUnlistedOosOverrides({});
                     }}
-                    className="rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 w-4 h-4"
+                    className="rounded border-[#E2E8F0] accent-[#1D4ED8] w-4 h-4"
                   />
                   <span>Mark unlisted products as Out of Stock in Shopify</span>
                 </label>
@@ -457,7 +457,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                   <select
                     value={unlistedScope}
                     onChange={(e) => setUnlistedScope(e.target.value as 'MATCHED_BRANDS' | 'ALL_CATALOG')}
-                    className="w-full sm:w-auto text-xs bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-neutral-700 focus:outline-none focus:ring-1 focus:ring-neutral-900 font-medium"
+                    className="w-full sm:w-auto text-xs bg-white border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] font-medium"
                   >
                     <option value="MATCHED_BRANDS">Scope: Detected Brands in File (Safe)</option>
                     <option value="ALL_CATALOG">Scope: All Catalog Products</option>
@@ -469,7 +469,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                 type="button"
                 onClick={handleFetchPreview}
                 disabled={!selectedFile || isLoadingPreview || isSyncing}
-                className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isLoadingPreview ? (
                   <>
@@ -521,50 +521,50 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
               
               {/* BEFORE & AFTER KPI STAT CARDS */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 shrink-0">
-                <div className="p-2.5 sm:p-3 bg-neutral-50 rounded-xl border border-neutral-200">
-                  <div className="text-[9.5px] uppercase font-bold text-neutral-400">Excel Rows Parsed</div>
-                  <div className="text-base sm:text-xl font-black text-neutral-900 mt-0.5">
+                <div className="p-2.5 sm:p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+                  <div className="text-[9.5px] uppercase font-bold text-slate-500">Excel Rows Parsed</div>
+                  <div className="text-base sm:text-xl font-black font-mono tabular-nums text-[#0B1220] mt-0.5">
                     {previewData.summary.totalExcelRows.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-emerald-600 font-medium mt-0.5 truncate">
+                  <div className="text-[10px] text-emerald-700 font-medium mt-0.5 truncate">
                     {previewData.summary.matchedExcelRows} matched ({((previewData.summary.matchedExcelRows / previewData.summary.totalExcelRows) * 100).toFixed(1)}%)
                   </div>
                 </div>
 
-                <div className="p-2.5 sm:p-3 bg-neutral-50 rounded-xl border border-neutral-200">
-                  <div className="text-[9.5px] uppercase font-bold text-neutral-400">Products Impact</div>
-                  <div className="text-base sm:text-xl font-black text-neutral-900 mt-0.5">
+                <div className="p-2.5 sm:p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+                  <div className="text-[9.5px] uppercase font-bold text-slate-500">Products Impact</div>
+                  <div className="text-base sm:text-xl font-black font-mono tabular-nums text-[#0B1220] mt-0.5">
                     {effectiveProducts.length}
                   </div>
-                  <div className="text-[10px] text-neutral-600 font-semibold mt-0.5 truncate flex items-center gap-1">
-                    <span className="text-amber-600 font-bold">{effectiveSummary.productsWithChangesCount} changing</span>
+                  <div className="text-[10px] text-slate-600 font-semibold mt-0.5 truncate flex items-center gap-1">
+                    <span className="text-amber-700 font-bold">{effectiveSummary.productsWithChangesCount} changing</span>
                     <span>·</span>
-                    <span className="text-neutral-500">{effectiveSummary.productsUnchangedCount} unchanged</span>
+                    <span className="text-slate-500">{effectiveSummary.productsUnchangedCount} unchanged</span>
                   </div>
                 </div>
 
                 <div className="p-2.5 sm:p-3 bg-emerald-50/50 rounded-xl border border-emerald-200">
                   <div className="text-[9.5px] uppercase font-bold text-emerald-700">Active Diopters (Before ➔ After)</div>
-                  <div className="text-sm sm:text-lg font-black text-emerald-800 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                    <span className="text-neutral-400 font-bold line-through text-xs sm:text-sm">
+                  <div className="text-sm sm:text-lg font-black font-mono tabular-nums text-emerald-800 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                    <span className="text-slate-400 font-bold line-through text-xs sm:text-sm">
                       {effectiveSummary.totalActiveBefore.toLocaleString()}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>{effectiveSummary.totalActiveAfter.toLocaleString()}</span>
                   </div>
-                  <div className="text-[10px] text-emerald-600 font-bold mt-0.5">
+                  <div className="text-[10px] text-emerald-700 font-bold mt-0.5">
                     Net: {effectiveSummary.netActiveChange >= 0 ? `+${effectiveSummary.netActiveChange}` : effectiveSummary.netActiveChange} diopters
                   </div>
                 </div>
 
-                <div className="p-2.5 sm:p-3 bg-neutral-50 rounded-xl border border-neutral-200">
-                  <div className="text-[9.5px] uppercase font-bold text-neutral-500">Diopter Diff Breakdown</div>
-                  <div className="text-sm sm:text-base font-black mt-0.5 flex items-center gap-2">
-                    <span className="text-emerald-600">+{effectiveSummary.totalPowersAdded} added</span>
-                    <span className="text-neutral-300">|</span>
-                    <span className="text-rose-600">-{effectiveSummary.totalPowersRemoved} removed</span>
+                <div className="p-2.5 sm:p-3 bg-[#EFF6FF] rounded-xl border border-[#BFDBFE]">
+                  <div className="text-[9.5px] uppercase font-bold text-[#1E40AF]">Diopter Diff Breakdown</div>
+                  <div className="text-sm sm:text-base font-black font-mono tabular-nums mt-0.5 flex items-center gap-2">
+                    <span className="text-emerald-700">+{effectiveSummary.totalPowersAdded} added</span>
+                    <span className="text-slate-300">|</span>
+                    <span className="text-rose-700">-{effectiveSummary.totalPowersRemoved} removed</span>
                   </div>
-                  <div className="text-[10px] text-neutral-400 font-medium mt-0.5">
+                  <div className="text-[10px] text-[#1D4ED8] font-medium mt-0.5">
                     Storefront diopter pill toggles
                   </div>
                 </div>
@@ -572,12 +572,12 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
               {/* DETECTED BRANDS PILLS */}
               {previewData.summary.detectedBrands.length > 0 && (
-                <div className="flex items-center gap-2 p-2 bg-neutral-100 rounded-lg border border-neutral-200 text-xs shrink-0 overflow-x-auto no-scrollbar">
-                  <Tag className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                  <span className="font-bold text-neutral-700 shrink-0 text-[11px]">Brands in File:</span>
+                <div className="flex items-center gap-2 p-2 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] text-xs shrink-0 overflow-x-auto no-scrollbar">
+                  <Tag className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <span className="font-bold text-slate-700 shrink-0 text-[11px]">Brands in File:</span>
                   <div className="flex items-center gap-1.5 overflow-x-auto">
                     {previewData.summary.detectedBrands.map((b) => (
-                      <span key={b} className="px-2 py-0.5 bg-white border border-neutral-300 rounded text-[11px] font-semibold text-neutral-900 whitespace-nowrap">
+                      <span key={b} className="px-2 py-0.5 bg-white border border-[#E2E8F0] rounded text-[11px] font-semibold text-[#0B1220] whitespace-nowrap">
                         {b}
                       </span>
                     ))}
@@ -588,7 +588,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
               {/* SEARCH & FILTER BAR WITH BEFORE/AFTER TABS */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
                 <div className="relative w-full sm:w-72">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-stone-400" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search title, brand, SKU, power..."
@@ -597,7 +597,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                       setSearchQuery(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="w-full min-h-[38px] pl-8 pr-3 py-1.5 text-[16px] sm:text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:border-teal-600 focus:bg-white"
+                    className="w-full min-h-[38px] pl-8 pr-3 py-1.5 text-[16px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#0B1220] placeholder:text-slate-400 focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:bg-white"
                   />
                 </div>
 
@@ -607,10 +607,10 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                       setActiveTab('ALL');
                       setCurrentPage(1);
                     }}
-                    className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg transition whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 py-1 text-xs font-bold rounded-lg transition whitespace-nowrap cursor-pointer ${
                       activeTab === 'ALL'
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                        ? 'bg-[#0B1220] text-white'
+                        : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-200 border border-[#E2E8F0]'
                     }`}
                   >
                     All ({effectiveProducts.length})
@@ -633,10 +633,10 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                       setActiveTab('UNCHANGED');
                       setCurrentPage(1);
                     }}
-                    className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg transition whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 py-1 text-xs font-bold rounded-lg transition whitespace-nowrap cursor-pointer ${
                       activeTab === 'UNCHANGED'
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                        ? 'bg-[#1D4ED8] text-white'
+                        : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-200 border border-[#E2E8F0]'
                     }`}
                   >
                     Unchanged ({effectiveSummary.productsUnchangedCount})
@@ -646,10 +646,10 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                       setActiveTab('UNLISTED');
                       setCurrentPage(1);
                     }}
-                    className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg transition whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 py-1 text-xs font-bold rounded-lg transition whitespace-nowrap cursor-pointer ${
                       activeTab === 'UNLISTED'
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                        ? 'bg-[#1D4ED8] text-white'
+                        : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-200 border border-[#E2E8F0]'
                     }`}
                   >
                     Unlisted ({effectiveProducts.filter((p) => p.isUnlisted).length})
@@ -663,7 +663,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                       className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg transition whitespace-nowrap cursor-pointer ${
                         activeTab === 'UNMATCHED'
                           ? 'bg-rose-600 text-white'
-                          : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                          : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
                       }`}
                     >
                       Unmatched ({previewData.unmatchedRows.length})
@@ -674,24 +674,24 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
               {/* UNMATCHED TAB */}
               {activeTab === 'UNMATCHED' ? (
-                <div className="overflow-y-auto border border-neutral-200 rounded-xl p-3 sm:p-4 bg-amber-50/30 max-h-[55vh]">
+                <div className="overflow-y-auto border border-[#E2E8F0] rounded-xl p-3 sm:p-4 bg-amber-50/30 max-h-[55vh]">
                   <h4 className="text-xs font-bold text-amber-900 mb-1.5 flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     Unmatched Excel Rows ({previewData.unmatchedRows.length} items)
                   </h4>
-                  <p className="text-[11px] text-neutral-500 mb-3">
+                  <p className="text-[11px] text-slate-500 mb-3">
                     These rows could not be matched to any SKU in the catalog and will be safely skipped.
                   </p>
                   <div className="space-y-1.5 max-h-64 overflow-y-auto">
                     {previewData.unmatchedRows.map((u, i) => (
                       <div
                         key={i}
-                        className="flex items-center justify-between p-2 bg-white rounded-lg border border-neutral-200 text-xs"
+                        className="flex items-center justify-between p-2 bg-white rounded-lg border border-[#E2E8F0] text-xs"
                       >
-                        <span className="font-medium text-neutral-800 truncate pr-2">{u.particulars}</span>
+                        <span className="font-medium text-[#0B1220] truncate pr-2">{u.particulars}</span>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[10px] text-neutral-400">Pwr: {u.power}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 bg-neutral-100 rounded text-neutral-600">
+                          <span className="text-[10px] text-slate-400 font-mono">Pwr: {u.power}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 rounded text-slate-600 font-mono">
                             Qty: {String(u.qty)}
                           </span>
                         </div>
@@ -704,7 +704,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                   {/* MOBILE VIEW (CARD LIST on < md screens with Before & After) */}
                   <div className="md:hidden space-y-2.5">
                     {filteredProducts.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-neutral-400">
+                      <div className="py-8 text-center text-xs text-slate-400">
                         No products match your search or filter.
                       </div>
                     ) : (
@@ -715,7 +715,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                           <div
                             key={p.productId}
                             className={`p-3 bg-white rounded-xl border ${
-                              p.hasChanges ? 'border-amber-300 shadow-xs' : 'border-neutral-200'
+                              p.hasChanges ? 'border-amber-300 shadow-xs' : 'border-[#E2E8F0]'
                             } space-y-2`}
                           >
                             {/* Card Header */}
@@ -723,18 +723,18 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   {p.brandName && (
-                                    <span className="px-1.5 py-0.5 text-[9px] font-bold bg-neutral-100 text-neutral-700 rounded uppercase border border-neutral-200">
+                                    <span className="px-1.5 py-0.5 text-[9px] font-bold bg-[#F8FAFC] text-slate-700 rounded uppercase border border-[#E2E8F0]">
                                       {p.brandName}
                                     </span>
                                   )}
-                                  <span className="font-semibold text-xs text-neutral-900 leading-tight">
+                                  <span className="font-semibold text-xs text-[#0B1220] leading-tight">
                                     {p.titleEn}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-2 mt-1 text-[10px] text-neutral-400 font-mono">
+                                <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400 font-mono">
                                   <span>{p.sku}</span>
                                   {p.shopifyProductId && (
-                                    <span className="text-neutral-500">#{p.shopifyProductId}</span>
+                                    <span className="text-slate-500">#{p.shopifyProductId}</span>
                                   )}
                                 </div>
                               </div>
@@ -748,10 +748,10 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                     className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold transition flex items-center gap-1 shadow-2xs ${
                                       p.isMarkedOos
                                         ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                        : 'bg-neutral-100 text-neutral-600 border border-neutral-300 hover:bg-neutral-200'
+                                        : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-slate-200'
                                     }`}
                                   >
-                                    <span className={`w-1.5 h-1.5 rounded-full ${p.isMarkedOos ? 'bg-rose-600' : 'bg-neutral-400'}`} />
+                                    <span className={`w-1.5 h-1.5 rounded-full ${p.isMarkedOos ? 'bg-rose-600' : 'bg-slate-400'}`} />
                                     <span>{p.isMarkedOos ? 'Unlist: ON (OOS)' : 'Unlist: OFF (Live)'}</span>
                                   </button>
                                 ) : p.hasChanges ? (
@@ -759,7 +759,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                     CHANGING
                                   </span>
                                 ) : (
-                                  <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-neutral-100 text-neutral-600 whitespace-nowrap">
+                                  <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">
                                     UNCHANGED
                                   </span>
                                 )}
@@ -767,30 +767,30 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                             </div>
 
                             {/* Before ➔ After Summary Bar */}
-                            <div className="p-2 bg-neutral-50 rounded-lg flex items-center justify-between text-[11px]">
+                            <div className="p-2 bg-[#F8FAFC] rounded-lg flex items-center justify-between text-[11px]">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-neutral-500 font-medium">Before:</span>
-                                <span className="font-bold text-neutral-700">{p.beforeActivePowersCount} active</span>
+                                <span className="text-slate-500 font-medium">Before:</span>
+                                <span className="font-bold font-mono text-slate-700">{p.beforeActivePowersCount} active</span>
                               </div>
-                              <ArrowRight className="w-3.5 h-3.5 text-neutral-400" />
+                              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                               <div className="flex items-center gap-1.5">
-                                <span className="text-neutral-500 font-medium">After:</span>
-                                <span className={`font-bold ${p.isUnlisted && !p.isMarkedOos ? 'text-neutral-700' : 'text-emerald-700'}`}>
+                                <span className="text-slate-500 font-medium">After:</span>
+                                <span className={`font-bold font-mono ${p.isUnlisted && !p.isMarkedOos ? 'text-slate-700' : 'text-emerald-700'}`}>
                                   {p.activePowersCount} active
                                 </span>
                               </div>
                               {p.addedPowers.length > 0 && (
-                                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] font-bold font-mono text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
                                   +{p.addedPowers.length}
                                 </span>
                               )}
                               {p.removedPowers.length > 0 && (
-                                <span className="text-[10px] font-bold text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] font-bold font-mono text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">
                                   -{p.removedPowers.length}
                                 </span>
                               )}
                               {p.isUnlisted && !p.isMarkedOos && (
-                                <span className="text-[10px] font-medium text-neutral-500 bg-neutral-200/70 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] font-medium text-slate-500 bg-slate-200/70 px-1.5 py-0.5 rounded">
                                   Kept live
                                 </span>
                               )}
@@ -821,13 +821,13 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                             )}
 
                             {/* Compare Details Toggle */}
-                            <div className="pt-1 border-t border-neutral-100 flex items-center justify-between">
-                              <span className="text-[10px] text-neutral-400 font-medium">
+                            <div className="pt-1 border-t border-slate-100 flex items-center justify-between">
+                              <span className="text-[10px] text-slate-400 font-medium">
                                 Plano: {p.beforeHasPlano ? 'Yes' : 'No'} ➔ {p.hasPlano ? 'Yes' : 'No'}
                               </span>
                               <button
                                 onClick={() => toggleExpand(p.productId)}
-                                className="flex items-center gap-1 text-[10.5px] font-bold text-neutral-600 hover:text-neutral-900 px-2 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 transition"
+                                className="flex items-center gap-1 text-[10.5px] font-bold text-[#1D4ED8] hover:text-[#1E40AF] px-2 py-1 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] transition cursor-pointer"
                               >
                                 <span>{isExpanded ? 'Hide Diff' : 'Compare Before & After'}</span>
                                 {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -836,18 +836,18 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
                             {/* Expanded Side-by-Side Comparison Box */}
                             {isExpanded && (
-                              <div className="pt-2 border-t border-neutral-100 space-y-2 bg-neutral-50/80 p-2.5 rounded-lg">
+                              <div className="pt-2 border-t border-slate-100 space-y-2 bg-[#F8FAFC] p-2.5 rounded-lg">
                                 {/* BEFORE */}
                                 <div>
-                                  <div className="text-[10px] font-bold text-neutral-600 mb-1 flex items-center justify-between">
+                                  <div className="text-[10px] font-bold text-slate-600 mb-1 flex items-center justify-between">
                                     <span>BEFORE Live on Storefront ({p.beforeActivePowersCount} active):</span>
                                   </div>
-                                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 bg-white rounded border border-neutral-200">
+                                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 bg-white rounded border border-[#E2E8F0]">
                                     {p.beforeActivePowers.length === 0 ? (
-                                      <span className="text-[10px] text-neutral-400 italic">No active diopters</span>
+                                      <span className="text-[10px] text-slate-400 italic">No active diopters</span>
                                     ) : (
                                       p.beforeActivePowers.map((pow) => (
-                                        <span key={pow} className="px-1.5 py-0.5 text-[9px] font-mono bg-neutral-100 text-neutral-700 rounded border border-neutral-200">
+                                        <span key={pow} className="px-1.5 py-0.5 text-[9px] font-mono bg-slate-100 text-slate-700 rounded border border-[#E2E8F0]">
                                           {pow}
                                         </span>
                                       ))
@@ -862,7 +862,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                   </div>
                                   <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 bg-white rounded border border-emerald-200">
                                     {p.activePowers.length === 0 ? (
-                                      <span className="text-[10px] text-neutral-400 italic">No active diopters (All OOS)</span>
+                                      <span className="text-[10px] text-slate-400 italic">No active diopters (All OOS)</span>
                                     ) : (
                                       p.activePowers.map((pow) => {
                                         const isNewlyAdded = p.addedPowers.includes(pow);
@@ -891,18 +891,18 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
                     {/* MOBILE PAGINATION BAR */}
                     {totalItems > 0 && totalPages > 1 && (
-                      <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-neutral-200 text-xs shadow-2xs">
+                      <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-[#E2E8F0] text-xs shadow-2xs">
                         <button
                           type="button"
                           disabled={safeCurrentPage <= 1}
                           onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 font-bold hover:bg-neutral-100 disabled:opacity-40 transition flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 font-bold hover:bg-[#F8FAFC] disabled:opacity-40 transition flex items-center gap-1"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
                           <span>Prev</span>
                         </button>
 
-                        <span className="text-[11px] font-bold text-neutral-600">
+                        <span className="text-[11px] font-bold font-mono text-slate-600">
                           Page {safeCurrentPage} of {totalPages} ({totalItems} items)
                         </span>
 
@@ -910,7 +910,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                           type="button"
                           disabled={safeCurrentPage >= totalPages}
                           onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                          className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 font-bold hover:bg-neutral-100 disabled:opacity-40 transition flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 font-bold hover:bg-[#F8FAFC] disabled:opacity-40 transition flex items-center gap-1"
                         >
                           <span>Next</span>
                           <ChevronRight className="w-3.5 h-3.5" />
@@ -920,22 +920,22 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                   </div>
 
                   {/* DESKTOP/TABLET VIEW (TABLE on >= md screens with Before & After) */}
-                  <div className="hidden md:block border border-neutral-200 rounded-xl overflow-hidden bg-white shadow-2xs">
+                  <div className="hidden md:block border border-[#E2E8F0] rounded-xl overflow-hidden bg-white shadow-2xs">
                     <div className="overflow-x-auto max-h-[55vh] overflow-y-auto">
                       <table className="w-full text-left text-xs min-w-[760px]">
-                        <thead className="bg-neutral-100 text-neutral-600 font-bold sticky top-0 border-b border-neutral-200 z-10">
+                        <thead className="bg-[#F8FAFC] text-slate-600 font-bold sticky top-0 border-b border-[#E2E8F0] z-10 font-mono text-[10px] uppercase tracking-wider">
                           <tr>
                             <th className="py-2.5 px-3 sm:px-4">Product &amp; SKU</th>
-                            <th className="py-2.5 px-3 bg-neutral-200/50">BEFORE (Live on Shopify)</th>
-                            <th className="py-2.5 px-3 bg-emerald-100/40 text-emerald-950">AFTER (From Excel)</th>
+                            <th className="py-2.5 px-3 bg-slate-100/70">BEFORE (Live on Shopify)</th>
+                            <th className="py-2.5 px-3 bg-emerald-50/80 text-emerald-900">AFTER (From Excel)</th>
                             <th className="py-2.5 px-3">DIFFERENCE / DIFF</th>
                             <th className="py-2.5 px-3 text-right">Details</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-neutral-100">
+                        <tbody className="divide-y divide-slate-100">
                           {filteredProducts.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="py-8 text-center text-neutral-400">
+                              <td colSpan={5} className="py-8 text-center text-slate-400">
                                 No products match your search or filter.
                               </td>
                             </tr>
@@ -945,43 +945,43 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
                               return (
                                 <React.Fragment key={p.productId}>
-                                  <tr className={`hover:bg-neutral-50 transition ${p.hasChanges ? 'bg-amber-50/20' : ''}`}>
+                                  <tr className={`hover:bg-[#EFF6FF]/65 transition ${p.hasChanges ? 'bg-amber-50/20' : ''}`}>
                                     {/* Column 1: Title & SKU */}
                                     <td className="py-2.5 px-3 sm:px-4 max-w-[220px]">
                                       <div className="flex items-center gap-1.5 flex-wrap">
                                         {p.brandName && (
-                                          <span className="px-1.5 py-0.5 text-[9px] font-bold bg-neutral-200/70 text-neutral-700 rounded uppercase">
+                                          <span className="px-1.5 py-0.5 text-[9px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded uppercase">
                                             {p.brandName}
                                           </span>
                                         )}
-                                        <span className="font-semibold text-neutral-900 truncate">{p.titleEn}</span>
+                                        <span className="font-semibold text-[#0B1220] truncate">{p.titleEn}</span>
                                       </div>
-                                      <div className="flex items-center gap-2 mt-0.5 text-[10px] text-neutral-400 font-mono">
+                                      <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-400 font-mono">
                                         <span>{p.sku}</span>
                                         {p.shopifyProductId && (
-                                          <span className="text-neutral-500">#{p.shopifyProductId}</span>
+                                          <span className="text-slate-500">#{p.shopifyProductId}</span>
                                         )}
                                       </div>
                                     </td>
 
                                     {/* Column 2: BEFORE */}
-                                    <td className="py-2.5 px-3 bg-neutral-50/70">
+                                    <td className="py-2.5 px-3 bg-[#F8FAFC]/70">
                                       <div className="flex items-center gap-1.5">
-                                        <span className="px-1.5 py-0.5 font-bold text-[10px] rounded bg-neutral-200 text-neutral-800">
+                                        <span className="px-1.5 py-0.5 font-bold font-mono text-[10px] rounded bg-slate-200 text-[#0B1220]">
                                           {p.beforeActivePowersCount} Active
                                         </span>
-                                        <span className="text-[10px] text-neutral-400">
+                                        <span className="text-[10px] text-slate-400">
                                           Plano: {p.beforeHasPlano ? 'Yes' : 'No'}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap gap-1 mt-1 max-w-[180px]">
                                         {p.beforeActivePowers.slice(0, 3).map((pow) => (
-                                          <span key={pow} className="px-1 py-0.2 text-[9px] font-mono bg-neutral-100 text-neutral-600 rounded">
+                                          <span key={pow} className="px-1 py-0.2 text-[9px] font-mono bg-slate-100 text-slate-600 rounded">
                                             {pow}
                                           </span>
                                         ))}
                                         {p.beforeActivePowers.length > 3 && (
-                                          <span className="text-[9px] text-neutral-400 self-center">
+                                          <span className="text-[9px] text-slate-400 self-center">
                                             +{p.beforeActivePowers.length - 3}
                                           </span>
                                         )}
@@ -991,9 +991,9 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                     {/* Column 3: AFTER */}
                                     <td className="py-2.5 px-3 bg-emerald-50/30">
                                       <div className="flex items-center gap-1.5">
-                                        <span className={`px-1.5 py-0.5 font-bold text-[10px] rounded ${
+                                        <span className={`px-1.5 py-0.5 font-bold font-mono text-[10px] rounded ${
                                           p.isUnlisted && !p.isMarkedOos
-                                            ? 'bg-neutral-200 text-neutral-800 border border-neutral-300'
+                                            ? 'bg-slate-200 text-slate-800 border border-[#E2E8F0]'
                                             : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                                         }`}>
                                           {p.activePowersCount} Active
@@ -1009,7 +1009,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                           </span>
                                         ))}
                                         {p.activePowers.length > 3 && (
-                                          <span className="text-[9px] text-emerald-600 self-center">
+                                          <span className="text-[9px] text-emerald-700 self-center">
                                             +{p.activePowers.length - 3}
                                           </span>
                                         )}
@@ -1023,22 +1023,22 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                           <button
                                             type="button"
                                             onClick={() => toggleProductUnlist(p.productId)}
-                                            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1.5 shadow-2xs ${
+                                            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer ${
                                               p.isMarkedOos
                                                 ? 'bg-rose-100 text-rose-800 border border-rose-300 hover:bg-rose-200'
-                                                : 'bg-neutral-100 text-neutral-700 border border-neutral-300 hover:bg-neutral-200'
+                                                : 'bg-[#F8FAFC] text-slate-700 border border-[#E2E8F0] hover:bg-slate-200'
                                             }`}
                                             title={p.isMarkedOos ? 'Click to KEEP this product live in store' : 'Click to UNLIST this product (Mark OOS)'}
                                           >
-                                            <span className={`w-2 h-2 rounded-full ${p.isMarkedOos ? 'bg-rose-600 animate-pulse' : 'bg-neutral-400'}`} />
+                                            <span className={`w-2 h-2 rounded-full ${p.isMarkedOos ? 'bg-rose-600 animate-pulse' : 'bg-slate-400'}`} />
                                             <span>{p.isMarkedOos ? 'Unlist: ON (Mark OOS)' : 'Unlist: OFF (Keep Live)'}</span>
                                           </button>
-                                          <span className="text-[10px] text-neutral-400">
+                                          <span className="text-[10px] text-slate-400">
                                             {p.isMarkedOos ? `-${p.beforeActivePowersCount} powers` : 'Untouched'}
                                           </span>
                                         </div>
                                       ) : !p.hasChanges ? (
-                                        <span className="px-2 py-0.5 text-[9.5px] font-medium rounded-full bg-neutral-100 text-neutral-500 whitespace-nowrap">
+                                        <span className="px-2 py-0.5 text-[9.5px] font-medium rounded-full bg-slate-100 text-slate-500 whitespace-nowrap">
                                           Unchanged
                                         </span>
                                       ) : (
@@ -1054,7 +1054,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                                 </span>
                                               ))}
                                               {p.addedPowers.length > 3 && (
-                                                <span className="text-[9px] text-emerald-600">+{p.addedPowers.length - 3}</span>
+                                                <span className="text-[9px] text-emerald-700">+{p.addedPowers.length - 3}</span>
                                               )}
                                             </div>
                                           )}
@@ -1069,7 +1069,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                                 </span>
                                               ))}
                                               {p.removedPowers.length > 3 && (
-                                                <span className="text-[9px] text-rose-500">+{p.removedPowers.length - 3}</span>
+                                                <span className="text-[9px] text-rose-600">+{p.removedPowers.length - 3}</span>
                                               )}
                                             </div>
                                           )}
@@ -1081,7 +1081,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                     <td className="py-2.5 px-3 text-right">
                                       <button
                                         onClick={() => toggleExpand(p.productId)}
-                                        className="p-1 rounded hover:bg-neutral-200 text-neutral-500 transition"
+                                        className="p-1 rounded hover:bg-[#EFF6FF] text-[#1D4ED8] transition cursor-pointer"
                                         title="Toggle Before/After Grid"
                                       >
                                         {isExpanded ? (
@@ -1095,27 +1095,27 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
                                   {/* EXPANDED BEFORE VS AFTER COMPARISON VIEW */}
                                   {isExpanded && (
-                                    <tr className="bg-neutral-50/80">
-                                      <td colSpan={5} className="py-3 px-4 sm:px-6 border-y border-neutral-200">
+                                    <tr className="bg-[#F8FAFC]">
+                                      <td colSpan={5} className="py-3 px-4 sm:px-6 border-y border-[#E2E8F0]">
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                           {/* BEFORE GRID */}
-                                          <div className="p-3 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+                                          <div className="p-3 bg-white rounded-xl border border-[#E2E8F0] shadow-2xs">
                                             <div className="flex items-center justify-between mb-2">
-                                              <span className="text-xs font-bold text-neutral-800">
+                                              <span className="text-xs font-bold text-[#0B1220]">
                                                 BEFORE (Live on Shopify)
                                               </span>
-                                              <span className="text-[10px] font-semibold text-neutral-500">
+                                              <span className="text-[10px] font-semibold font-mono text-slate-500">
                                                 {p.beforeActivePowersCount} Active Powers · Plano: {p.beforeHasPlano ? 'Yes' : 'No'}
                                               </span>
                                             </div>
-                                            <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-1.5 bg-neutral-50 rounded-lg">
+                                            <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-1.5 bg-[#F8FAFC] rounded-lg">
                                               {p.beforeActivePowers.length === 0 ? (
-                                                <span className="text-xs text-neutral-400 italic">No active diopters (All OOS)</span>
+                                                <span className="text-xs text-slate-400 italic">No active diopters (All OOS)</span>
                                               ) : (
                                                 p.beforeActivePowers.map((pow) => (
                                                   <span
                                                     key={pow}
-                                                    className="px-2 py-0.5 text-[10px] font-mono bg-neutral-200/80 text-neutral-800 rounded border border-neutral-300"
+                                                    className="px-2 py-0.5 text-[10px] font-mono bg-slate-200/80 text-slate-800 rounded border border-[#E2E8F0]"
                                                   >
                                                     {pow}
                                                   </span>
@@ -1130,13 +1130,13 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                               <span className="text-xs font-bold text-emerald-900">
                                                 AFTER (From Excel Update)
                                               </span>
-                                              <span className="text-[10px] font-bold text-emerald-700">
+                                              <span className="text-[10px] font-bold font-mono text-emerald-700">
                                                 {p.activePowersCount} Active Powers · Plano: {p.hasPlano ? 'Yes' : 'No'}
                                               </span>
                                             </div>
                                             <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-1.5 bg-emerald-50/50 rounded-lg border border-emerald-100">
                                               {p.activePowers.length === 0 ? (
-                                                <span className="text-xs text-neutral-400 italic">No active diopters (All OOS)</span>
+                                                <span className="text-xs text-slate-400 italic">No active diopters (All OOS)</span>
                                               ) : (
                                                 p.activePowers.map((pow) => {
                                                   const isNewlyAdded = p.addedPowers.includes(pow);
@@ -1192,30 +1192,30 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
 
                     {/* DESKTOP PAGINATION BAR */}
                     {totalItems > 0 && (
-                      <div className="flex items-center justify-between px-4 py-2.5 bg-neutral-50 border-t border-neutral-200 text-xs">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] text-xs">
                         {/* Left: Showing X to Y of Z */}
-                        <div className="flex items-center gap-2 text-neutral-600">
+                        <div className="flex items-center gap-2 text-slate-600">
                           <span>
                             Showing{' '}
-                            <strong className="font-bold text-neutral-900">
+                            <strong className="font-bold text-[#0B1220]">
                               {(safeCurrentPage - 1) * pageSize + 1}
                             </strong>{' '}
                             to{' '}
-                            <strong className="font-bold text-neutral-900">
+                            <strong className="font-bold text-[#0B1220]">
                               {Math.min(safeCurrentPage * pageSize, totalItems)}
                             </strong>{' '}
-                            of <strong className="font-bold text-neutral-900">{totalItems}</strong> products
+                            of <strong className="font-bold text-[#0B1220]">{totalItems}</strong> products
                           </span>
 
-                          <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-neutral-200">
-                            <span className="text-neutral-400">Rows:</span>
+                          <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-[#E2E8F0]">
+                            <span className="text-slate-400">Rows:</span>
                             <select
                               value={pageSize}
                               onChange={(e) => {
                                 setPageSize(Number(e.target.value));
                                 setCurrentPage(1);
                               }}
-                              className="bg-white border border-neutral-300 rounded px-1.5 py-0.5 text-xs text-neutral-700 font-semibold focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                              className="bg-white border border-[#E2E8F0] rounded px-1.5 py-0.5 text-xs text-[#0B1220] font-semibold focus:outline-none focus:border-[#1D4ED8]"
                             >
                               <option value={10}>10</option>
                               <option value={20}>20</option>
@@ -1232,7 +1232,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                               type="button"
                               disabled={safeCurrentPage <= 1}
                               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                              className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white text-neutral-700 font-medium hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-white transition flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 font-medium hover:bg-[#F8FAFC] disabled:opacity-40 disabled:hover:bg-white transition flex items-center gap-1 cursor-pointer"
                             >
                               <ChevronLeft className="w-3.5 h-3.5" />
                               <span>Prev</span>
@@ -1256,10 +1256,10 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                                     key={pageNum}
                                     type="button"
                                     onClick={() => setCurrentPage(pageNum)}
-                                    className={`w-7 h-7 rounded-lg text-xs font-bold transition flex items-center justify-center ${
+                                    className={`w-7 h-7 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${
                                       safeCurrentPage === pageNum
-                                        ? 'bg-neutral-900 text-white shadow-2xs'
-                                        : 'bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100'
+                                        ? 'bg-[#0B1220] text-white shadow-2xs'
+                                        : 'bg-white border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC]'
                                     }`}
                                   >
                                     {pageNum}
@@ -1272,7 +1272,7 @@ export function BulkAvailabilityModal({ isOpen, onClose, onSuccess }: BulkAvaila
                               type="button"
                               disabled={safeCurrentPage >= totalPages}
                               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                              className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white text-neutral-700 font-medium hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-white transition flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 font-medium hover:bg-[#F8FAFC] disabled:opacity-40 disabled:hover:bg-white transition flex items-center gap-1 cursor-pointer"
                             >
                               <span>Next</span>
                               <ChevronRight className="w-3.5 h-3.5" />

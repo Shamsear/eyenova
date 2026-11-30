@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Shell } from '@/components/layout/shell';
-import { formatQar, formatQatarDateTime } from '@/lib/utils';
+import { formatQar } from '@/lib/utils';
 import { downloadReportsPdf, type ReportsPdfPayload } from '@/lib/reports-pdf';
 import { DataTable, Column } from '@/components/shared/data-table';
 import { KpiCard } from '@/components/ui/kpi-card';
@@ -177,8 +177,25 @@ export default function ReportsPage() {
   }, [preset, grouping, customFrom, customTo]);
 
   useEffect(() => {
-    loadReports();
-  }, [loadReports]);
+    let active = true;
+    const qs = new URLSearchParams({ preset, grouping });
+    if (preset === 'CUSTOM') {
+      qs.set('from', customFrom);
+      qs.set('to', customTo);
+    }
+    fetch(`/api/reports?${qs.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data.summary) setReport(data);
+      })
+      .catch((err) => console.error('Error fetching reports:', err))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [preset, grouping, customFrom, customTo]);
 
   const handleExportPdf = () => {
     if (!report) return;
@@ -263,7 +280,7 @@ export default function ReportsPage() {
     {
       key: 'periodLabel',
       header: 'Timeline Period',
-      className: 'font-medium text-stone-900 whitespace-nowrap',
+      className: 'font-medium text-[#0B1220] whitespace-nowrap',
       render: (r) => <span className="text-xs">{r.periodLabel}</span>,
     },
     {
@@ -275,7 +292,7 @@ export default function ReportsPage() {
     {
       key: 'revenue',
       header: 'Sold',
-      className: 'w-32 text-right font-mono text-xs font-semibold text-stone-900 tabular-nums',
+      className: 'w-32 text-right font-mono text-xs font-semibold text-[#0B1220] tabular-nums',
       render: (r) => <span>{formatQar(r.revenue)}</span>,
     },
     {
@@ -300,7 +317,7 @@ export default function ReportsPage() {
     {
       key: 'marginPercent',
       header: 'Margin %',
-      className: 'w-24 text-right font-mono text-xs font-semibold text-teal-700 tabular-nums',
+      className: 'w-24 text-right font-mono text-xs font-semibold text-[#1D4ED8] tabular-nums',
       render: (r) => <span>{r.marginPercent.toFixed(1)}%</span>,
     },
   ];
@@ -309,25 +326,25 @@ export default function ReportsPage() {
     {
       key: 'createdAtDisplay',
       header: 'Date / Time',
-      className: 'w-36 font-mono text-[11px] text-stone-500 whitespace-nowrap',
+      className: 'w-36 font-mono text-[11px] text-slate-500 whitespace-nowrap',
       render: (o) => <span>{o.createdAtDisplay}</span>,
     },
     {
       key: 'orderNumber',
       header: 'Order #',
-      className: 'w-32 font-mono text-xs font-bold text-stone-900 whitespace-nowrap',
+      className: 'w-32 font-mono text-xs font-bold text-[#0B1220] whitespace-nowrap',
       render: (o) => <span>{o.orderNumber}</span>,
     },
     {
       key: 'channelName',
       header: 'Channel',
-      className: 'w-36 text-xs text-stone-700 whitespace-nowrap',
+      className: 'w-36 text-xs text-slate-700 whitespace-nowrap',
       render: (o) => <span>{o.channelName}</span>,
     },
     {
       key: 'customerName',
       header: 'Customer',
-      className: 'min-w-[130px] text-xs text-stone-800',
+      className: 'min-w-[130px] text-xs text-[#0B1220]',
       render: (o) => <span className="truncate block">{o.customerName}</span>,
     },
     {
@@ -358,7 +375,7 @@ export default function ReportsPage() {
     {
       key: 'profitMarginPercent',
       header: 'Margin',
-      className: 'w-20 text-right font-mono text-xs text-teal-700 tabular-nums',
+      className: 'w-20 text-right font-mono text-xs text-[#1D4ED8] tabular-nums',
       render: (o) => <span>{o.profitMarginPercent.toFixed(1)}%</span>,
     },
   ];
@@ -371,12 +388,12 @@ export default function ReportsPage() {
       title="Financial Reports & Real-Time P&L"
       subtitle="True batch COGS margins, aggregator commissions, OPEX income statement & audit exports"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 gap-3 sm:gap-4 overflow-y-auto bg-stone-100/60 pb-8">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* Controls Toolbar */}
-        <div className="bg-white rounded-xl border border-stone-200 p-3 space-y-2.5 shrink-0">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-mono font-semibold text-stone-500 uppercase mr-1">
+              <span className="text-[11px] font-mono font-semibold text-slate-500 uppercase mr-1">
                 Period:
               </span>
               {PERIOD_PRESETS.map((p) => (
@@ -386,8 +403,8 @@ export default function ReportsPage() {
                   onClick={() => setPreset(p.id)}
                   className={`min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                     preset === p.id
-                      ? 'bg-teal-700 text-white'
-                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      ? 'bg-[#0B1220] text-white'
+                      : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                   }`}
                 >
                   {p.label}
@@ -400,7 +417,7 @@ export default function ReportsPage() {
                 type="button"
                 onClick={loadReports}
                 disabled={loading}
-                className="min-h-[34px] px-2.5 rounded-lg border border-stone-200 bg-white text-xs font-medium text-stone-700 hover:bg-stone-50 flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[34px] px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium text-slate-700 hover:bg-[#F8FAFC] flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
                 <span>Refresh</span>
@@ -409,7 +426,7 @@ export default function ReportsPage() {
                 type="button"
                 onClick={handleExportCsv}
                 disabled={!report}
-                className="min-h-[34px] px-3 rounded-lg border border-teal-200 bg-teal-50 text-teal-800 text-xs font-semibold hover:bg-teal-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="min-h-[34px] px-3 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] text-xs font-semibold hover:bg-[#DBEAFE] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Download size={12} />
                 <span>Export CSV</span>
@@ -418,7 +435,7 @@ export default function ReportsPage() {
                 type="button"
                 onClick={handleExportPdf}
                 disabled={!report}
-                className="min-h-[34px] px-3 rounded-lg bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="min-h-[34px] px-3 rounded-lg bg-[#0B1220] text-white text-xs font-semibold hover:bg-[#131C2E] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <FileText size={12} />
                 <span>Export PDF</span>
@@ -427,7 +444,7 @@ export default function ReportsPage() {
                 type="button"
                 onClick={handleEmailReport}
                 disabled={!report || emailingReport}
-                className="min-h-[34px] px-3 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="min-h-[34px] px-3 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Mail size={12} />
                 <span>{emailingReport ? 'Emailing...' : 'Email Report'}</span>
@@ -447,9 +464,9 @@ export default function ReportsPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-mono font-semibold text-stone-500 uppercase mr-1">
+              <span className="text-[11px] font-mono font-semibold text-slate-500 uppercase mr-1">
                 Group By:
               </span>
               {GROUPING_OPTIONS.map((g) => (
@@ -459,15 +476,15 @@ export default function ReportsPage() {
                   onClick={() => setGrouping(g)}
                   className={`min-h-[28px] px-2.5 py-0.5 rounded-md text-xs font-semibold transition cursor-pointer ${
                     grouping === g
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      ? 'bg-[#1D4ED8] text-white'
+                      : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                   }`}
                 >
                   {g}
                 </button>
               ))}
               {report?.rangeLabel && (
-                <span className="text-xs font-mono text-stone-500 ml-2">
+                <span className="text-xs font-mono text-slate-500 ml-2">
                   Window: <b>{report.rangeLabel}</b>
                 </span>
               )}
@@ -479,14 +496,14 @@ export default function ReportsPage() {
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
-                  className="px-2 py-1 border border-stone-200 rounded bg-stone-50 font-mono text-xs"
+                  className="px-2 py-1 border border-[#E2E8F0] rounded bg-[#F8FAFC] font-mono text-xs focus:border-[#1D4ED8] focus:outline-none"
                 />
-                <span className="text-stone-400">to</span>
+                <span className="text-slate-400">to</span>
                 <input
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
-                  className="px-2 py-1 border border-stone-200 rounded bg-stone-50 font-mono text-xs"
+                  className="px-2 py-1 border border-[#E2E8F0] rounded bg-[#F8FAFC] font-mono text-xs focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             )}
@@ -497,12 +514,12 @@ export default function ReportsPage() {
         {loading && !report ? (
           <KpiStripSkeleton />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3 shrink-0">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
             <KpiCard
               label="Total Paid Sales"
               value={formatQar(sum?.grossRevenue || 0)}
               sublabel={`${sum?.periodOrders || 0} completed orders`}
-              tone="teal"
+              tone="cobalt"
               icon={<Wallet size={15} />}
             />
             <KpiCard
@@ -536,7 +553,7 @@ export default function ReportsPage() {
         )}
 
         {/* 5 Tabs Navigation */}
-        <div className="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-stone-200 overflow-x-auto no-scrollbar shrink-0">
+        <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-[#E2E8F0] shadow-2xs overflow-x-auto no-scrollbar">
           {(
             [
               { id: 'TIMELINE', label: `${grouping} Breakdown`, icon: BarChart3 },
@@ -554,8 +571,8 @@ export default function ReportsPage() {
                 onClick={() => setActiveTab(t.id)}
                 className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
                   activeTab === t.id
-                    ? 'bg-teal-700 text-white'
-                    : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                    ? 'bg-[#0B1220] text-white'
+                    : 'text-slate-600 hover:bg-[#F8FAFC] hover:text-[#0B1220]'
                 }`}
               >
                 <Icon size={13} />
@@ -567,53 +584,51 @@ export default function ReportsPage() {
 
         {/* Tab 1: Grouped Sales & Profit */}
         {activeTab === 'TIMELINE' && (
-          <div className="bg-white rounded-xl border border-stone-200 overflow-hidden shrink-0">
-            <DataTable
-              data={report?.timeGroupedSales || []}
-              columns={timeColumns}
-              keyExtractor={(r) => r.periodLabel}
-              loading={loading}
-              emptyTitle="No paid sales in selected period."
-              pageSize={25}
-            />
-          </div>
+          <DataTable
+            data={report?.timeGroupedSales || []}
+            columns={timeColumns}
+            keyExtractor={(r) => r.periodLabel}
+            loading={loading}
+            emptyTitle="No paid sales in selected period."
+            pageSize={25}
+          />
         )}
 
         {/* Tab 2: Real-Time P&L Waterfall + OPEX */}
         {activeTab === 'PNL' && report && sum && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 shrink-0">
-            <div className="lg:col-span-2 bg-white rounded-xl border border-stone-200 p-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                <h3 className="font-bold text-stone-900">Income Statement (Real-Time P&amp;L)</h3>
-                <span className="font-mono text-[11px] text-stone-500">{report.rangeLabel}</span>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-3 text-xs">
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                <h3 className="font-bold text-[#0B1220]">Income Statement (Real-Time P&amp;L)</h3>
+                <span className="font-mono text-[11px] text-slate-500">{report.rangeLabel}</span>
               </div>
 
               <div className="space-y-2 font-mono">
-                <div className="flex justify-between py-1.5 border-b border-stone-100">
-                  <span className="font-sans text-stone-700">1. Total Paid Sales Revenue</span>
-                  <span className="font-bold text-stone-900">{formatQar(sum.grossRevenue)}</span>
+                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
+                  <span className="font-sans text-slate-700">1. Total Paid Sales Revenue</span>
+                  <span className="font-bold text-[#0B1220]">{formatQar(sum.grossRevenue)}</span>
                 </div>
-                <div className="flex justify-between py-1 text-stone-500 text-[11px] pl-4">
+                <div className="flex justify-between py-1 text-slate-500 text-[11px] pl-4">
                   <span>In-Store Counter (POS)</span>
                   <span>{formatQar(sum.posRevenue)}</span>
                 </div>
-                <div className="flex justify-between py-1 text-stone-500 text-[11px] pl-4 border-b border-stone-100">
+                <div className="flex justify-between py-1 text-slate-500 text-[11px] pl-4 border-b border-[#E2E8F0]">
                   <span>Online, Shopify &amp; Delivery Apps</span>
                   <span>{formatQar(sum.shopifyRevenue)}</span>
                 </div>
-                <div className="flex justify-between py-1.5 border-b border-stone-100 text-amber-800">
+                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0] text-amber-800">
                   <span className="font-sans">2. Less: Wholesale Product COGS</span>
                   <span className="font-semibold">-{formatQar(sum.totalCost)}</span>
                 </div>
-                <div className="flex justify-between py-1.5 border-b border-stone-100 text-orange-700">
+                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0] text-orange-700">
                   <span className="font-sans">3. Less: Aggregator Commissions (Settled)</span>
                   <span className="font-semibold">-{formatQar(sum.totalCommission)}</span>
                 </div>
-                <div className="flex justify-between py-2 bg-teal-50 px-2.5 rounded-lg border border-teal-200 font-bold text-teal-900">
+                <div className="flex justify-between py-2 bg-[#EFF6FF] px-2.5 rounded-lg border border-[#BFDBFE] font-bold text-[#1D4ED8]">
                   <span className="font-sans">Trading Gross Profit ({sum.grossMargin.toFixed(1)}%)</span>
                   <span>{formatQar(sum.grossProfit)}</span>
                 </div>
-                <div className="flex justify-between py-1.5 border-b border-stone-100 text-rose-700">
+                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0] text-rose-700">
                   <span className="font-sans">
                     4. Less: Operating Expenses ({report.periodExpenses.length} OPEX vouchers)
                   </span>
@@ -635,9 +650,9 @@ export default function ReportsPage() {
             </div>
 
             <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                  <h3 className="font-bold text-stone-900">Live Treasury Balance Check</h3>
+              <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                  <h3 className="font-bold text-[#0B1220]">Live Treasury Balance Check</h3>
                   {trSnap?.isPnlBalanced ? (
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-[11px]">
                       <ShieldCheck size={13} /> Balanced
@@ -649,32 +664,32 @@ export default function ReportsPage() {
                   )}
                 </div>
                 <div className="flex justify-between font-mono">
-                  <span className="text-stone-500">Physical Cash Safe</span>
-                  <span className="font-semibold">{formatQar(trSnap?.cashBalanceQar || 0)}</span>
+                  <span className="text-slate-500">Physical Cash Safe</span>
+                  <span className="font-semibold text-[#0B1220]">{formatQar(trSnap?.cashBalanceQar || 0)}</span>
                 </div>
                 <div className="flex justify-between font-mono">
-                  <span className="text-stone-500">Corporate Bank</span>
-                  <span className="font-semibold">{formatQar(trSnap?.bankBalanceQar || 0)}</span>
+                  <span className="text-slate-500">Corporate Bank</span>
+                  <span className="font-semibold text-[#0B1220]">{formatQar(trSnap?.bankBalanceQar || 0)}</span>
                 </div>
-                <div className="flex justify-between font-mono pt-1.5 border-t border-stone-100 font-bold text-stone-900">
+                <div className="flex justify-between font-mono pt-1.5 border-t border-[#E2E8F0] font-bold text-[#0B1220]">
                   <span>Consolidated Treasury</span>
                   <span>{formatQar(trSnap?.treasuryTotalQar || 0)}</span>
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2 text-xs">
-                <h3 className="font-bold text-stone-900 border-b border-stone-200 pb-1.5">
+              <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-2 text-xs">
+                <h3 className="font-bold text-[#0B1220] border-b border-[#E2E8F0] pb-1.5">
                   OPEX Vouchers in Period ({report.periodExpenses.length})
                 </h3>
-                <div className="max-h-56 overflow-y-auto divide-y divide-stone-100">
+                <div className="max-h-56 overflow-y-auto divide-y divide-[#E2E8F0]">
                   {report.periodExpenses.length === 0 ? (
-                    <p className="text-stone-400 py-4 text-center">No expenses in period.</p>
+                    <p className="text-slate-400 py-4 text-center">No expenses in period.</p>
                   ) : (
                     report.periodExpenses.map((e) => (
                       <div key={e.id} className="py-1.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="font-medium text-stone-900 truncate">{e.title}</div>
-                          <div className="text-[10px] font-mono text-stone-400">
+                          <div className="font-medium text-[#0B1220] truncate">{e.title}</div>
+                          <div className="text-[10px] font-mono text-slate-400">
                             {e.expenseNumber} · {e.category.replace(/_/g, ' ')}
                           </div>
                         </div>
@@ -692,9 +707,9 @@ export default function ReportsPage() {
 
         {/* Tab 3: All Orders Ledger */}
         {activeTab === 'ORDERS' && (
-          <div className="bg-white rounded-xl border border-stone-200 overflow-hidden shrink-0">
-            <div className="p-3 border-b border-stone-200 flex items-center justify-between gap-2 bg-stone-50">
-              <span className="text-xs font-bold text-stone-800">
+          <div className="space-y-3">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-3 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#0B1220]">
                 Itemized Paid Orders ({report?.periodOrdersList.length || 0})
               </span>
               <input
@@ -702,7 +717,7 @@ export default function ReportsPage() {
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
                 placeholder="Search order #, customer, channel..."
-                className="px-3 py-1.5 text-xs border border-stone-200 rounded-lg bg-white w-64"
+                className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-lg bg-[#F8FAFC] w-64 focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <DataTable
@@ -724,53 +739,53 @@ export default function ReportsPage() {
 
         {/* Tab 4: Channels, Payment Tenders & Categories */}
         {activeTab === 'CHANNELS' && report && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 shrink-0">
-            <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs">
-              <h3 className="font-bold text-stone-900 border-b border-stone-200 pb-2">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-2.5 text-xs">
+              <h3 className="font-bold text-[#0B1220] border-b border-[#E2E8F0] pb-2">
                 Performance by Sales Channel
               </h3>
               {report.channelBreakdown.map((ch) => (
-                <div key={ch.channel} className="p-2.5 rounded-lg bg-stone-50 border border-stone-200 space-y-1">
-                  <div className="flex justify-between font-semibold text-stone-900">
+                <div key={ch.channel} className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+                  <div className="flex justify-between font-semibold text-[#0B1220]">
                     <span>{ch.channelLabel}</span>
                     <span className="font-mono">{ch.count} orders</span>
                   </div>
                   <div className="flex justify-between font-mono text-[11px]">
-                    <span className="text-stone-500">Revenue: {formatQar(ch.total)}</span>
+                    <span className="text-slate-500">Revenue: {formatQar(ch.total)}</span>
                     <span className="font-bold text-emerald-700">Profit: {formatQar(ch.netProfit)}</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs">
-              <h3 className="font-bold text-stone-900 border-b border-stone-200 pb-2">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-2.5 text-xs">
+              <h3 className="font-bold text-[#0B1220] border-b border-[#E2E8F0] pb-2">
                 Payment Tenders
               </h3>
               {report.paymentBreakdown.map((pm) => (
-                <div key={pm.method} className="p-2.5 rounded-lg bg-stone-50 border border-stone-200 flex items-center justify-between">
+                <div key={pm.method} className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between">
                   <div>
-                    <div className="font-semibold text-stone-900">{pm.method}</div>
-                    <div className="text-[11px] font-mono text-stone-500">{pm.count} transactions</div>
+                    <div className="font-semibold text-[#0B1220]">{pm.method}</div>
+                    <div className="text-[11px] font-mono text-slate-500">{pm.count} transactions</div>
                   </div>
-                  <span className="font-mono font-bold text-stone-900">{formatQar(pm.total)}</span>
+                  <span className="font-mono font-bold text-[#0B1220]">{formatQar(pm.total)}</span>
                 </div>
               ))}
             </div>
 
-            <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs">
-              <h3 className="font-bold text-stone-900 border-b border-stone-200 pb-2">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-2.5 text-xs">
+              <h3 className="font-bold text-[#0B1220] border-b border-[#E2E8F0] pb-2">
                 Optical Category Breakdown
               </h3>
               {report.categoryBreakdown.map((cat) => (
-                <div key={cat.category} className="p-2.5 rounded-lg bg-stone-50 border border-stone-200 space-y-1">
-                  <div className="flex justify-between font-semibold text-stone-900">
+                <div key={cat.category} className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+                  <div className="flex justify-between font-semibold text-[#0B1220]">
                     <span>{cat.categoryLabel}</span>
                     <span className="font-mono">{cat.unitsSold} pcs</span>
                   </div>
                   <div className="flex justify-between font-mono text-[11px]">
-                    <span className="text-stone-500">Sold: {formatQar(cat.revenue)}</span>
-                    <span className="font-bold text-teal-700">
+                    <span className="text-slate-500">Sold: {formatQar(cat.revenue)}</span>
+                    <span className="font-bold text-[#1D4ED8]">
                       {formatQar(cat.profit)} ({cat.marginPercent.toFixed(1)}%)
                     </span>
                   </div>
@@ -782,35 +797,33 @@ export default function ReportsPage() {
 
         {/* Tab 5: Top Optical Products */}
         {activeTab === 'PRODUCTS' && report && (
-          <div className="bg-white rounded-xl border border-stone-200 overflow-hidden shrink-0">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left text-xs">
-                <thead className="bg-stone-50 text-stone-600 font-semibold border-b border-stone-200 font-mono text-[10px] uppercase">
-                  <tr>
-                    <th className="py-2.5 px-3">Product</th>
-                    <th className="py-2.5 px-3">Brand</th>
-                    <th className="py-2.5 px-3 text-center">Units</th>
-                    <th className="py-2.5 px-3 text-right">Revenue</th>
-                    <th className="py-2.5 px-3 text-right">COGS</th>
-                    <th className="py-2.5 px-3 text-right">Real Profit</th>
-                    <th className="py-2.5 px-3 text-right">Margin %</th>
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-xs">
+              <thead className="bg-[#F8FAFC] text-slate-600 font-semibold border-b border-[#E2E8F0] font-mono text-[10px] uppercase">
+                <tr>
+                  <th className="py-2.5 px-3">Product</th>
+                  <th className="py-2.5 px-3">Brand</th>
+                  <th className="py-2.5 px-3 text-center">Units</th>
+                  <th className="py-2.5 px-3 text-right">Revenue</th>
+                  <th className="py-2.5 px-3 text-right">COGS</th>
+                  <th className="py-2.5 px-3 text-right">Real Profit</th>
+                  <th className="py-2.5 px-3 text-right">Margin %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                {report.topProducts.map((p) => (
+                  <tr key={`${p.name}-${p.brand}`} className="hover:bg-[#EFF6FF]/65 transition-colors">
+                    <td className="py-2.5 px-3 font-medium text-[#0B1220]">{p.name}</td>
+                    <td className="py-2.5 px-3 text-slate-600">{p.brand}</td>
+                    <td className="py-2.5 px-3 text-center font-mono">{p.qty}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold">{formatQar(p.revenue)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-amber-700">{formatQar(p.cost)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">{formatQar(p.profit)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#1D4ED8]">{p.marginPercent.toFixed(1)}%</td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {report.topProducts.map((p) => (
-                    <tr key={`${p.name}-${p.brand}`} className="hover:bg-stone-50/80">
-                      <td className="py-2.5 px-3 font-medium text-stone-900">{p.name}</td>
-                      <td className="py-2.5 px-3 text-stone-600">{p.brand}</td>
-                      <td className="py-2.5 px-3 text-center font-mono">{p.qty}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold">{formatQar(p.revenue)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono text-amber-700">{formatQar(p.cost)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">{formatQar(p.profit)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold text-teal-700">{p.marginPercent.toFixed(1)}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

@@ -359,13 +359,13 @@ export default function PurchasesPage() {
 
   return (
     <Shell title="Purchases & Supply Chain" subtitle="Official POs, Batch Receiving, Reorder Radar & Vendor Ledger">
-      <div className="space-y-4">
-        {/* Top Action Bar matching POS PurchasesView.xaml */}
-        <div className="bg-white border border-stone-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
+        {/* Top Action Bar matching Precision Optical Boutique Chrome */}
+        <div className="bg-white border border-[#E2E8F0] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
           <div>
-            <h1 className="text-sm font-bold text-slate-900">Procurement & Stock Receiving Hub</h1>
+            <h1 className="text-sm font-bold text-[#0B1220] tracking-tight">Procurement &amp; Stock Receiving Hub</h1>
             <p className="text-xs text-slate-500">
-              Synchronized with EyeNova Desktop POS — batch/lot tracking, FOC splitting, & Treasury settlement
+              Synchronized with EyeNova Desktop POS — batch/lot tracking, FOC splitting, &amp; Treasury settlement
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -375,7 +375,7 @@ export default function PurchasesPage() {
                 setEditingSupplier(null);
                 setVendorModalOpen(true);
               }}
-              className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-semibold bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-slate-700 rounded-lg flex items-center gap-1.5 cursor-pointer transition"
             >
               <Building2 className="w-3.5 h-3.5 text-slate-600" /> Vendor
             </button>
@@ -386,14 +386,14 @@ export default function PurchasesPage() {
                 setPrefillReorder(null);
                 setCreatePoOpen(true);
               }}
-              className="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition shadow-2xs"
             >
               <Plus className="w-3.5 h-3.5" /> Create PO
             </button>
             <button
               type="button"
               onClick={() => setDirectInboundOpen(true)}
-              className="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-semibold bg-[#0B1220] hover:bg-[#131C2E] text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition"
             >
               <PackagePlus className="w-3.5 h-3.5" /> Direct In
             </button>
@@ -403,14 +403,14 @@ export default function PurchasesPage() {
                 setRtvSupplierId(null);
                 setReturnModalOpen(true);
               }}
-              className="px-3 py-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Return (RTV)
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('REORDER')}
-              className="px-3 py-1.5 text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg flex items-center gap-1.5 cursor-pointer transition"
             >
               <AlertTriangle className="w-3.5 h-3.5" /> Reorder ({kpis.lowStockCount})
             </button>
@@ -418,14 +418,14 @@ export default function PurchasesPage() {
               type="button"
               onClick={handleQuickExportTopPdf}
               title="Export latest visible document PDF"
-              className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-semibold bg-white border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] text-slate-700 rounded-lg flex items-center gap-1.5 cursor-pointer transition"
             >
-              <FileDown className="w-3.5 h-3.5" /> PDF
+              <FileDown className="w-3.5 h-3.5 text-[#1D4ED8]" /> PDF
             </button>
             <button
               type="button"
               onClick={loadData}
-              className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-semibold bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-slate-700 rounded-lg flex items-center gap-1.5 cursor-pointer transition"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
@@ -436,7 +436,7 @@ export default function PurchasesPage() {
                   setReceivingPo(pendingReceivableOrders[0]);
                   setReceivePoOpen(true);
                 }}
-                className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1.5 shadow-xs"
+                className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer transition"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Receive PO ({pendingReceivableOrders.length})
               </button>
@@ -451,7 +451,7 @@ export default function PurchasesPage() {
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{bannerError}</span>
             </div>
-            <button type="button" onClick={() => setBannerError(null)} className="text-rose-500 font-bold">
+            <button type="button" onClick={() => setBannerError(null)} className="text-rose-500 font-bold cursor-pointer">
               Dismiss
             </button>
           </div>
@@ -462,79 +462,79 @@ export default function PurchasesPage() {
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{bannerSuccess}</span>
             </div>
-            <button type="button" onClick={() => setBannerSuccess(null)} className="text-emerald-600 font-bold">
+            <button type="button" onClick={() => setBannerSuccess(null)} className="text-emerald-600 font-bold cursor-pointer">
               Dismiss
             </button>
           </div>
         )}
 
-        {/* KPI Cards Strip matching POS */}
+        {/* KPI Cards Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-white border border-stone-200 rounded-xl p-4">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500 font-mono">
               <span>Inventory Valuation</span>
-              <Package className="w-4 h-4 text-blue-600" />
+              <Package className="w-4 h-4 text-[#1D4ED8]" />
             </div>
-            <div className="text-xl font-black text-slate-900 mt-1">
+            <div className="text-xl font-bold font-mono text-[#0B1220] mt-1 tabular-nums">
               {formatQar(kpis.totalInventoryCostValue)}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              {data?.products.length ?? 0} Active Catalog Items | {kpis.shipmentsThisMonth} Shipments this mo
+              {data?.products.length ?? 0} Active Catalog Items · {kpis.shipmentsThisMonth} Shipments/mo
             </div>
           </div>
 
-          <div className="bg-white border border-stone-200 rounded-xl p-4">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500 font-mono">
               <span>Low Stock Alerts</span>
               <AlertTriangle className="w-4 h-4 text-amber-500" />
             </div>
-            <div className="text-xl font-black text-amber-600 mt-1">{kpis.lowStockCount}</div>
+            <div className="text-xl font-bold font-mono text-amber-600 mt-1 tabular-nums">{kpis.lowStockCount}</div>
             <div className="text-[11px] text-slate-500 mt-1">
-              Per-power batch & catalog reorder radar
+              Per-power batch &amp; catalog reorder radar
             </div>
           </div>
 
-          <div className="bg-white border border-stone-200 rounded-xl p-4">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500">
-              <span>Open Orders & Payables</span>
-              <ClipboardList className="w-4 h-4 text-indigo-600" />
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500 font-mono">
+              <span>Open Orders &amp; Payables</span>
+              <ClipboardList className="w-4 h-4 text-[#1D4ED8]" />
             </div>
-            <div className="text-xl font-black text-rose-600 mt-1">
+            <div className="text-xl font-bold font-mono text-rose-600 mt-1 tabular-nums">
               {formatQar(kpis.totalUnpaidDebtQar)}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              {kpis.pendingPosCount} Pending Receiving | {kpis.totalSuppliers} Registered Vendors
+              {kpis.pendingPosCount} Pending Receiving · {kpis.totalSuppliers} Registered Vendors
             </div>
           </div>
 
           {/* 3-Bucket Treasury Liquidity Card */}
-          <div className="bg-slate-900 text-white border border-slate-800 rounded-xl p-4">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-400">
+          <div className="bg-[#0B1220] text-white border border-[#1E293B] rounded-xl p-4 shadow-xs">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-400 font-mono">
               <span>Treasury Liquidity</span>
               <Wallet className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="grid grid-cols-3 gap-2 mt-2 text-xs">
-              <div className="bg-slate-800/80 rounded-lg p-1.5">
-                <div className="text-[9px] text-sky-300 font-bold flex items-center gap-1">
+              <div className="bg-[#131C2E] border border-[#1E293B] rounded-lg p-1.5">
+                <div className="text-[9px] text-blue-300 font-bold flex items-center gap-1">
                   <Landmark className="w-2.5 h-2.5" /> BANK
                 </div>
-                <div className="font-mono font-bold text-[11px] mt-0.5 truncate">
+                <div className="font-mono font-bold text-[11px] mt-0.5 truncate tabular-nums">
                   {kpis.treasury.bankBalanceQar.toFixed(2)}
                 </div>
               </div>
-              <div className="bg-slate-800/80 rounded-lg p-1.5">
+              <div className="bg-[#131C2E] border border-[#1E293B] rounded-lg p-1.5">
                 <div className="text-[9px] text-emerald-300 font-bold flex items-center gap-1">
                   <Vault className="w-2.5 h-2.5" /> SAFE
                 </div>
-                <div className="font-mono font-bold text-[11px] mt-0.5 truncate">
+                <div className="font-mono font-bold text-[11px] mt-0.5 truncate tabular-nums">
                   {kpis.treasury.safeCashQar.toFixed(2)}
                 </div>
               </div>
-              <div className="bg-slate-800/80 rounded-lg p-1.5">
+              <div className="bg-[#131C2E] border border-[#1E293B] rounded-lg p-1.5">
                 <div className="text-[9px] text-amber-300 font-bold flex items-center gap-1">
                   <Banknote className="w-2.5 h-2.5" /> TILL
                 </div>
-                <div className="font-mono font-bold text-[11px] mt-0.5 truncate">
+                <div className="font-mono font-bold text-[11px] mt-0.5 truncate tabular-nums">
                   {kpis.treasury.drawerCashQar.toFixed(2)}
                 </div>
               </div>
@@ -543,7 +543,7 @@ export default function PurchasesPage() {
         </div>
 
         {/* Navigation Tabs & Search Filter Bar */}
-        <div className="bg-white border border-stone-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -558,10 +558,10 @@ export default function PurchasesPage() {
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === key
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#0B1220] text-white shadow-xs'
+                    : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" /> {label}
@@ -586,10 +586,10 @@ export default function PurchasesPage() {
                     key={fk}
                     type="button"
                     onClick={() => setPoFilter(fk)}
-                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border ${
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border cursor-pointer transition ${
                       poFilter === fk
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                        : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                     }`}
                   >
                     {fl}
@@ -605,7 +605,7 @@ export default function PurchasesPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search PO #, vendor, lot, item..."
-                className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg w-60 focus:outline-none focus:border-blue-500"
+                className="pl-8 pr-3 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg w-60 focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
           </div>
@@ -613,9 +613,9 @@ export default function PurchasesPage() {
 
         {/* Main Tab Views */}
         {activeTab === 'ORDERS' && (
-          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-2xs overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <thead className="bg-[#F8FAFC] text-[10px] font-bold uppercase font-mono text-slate-500 border-b border-[#E2E8F0]">
                 <tr>
                   <th className="px-4 py-3 text-left">PO # / Date</th>
                   <th className="px-4 py-3 text-left">Supplier / Brand</th>
@@ -626,7 +626,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredOrders.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
@@ -646,15 +646,15 @@ export default function PurchasesPage() {
                       po.payments.length === 0;
 
                     return (
-                      <tr key={po.id} className="hover:bg-slate-50/80 transition-colors">
+                      <tr key={po.id} className="hover:bg-[#EFF6FF]/65 transition-colors">
                         <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{po.poNumber}</div>
+                          <div className="font-bold font-mono text-[#0B1220]">{po.poNumber}</div>
                           <div className="text-[11px] text-slate-500">
                             {formatQatarDate(po.orderDate)} | {po.createdByName}
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-800">{po.supplierName}</div>
+                          <div className="font-semibold text-[#0B1220]">{po.supplierName}</div>
                           <div className="text-[11px] text-slate-500">
                             {po.brandSummary} ({po.items.length} lines, {ordUnits} units)
                           </div>
@@ -698,8 +698,8 @@ export default function PurchasesPage() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono">
-                          <div className="font-black text-slate-900">
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <div className="font-bold text-[#0B1220]">
                             {formatQar(po.totalAmountQar)}
                           </div>
                           <div className="text-[11px] text-emerald-700 font-semibold">
@@ -715,7 +715,7 @@ export default function PurchasesPage() {
                                 setViewPoOpen(true);
                               }}
                               title="View details"
-                              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+                              className="p-1.5 text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EFF6FF] rounded-lg cursor-pointer transition"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
@@ -726,7 +726,7 @@ export default function PurchasesPage() {
                                 setPrefillReorder(null);
                                 setCreatePoOpen(true);
                               }}
-                              className="px-2 py-1 text-[11px] font-semibold bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+                              className="px-2 py-1 text-[11px] font-semibold bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-slate-700 rounded-lg cursor-pointer"
                             >
                               Edit
                             </button>
@@ -738,7 +738,7 @@ export default function PurchasesPage() {
                                     setReceivingPo(po);
                                     setReceivePoOpen(true);
                                   }}
-                                  className="px-2.5 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                                  className="px-2.5 py-1 text-[11px] font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg cursor-pointer"
                                 >
                                   Receive
                                 </button>
@@ -750,7 +750,7 @@ export default function PurchasesPage() {
                                   setPayingPo(po);
                                   setPayPoOpen(true);
                                 }}
-                                className="px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                                className="px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer"
                               >
                                 {po.paymentStatus === 'PAID' ? 'Settle/Hist' : 'Pay'}
                               </button>
@@ -760,7 +760,7 @@ export default function PurchasesPage() {
                               onClick={() =>
                                 downloadPurchasePdf(buildPdfModelFromPo(po), data?.companyProfile)
                               }
-                              className="px-2 py-1 text-[11px] font-semibold bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+                              className="px-2 py-1 text-[11px] font-semibold bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-lg cursor-pointer"
                             >
                               PDF
                             </button>
@@ -769,7 +769,7 @@ export default function PurchasesPage() {
                                 type="button"
                                 onClick={() => handleDeletePo(po)}
                                 title="Delete untouched PO (Admin)"
-                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -786,9 +786,9 @@ export default function PurchasesPage() {
         )}
 
         {activeTab === 'SHIPMENTS' && (
-          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-2xs overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <thead className="bg-[#F8FAFC] text-[10px] font-bold font-mono uppercase text-slate-500 border-b border-[#E2E8F0]">
                 <tr>
                   <th className="px-4 py-3 text-left">Invoice / Ref</th>
                   <th className="px-4 py-3 text-left">Supplier / Rep</th>
@@ -798,7 +798,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredShipments.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
@@ -807,9 +807,9 @@ export default function PurchasesPage() {
                   </tr>
                 ) : (
                   filteredShipments.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/80">
+                    <tr key={s.id} className="hover:bg-[#EFF6FF]/65 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900">
+                        <div className="font-bold font-mono text-[#0B1220]">
                           {s.invoiceNumber || `REC-${s.id.slice(0, 8).toUpperCase()}`}
                         </div>
                         <div className="text-[11px] text-slate-500">
@@ -817,7 +817,7 @@ export default function PurchasesPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-800">{s.supplierName}</div>
+                        <div className="font-semibold text-[#0B1220]">{s.supplierName}</div>
                         {s.deliveredByName && (
                           <div className="text-[11px] text-slate-500">
                             Rep: {s.deliveredByName} {s.supplierRepContact ? `(${s.supplierRepContact})` : ''}
@@ -826,16 +826,16 @@ export default function PurchasesPage() {
                       </td>
                       <td className="px-4 py-3 text-slate-600 max-w-xs">
                         {s.linkedPoNumber && (
-                          <span className="inline-block mr-1.5 px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700 rounded">
+                          <span className="inline-block mr-1.5 px-2 py-0.5 text-[10px] font-bold font-mono bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded">
                             {s.linkedPoNumber}
                           </span>
                         )}
                         <span className="text-[11px] truncate">{s.notes || '—'}</span>
                       </td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-slate-800">
+                      <td className="px-4 py-3 text-center font-mono font-bold text-[#0B1220]">
                         {s.itemsCount} ({s.items.length} lines)
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-black text-slate-900">
+                      <td className="px-4 py-3 text-right font-mono font-bold text-[#0B1220] tabular-nums">
                         {formatQar(s.totalCostQar)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -846,7 +846,7 @@ export default function PurchasesPage() {
                               setViewingShipment(s);
                               setViewShipOpen(true);
                             }}
-                            className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 rounded-lg flex items-center gap-1"
+                            className="px-2.5 py-1 text-[11px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] hover:bg-[#DBEAFE] rounded-lg flex items-center gap-1 cursor-pointer"
                           >
                             <PackageCheck className="w-3.5 h-3.5" /> Inspect / Edit
                           </button>
@@ -858,7 +858,7 @@ export default function PurchasesPage() {
                                 data?.companyProfile
                               )
                             }
-                            className="px-2.5 py-1 text-[11px] font-semibold bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+                            className="px-2.5 py-1 text-[11px] font-semibold bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-lg cursor-pointer"
                           >
                             PDF
                           </button>
@@ -873,9 +873,9 @@ export default function PurchasesPage() {
         )}
 
         {activeTab === 'REORDER' && (
-          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-2xs overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <thead className="bg-[#F8FAFC] text-[10px] font-bold font-mono uppercase text-slate-500 border-b border-[#E2E8F0]">
                 <tr>
                   <th className="px-4 py-3 text-left">Product / Brand</th>
                   <th className="px-4 py-3 text-left">SKU</th>
@@ -886,7 +886,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-right">Quick Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredLowStock.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
@@ -895,13 +895,13 @@ export default function PurchasesPage() {
                   </tr>
                 ) : (
                   filteredLowStock.map((item, idx) => (
-                    <tr key={`${item.productId}-${item.power || 'std'}-${idx}`} className="hover:bg-slate-50">
+                    <tr key={`${item.productId}-${item.power || 'std'}-${idx}`} className="hover:bg-[#EFF6FF]/65 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-800">{item.titleEn}</div>
+                        <div className="font-semibold text-[#0B1220]">{item.titleEn}</div>
                         <div className="text-[11px] text-slate-500">{item.brandName || '—'}</div>
                       </td>
                       <td className="px-4 py-3 font-mono text-slate-600">{item.sku || '—'}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-indigo-700">
+                      <td className="px-4 py-3 font-mono font-bold text-[#1D4ED8]">
                         {item.power || 'Standard'}
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -918,12 +918,12 @@ export default function PurchasesPage() {
                       <td className="px-4 py-3 text-center font-mono text-slate-500">
                         {item.minStockAlert}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono">{formatQar(item.costPriceQar)}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums">{formatQar(item.costPriceQar)}</td>
                       <td className="px-4 py-3 text-right">
                         <button
                           type="button"
                           onClick={() => handleQuickCreatePoFromLowStock(item)}
-                          className="px-3 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                          className="px-3 py-1 text-[11px] font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg cursor-pointer"
                         >
                           Create PO
                         </button>
@@ -937,9 +937,9 @@ export default function PurchasesPage() {
         )}
 
         {activeTab === 'RETURNS' && (
-          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-2xs overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <thead className="bg-[#F8FAFC] text-[10px] font-bold font-mono uppercase text-slate-500 border-b border-[#E2E8F0]">
                 <tr>
                   <th className="px-4 py-3 text-left">Debit Note # / Date</th>
                   <th className="px-4 py-3 text-left">Supplier / PO #</th>
@@ -949,7 +949,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredReturns.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
@@ -958,7 +958,7 @@ export default function PurchasesPage() {
                   </tr>
                 ) : (
                   filteredReturns.map((ret) => (
-                    <tr key={ret.id} className="hover:bg-slate-50/80">
+                    <tr key={ret.id} className="hover:bg-[#EFF6FF]/65 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-bold font-mono text-rose-700">{ret.returnNumber}</div>
                         <div className="text-[11px] text-slate-500">
@@ -966,13 +966,13 @@ export default function PurchasesPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-800">{ret.supplierName}</div>
+                        <div className="font-semibold text-[#0B1220]">{ret.supplierName}</div>
                         {ret.poNumber && (
-                          <div className="text-[11px] font-mono text-blue-600">{ret.poNumber}</div>
+                          <div className="text-[11px] font-mono text-[#1D4ED8]">{ret.poNumber}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-slate-600 max-w-xs">
-                        <div className="font-semibold text-slate-800">{ret.reason.replace(/_/g, ' ')}</div>
+                        <div className="font-semibold text-[#0B1220]">{ret.reason.replace(/_/g, ' ')}</div>
                         <div className="text-[11px] text-slate-500 truncate">
                           {ret.items.map((it) => `${it.productTitle} x${it.quantity}`).join(', ')}
                         </div>
@@ -981,7 +981,7 @@ export default function PurchasesPage() {
                         <span
                           className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-full border ${
                             ret.refundDestination === 'SUPPLIER_CREDIT'
-                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                              ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
                               : ret.refundDestination === 'CASH_SAFE'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : 'bg-sky-50 text-sky-700 border-sky-200'
@@ -990,7 +990,7 @@ export default function PurchasesPage() {
                           {ret.refundDestination.replace(/_/g, ' ')}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-black text-rose-700">
+                      <td className="px-4 py-3 text-right font-mono font-bold text-rose-700 tabular-nums">
                         {formatQar(ret.totalAmountQar)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -998,7 +998,7 @@ export default function PurchasesPage() {
                           <button
                             type="button"
                             onClick={() => downloadRtvPdf(ret, data?.companyProfile)}
-                            className="px-2.5 py-1 text-[11px] font-semibold bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+                            className="px-2.5 py-1 text-[11px] font-semibold bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-lg cursor-pointer"
                           >
                             Debit Note PDF
                           </button>
@@ -1006,7 +1006,7 @@ export default function PurchasesPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteReturn(ret)}
-                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
                               title="Delete & revert vendor return (Admin)"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1023,9 +1023,9 @@ export default function PurchasesPage() {
         )}
 
         {activeTab === 'SUPPLIERS' && (
-          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-2xs overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <thead className="bg-[#F8FAFC] text-[10px] font-bold font-mono uppercase text-slate-500 border-b border-[#E2E8F0]">
                 <tr>
                   <th className="px-4 py-3 text-left">Supplier / Brand</th>
                   <th className="px-4 py-3 text-left">Contact</th>
@@ -1036,7 +1036,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredSuppliers.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
@@ -1045,12 +1045,12 @@ export default function PurchasesPage() {
                   </tr>
                 ) : (
                   filteredSuppliers.map((sup) => (
-                    <tr key={sup.id} className="hover:bg-slate-50">
+                    <tr key={sup.id} className="hover:bg-[#EFF6FF]/65 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                        <div className="font-bold text-[#0B1220] flex items-center gap-1.5">
                           <span>{sup.name}</span>
                           {sup.isMultiBrand && (
-                            <span className="px-1.5 py-0.5 text-[9px] font-bold bg-indigo-100 text-indigo-700 rounded">
+                            <span className="px-1.5 py-0.5 text-[9px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded">
                               Multi-Brand
                             </span>
                           )}
@@ -1073,13 +1073,13 @@ export default function PurchasesPage() {
                         </span>
                         <div className="text-[10px] text-slate-500 mt-0.5">{sup.currency}</div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700">
+                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 tabular-nums">
                         {formatQar(sup.advanceCreditBalanceQar)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900">
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#0B1220] tabular-nums">
                         {formatQar(sup.totalSpendQar)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-rose-600">
+                      <td className="px-4 py-3 text-right font-mono font-bold text-rose-600 tabular-nums">
                         {formatQar(sup.unpaidBalanceQar)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -1090,7 +1090,7 @@ export default function PurchasesPage() {
                               setRtvSupplierId(sup.id);
                               setReturnModalOpen(true);
                             }}
-                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
                             title="Return goods (RTV) to vendor"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
@@ -1101,7 +1101,7 @@ export default function PurchasesPage() {
                               setEditingSupplier(sup);
                               setVendorModalOpen(true);
                             }}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                            className="p-1.5 text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EFF6FF] rounded-lg cursor-pointer"
                             title="Edit vendor"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -1110,7 +1110,7 @@ export default function PurchasesPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteSupplier(sup)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
                               title="Delete vendor (Admin)"
                             >
                               <Trash2 className="w-3.5 h-3.5" />

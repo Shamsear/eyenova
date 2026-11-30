@@ -355,12 +355,12 @@ export default function BatchesPage() {
     {
       key: 'batchNo',
       header: 'Batch / Lot #',
-      className: 'w-32 font-mono font-medium text-stone-900 whitespace-nowrap',
+      className: 'w-32 font-mono font-semibold text-[#0B1220] whitespace-nowrap',
       render: (b) => (
         <div>
           <span className="truncate block">{b.batchNo}</span>
           {b.isFoc && (
-            <span className="px-1 py-0.2 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[9px] font-mono">
+            <span className="px-1.5 py-0.2 bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded text-[9px] font-mono">
               FOC FREE
             </span>
           )}
@@ -372,10 +372,10 @@ export default function BatchesPage() {
       header: 'Brand & Product',
       render: (b) => (
         <div className="truncate max-w-[220px]">
-          <span className="font-medium text-stone-900 truncate block leading-tight">
+          <span className="font-medium text-[#0B1220] truncate block leading-tight">
             {b.product}
           </span>
-          <span className="text-[10px] text-stone-400 font-mono uppercase tracking-wider block truncate">
+          <span className="text-[10px] text-slate-400 font-mono uppercase tracking-wider block truncate">
             {b.brand} · {b.sku}
           </span>
         </div>
@@ -385,15 +385,15 @@ export default function BatchesPage() {
       key: 'specs',
       header: 'Power / Specs',
       priority: 'standard',
-      render: (b) => <span className="font-mono text-xs text-stone-700">{b.specs || 'Plano'}</span>,
+      render: (b) => <span className="font-mono text-xs text-slate-700">{b.specs || 'Plano'}</span>,
     },
     {
       key: 'expDate',
       header: 'Mfg / Expiry',
       render: (b) => (
         <div className="font-mono text-xs">
-          <div className="text-stone-900">{b.expDate}</div>
-          <div className="text-[10px] text-stone-400">
+          <div className="text-[#0B1220]">{b.expDate}</div>
+          <div className="text-[10px] text-slate-400">
             {b.daysUntilExpiry !== null
               ? b.daysUntilExpiry <= 0
                 ? 'Expired'
@@ -408,7 +408,7 @@ export default function BatchesPage() {
       header: 'Stock Qty',
       align: 'right',
       render: (b) => (
-        <span className="font-mono font-semibold text-stone-900 tabular-nums">
+        <span className="font-mono font-semibold text-[#0B1220] tabular-nums">
           {b.stockQty} pcs
         </span>
       ),
@@ -421,7 +421,7 @@ export default function BatchesPage() {
       render: (b) => (
         <div className="font-mono text-xs tabular-nums">
           <div className="text-amber-700">C: {b.unitCostQar.toFixed(2)}</div>
-          <div className="text-stone-600 text-[10px]">R: {b.retailPriceQar.toFixed(2)}</div>
+          <div className="text-slate-600 text-[10px]">R: {b.retailPriceQar.toFixed(2)}</div>
         </div>
       ),
     },
@@ -446,7 +446,7 @@ export default function BatchesPage() {
             type="button"
             onClick={() => openEditModal(b)}
             title="Edit batch dates/lot"
-            className="p-1.5 rounded border border-stone-200 text-stone-600 hover:bg-stone-100 cursor-pointer"
+            className="p-1.5 rounded border border-[#E2E8F0] text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] transition cursor-pointer"
           >
             <Pencil size={12} />
           </button>
@@ -486,18 +486,18 @@ export default function BatchesPage() {
       title="FEFO Batches, Valuation & Expiry Radar"
       subtitle="4-tier expiry monitoring, cost/margin valuation, edit locks & audited scrap write-offs"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-3 overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {bannerMsg && (
-          <div className="px-3 py-2 rounded-lg bg-stone-900 text-stone-50 text-xs font-mono flex items-center justify-between">
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#0B1220] text-white text-xs font-mono flex items-center justify-between">
             <span>{bannerMsg}</span>
-            <button type="button" onClick={() => setBannerMsg('')} className="underline">
+            <button type="button" onClick={() => setBannerMsg('')} className="underline text-blue-300 cursor-pointer">
               Dismiss
             </button>
           </div>
         )}
 
         {/* 5 KPI Strip matching POS BatchesViewModel */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 shrink-0">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
           <KpiCard
             label="Total Shelf Units"
             value={`${kpis.totalUnits} pcs`}
@@ -568,7 +568,7 @@ export default function BatchesPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as (typeof SORT_OPTIONS)[number])}
-              className="min-h-[36px] px-2.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700"
+              className="min-h-[36px] px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
             >
               {SORT_OPTIONS.map((s) => (
                 <option key={s} value={s}>
@@ -581,9 +581,9 @@ export default function BatchesPage() {
               onClick={() =>
                 downloadBatchesPdf(sortedFilteredBatches, { filterLabel: statusFilter })
               }
-              className="min-h-[36px] px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[36px] px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] transition flex items-center gap-1.5 cursor-pointer"
             >
-              <FileText size={13} />
+              <FileText size={13} className="text-[#1D4ED8]" />
               <span>Export PDF</span>
             </button>
           </div>
@@ -599,24 +599,24 @@ export default function BatchesPage() {
           pageSizeOptions={[10, 25, 50, 100]}
           renderCard={(b) => (
             <>
-              <div className="flex items-center justify-between gap-2 pb-1 border-b border-stone-100">
-                <span className="font-mono font-medium text-xs text-stone-900 truncate">
+              <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E2E8F0]">
+                <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
                   {b.batchNo}
                 </span>
                 <StatusIndicator status={b.status} variant={batchStatusVariant(b.status)} />
               </div>
-              <div className="text-xs font-medium text-stone-900 truncate">{b.product}</div>
-              <div className="flex justify-between text-[11px] font-mono text-stone-500">
+              <div className="text-xs font-medium text-[#0B1220] truncate">{b.product}</div>
+              <div className="flex justify-between text-[11px] font-mono text-slate-500">
                 <span>{b.specs}</span>
                 <span>
                   {b.stockQty} pcs · {formatQar(b.totalCostQar)}
                 </span>
               </div>
-              <div className="flex justify-end gap-1.5 pt-1 border-t border-stone-100">
+              <div className="flex justify-end gap-1.5 pt-1 border-t border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => openEditModal(b)}
-                  className="px-2 py-1 text-[11px] border border-stone-200 rounded"
+                  className="px-2 py-1 text-[11px] border border-[#E2E8F0] text-slate-700 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] rounded"
                 >
                   Edit
                 </button>
@@ -647,7 +647,7 @@ export default function BatchesPage() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         maxWidthClass="sm:max-w-md"
-        icon={<Layers size={16} className="text-teal-700" />}
+        icon={<Layers size={16} className="text-[#1D4ED8]" />}
         title="Register New Optical Batch"
         subtitle="Explicit Product & Expiry Lot Entry"
         bodyClassName="p-4 sm:p-5"
@@ -660,7 +660,7 @@ export default function BatchesPage() {
           )}
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Catalog Product *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Catalog Product *</label>
             <SearchableSelect
               value={addForm.productId}
               onChange={(pid) => {
@@ -678,18 +678,18 @@ export default function BatchesPage() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Batch / Lot # *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Batch / Lot # *</label>
               <input
                 type="text"
                 required
                 value={addForm.batchNo}
                 onChange={(e) => setAddForm({ ...addForm, batchNo: e.target.value })}
                 placeholder="LOT-2026-01"
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Sphere Power</label>
+              <label className="block text-slate-700 font-semibold mb-1">Sphere Power</label>
               <SearchableSelect
                 value={addForm.specs}
                 onChange={(v) => setAddForm({ ...addForm, specs: v })}
@@ -701,75 +701,75 @@ export default function BatchesPage() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Cylinder (Toric)</label>
+              <label className="block text-slate-700 font-semibold mb-1">Cylinder (Toric)</label>
               <input
                 type="text"
                 value={addForm.cylinder}
                 onChange={(e) => setAddForm({ ...addForm, cylinder: e.target.value })}
                 placeholder="-0.75 (optional)"
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Axis (Toric)</label>
+              <label className="block text-slate-700 font-semibold mb-1">Axis (Toric)</label>
               <input
                 type="number"
                 value={addForm.axis}
                 onChange={(e) => setAddForm({ ...addForm, axis: e.target.value })}
                 placeholder="180 (optional)"
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Mfg Date</label>
+              <label className="block text-slate-700 font-semibold mb-1">Mfg Date</label>
               <input
                 type="date"
                 value={addForm.mfgDate}
                 onChange={(e) => setAddForm({ ...addForm, mfgDate: e.target.value })}
-                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Expiry Date *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Expiry Date *</label>
               <input
                 type="date"
                 required
                 value={addForm.expDate}
                 onChange={(e) => setAddForm({ ...addForm, expDate: e.target.value })}
-                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Quantity *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Quantity *</label>
               <input
                 type="number"
                 min="1"
                 required
                 value={addForm.stockQty}
                 onChange={(e) => setAddForm({ ...addForm, stockQty: e.target.value })}
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Unit Cost (QAR)</label>
+              <label className="block text-slate-700 font-semibold mb-1">Unit Cost (QAR)</label>
               <input
                 type="number"
                 step="0.01"
                 disabled={addForm.isFoc}
                 value={addForm.isFoc ? '0' : addForm.costPriceQar}
                 onChange={(e) => setAddForm({ ...addForm, costPriceQar: e.target.value })}
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono disabled:opacity-50"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono disabled:opacity-50 focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-stone-700">
+          <label className="flex items-center gap-2 text-slate-700">
             <input
               type="checkbox"
               checked={addForm.isFoc}
@@ -778,18 +778,18 @@ export default function BatchesPage() {
             <span>FOC (Free of Charge promotional / tester batch, Cost = 0 QAR)</span>
           </label>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setIsAddModalOpen(false)}
-              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
+              className="min-h-[38px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[38px] px-4 rounded-lg bg-teal-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[38px] px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {submitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
               <span>Register Batch</span>
@@ -803,7 +803,7 @@ export default function BatchesPage() {
         open={Boolean(editingBatch)}
         onClose={() => setEditingBatch(null)}
         maxWidthClass="sm:max-w-md"
-        icon={<Pencil size={16} className="text-teal-700" />}
+        icon={<Pencil size={16} className="text-[#1D4ED8]" />}
         title={`Edit Batch ${editingBatch?.batchNo || ''}`}
         subtitle={editingBatch?.product || ''}
         bodyClassName="p-4 sm:p-5"
@@ -815,68 +815,68 @@ export default function BatchesPage() {
             </div>
           )}
 
-          <p className="text-[11px] text-stone-500 bg-stone-50 p-2 rounded border border-stone-200">
+          <p className="text-[11px] text-slate-600 bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0]">
             Batches with sales or write-off history lock Lot #, Cost, FOC, and Qty — only Mfg/Expiry
             dates can be corrected on active history batches.
           </p>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Batch / Lot #</label>
+              <label className="block text-slate-700 font-semibold mb-1">Batch / Lot #</label>
               <input
                 type="text"
                 required
                 value={editForm.batchNumber}
                 onChange={(e) => setEditForm({ ...editForm, batchNumber: e.target.value })}
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Quantity</label>
+              <label className="block text-slate-700 font-semibold mb-1">Quantity</label>
               <input
                 type="number"
                 min="0"
                 value={editForm.quantity}
                 onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Mfg Date</label>
+              <label className="block text-slate-700 font-semibold mb-1">Mfg Date</label>
               <input
                 type="date"
                 value={editForm.manufactureDate}
                 onChange={(e) => setEditForm({ ...editForm, manufactureDate: e.target.value })}
-                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Expiry Date</label>
+              <label className="block text-slate-700 font-semibold mb-1">Expiry Date</label>
               <input
                 type="date"
                 value={editForm.expiryDate}
                 onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
-                className="w-full min-h-[38px] px-2.5 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Unit Cost (QAR)</label>
+            <label className="block text-slate-700 font-semibold mb-1">Unit Cost (QAR)</label>
             <input
               type="number"
               step="0.01"
               disabled={editForm.isFoc}
               value={editForm.isFoc ? '0' : editForm.costPriceQar}
               onChange={(e) => setEditForm({ ...editForm, costPriceQar: e.target.value })}
-              className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+              className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
             />
           </div>
 
-          <label className="flex items-center gap-2 text-stone-700">
+          <label className="flex items-center gap-2 text-slate-700">
             <input
               type="checkbox"
               checked={editForm.isFoc}
@@ -885,18 +885,18 @@ export default function BatchesPage() {
             <span>FOC (Zero Cost Batch)</span>
           </label>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setEditingBatch(null)}
-              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
+              className="min-h-[38px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[38px] px-4 rounded-lg bg-teal-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+              className="min-h-[38px] px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold cursor-pointer disabled:opacity-50"
             >
               {submitting ? 'Saving...' : 'Save Changes'}
             </button>
@@ -923,7 +923,7 @@ export default function BatchesPage() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">
+              <label className="block text-slate-700 font-semibold mb-1">
                 Write-Off Quantity *
               </label>
               <input
@@ -933,15 +933,15 @@ export default function BatchesPage() {
                 required
                 value={scrapForm.quantity}
                 onChange={(e) => setScrapForm({ ...scrapForm, quantity: e.target.value })}
-                className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Reason *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Reason *</label>
               <select
                 value={scrapForm.reason}
                 onChange={(e) => setScrapForm({ ...scrapForm, reason: e.target.value })}
-                className="w-full min-h-[38px] px-2 bg-stone-50 border border-stone-200 rounded-lg"
+                className="w-full min-h-[38px] px-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               >
                 {WRITEOFF_REASONS.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -963,21 +963,21 @@ export default function BatchesPage() {
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Audit Notes</label>
+            <label className="block text-slate-700 font-semibold mb-1">Audit Notes</label>
             <input
               type="text"
               value={scrapForm.notes}
               onChange={(e) => setScrapForm({ ...scrapForm, notes: e.target.value })}
               placeholder="Damaged blister, expired display box, etc."
-              className="w-full min-h-[38px] px-3 bg-stone-50 border border-stone-200 rounded-lg"
+              className="w-full min-h-[38px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setScrapBatch(null)}
-              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
+              className="min-h-[38px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>

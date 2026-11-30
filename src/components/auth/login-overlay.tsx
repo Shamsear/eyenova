@@ -178,12 +178,12 @@ export function LoginOverlay() {
   }, [handleDigit, handleBackspace, handleClear, handleLoginSubmit]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-100/95 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-stone-200 w-full max-w-3xl overflow-hidden flex flex-col md:flex-row shadow-xl my-auto max-h-[96dvh] md:max-h-none overflow-y-auto md:overflow-visible">
+    <div className="fixed inset-0 z-50 bg-[#0B1220]/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] w-full max-w-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl my-auto max-h-[96dvh] md:max-h-none overflow-y-auto md:overflow-visible">
         {/* Mobile Header Banner (< md) */}
-        <div className="md:hidden bg-stone-50 px-4 py-3 border-b border-stone-200 flex items-center justify-between shrink-0">
+        <div className="md:hidden bg-[#0B1220] px-4 py-3 border-b border-[#1E293B] flex items-center justify-between shrink-0 text-white">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-teal-700/10 border border-teal-700/20 p-1 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0">
               <Image
                 src="/logo.png"
                 alt="EyeNova Optics"
@@ -193,25 +193,25 @@ export function LoginOverlay() {
               />
             </div>
             <div className="min-w-0">
-              <h2 className="font-semibold text-xs tracking-tight text-stone-900 truncate">
+              <h2 className="font-semibold text-xs tracking-tight text-white truncate">
                 EyeNova Optics
               </h2>
-              <p className="text-[10px] text-stone-500 font-mono truncate">
+              <p className="text-[10px] text-slate-400 font-mono truncate">
                 {selectedStore?.name || 'Retail Register'}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[10px] font-mono shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-pulse" />
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#131C2E] border border-[#1E293B] text-emerald-300 text-[10px] font-mono shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>Online</span>
           </div>
         </div>
 
-        {/* Desktop Sidebar (>= md) */}
-        <div className="hidden md:flex md:w-64 bg-stone-50 p-5 flex-col justify-between border-r border-stone-200 shrink-0">
+        {/* Desktop Obsidian Command Brand Column (>= md) */}
+        <div className="hidden md:flex md:w-64 bg-[#0B1220] text-slate-200 p-5 flex-col justify-between border-r border-[#1E293B] shrink-0">
           <div className="space-y-5">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-teal-700/10 border border-teal-700/20 p-1.5 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs">
                 <Image
                   src="/logo.png"
                   alt="EyeNova Optics"
@@ -221,54 +221,54 @@ export function LoginOverlay() {
                 />
               </div>
               <div className="min-w-0">
-                <h2 className="font-semibold text-sm tracking-tight text-stone-900 truncate">
+                <h2 className="font-semibold text-sm tracking-tight text-white truncate">
                   EyeNova Optics
                 </h2>
-                <p className="text-[10px] text-teal-700 font-mono tracking-wide truncate">
-                  Optical Retail Register
+                <p className="text-[10px] text-sky-400 font-mono tracking-wide truncate">
+                  Precision Retail ERP
                 </p>
               </div>
             </div>
 
-            <div className="p-3 bg-white rounded-xl border border-stone-200 space-y-1">
-              <div className="flex items-center gap-1.5 text-stone-400 text-[10px] font-mono uppercase tracking-wider">
-                <Store size={11} className="text-teal-700" />
+            <div className="p-3 bg-[#131C2E] rounded-xl border border-[#1E293B] space-y-1">
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] font-mono uppercase tracking-wider">
+                <Store size={11} className="text-sky-400" />
                 <span className="truncate">Active Branch</span>
               </div>
-              <div className="font-semibold text-xs text-stone-900 truncate">
+              <div className="font-semibold text-xs text-white truncate">
                 {selectedStore?.name || 'EyeNova Optical'}
               </div>
-              <div className="text-[10px] text-stone-500 font-mono truncate">
+              <div className="text-[10px] text-slate-400 font-mono truncate">
                 {selectedStore?.code || 'ST-01'}
               </div>
             </div>
 
-            <div className="space-y-2 text-[11px] text-stone-600">
+            <div className="space-y-2 text-[11px] text-slate-300">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-teal-600 shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                 <span className="truncate">Database Connected</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-stone-400 shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
                 <span className="truncate font-mono">0–9 Keys + Enter Supported</span>
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-stone-200/70 text-[10px] text-stone-400 font-mono flex items-center justify-between">
+          <div className="pt-4 border-t border-[#1E293B] text-[10px] text-slate-500 font-mono flex items-center justify-between">
             <span>EyeNova POS</span>
             <span>Qatar (QAR)</span>
           </div>
         </div>
 
         {/* Right Form Area */}
-        <div className="flex-1 p-4 sm:p-5 md:p-6 flex flex-col justify-between bg-white text-stone-900 min-w-0">
+        <div className="flex-1 p-4 sm:p-5 md:p-6 flex flex-col justify-between bg-white text-[#0B1220] min-w-0">
           <div>
             {/* Header with Store Selector */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-stone-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[#E2E8F0]">
               <div className="min-w-0">
-                <h1 className="text-sm font-semibold text-stone-900">Cashier Sign In</h1>
-                <p className="text-[11px] text-stone-500">
+                <h1 className="text-sm font-semibold text-[#0B1220]">Cashier Sign In</h1>
+                <p className="text-[11px] text-slate-500">
                   Select operator profile and enter security PIN
                 </p>
               </div>
@@ -298,19 +298,19 @@ export function LoginOverlay() {
               {/* Operator Profiles */}
               <div className="md:col-span-6 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider block">
+                  <span className="text-[11px] font-medium text-slate-500 block">
                     Operator Profile
                   </span>
                   {selectedUser && (
-                    <span className="text-[10px] font-mono text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+                    <span className="text-[10px] font-mono text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded-md border border-[#BFDBFE]">
                       {selectedUser.fullName.split(' ')[0]}
                     </span>
                   )}
                 </div>
 
                 {loading ? (
-                  <div className="py-6 flex flex-col items-center justify-center gap-2 text-stone-400 text-xs">
-                    <Loader2 size={16} className="animate-spin text-teal-700" />
+                  <div className="py-6 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
+                    <Loader2 size={16} className="animate-spin text-[#1D4ED8]" />
                     <span>Loading profiles...</span>
                   </div>
                 ) : (
@@ -327,16 +327,16 @@ export function LoginOverlay() {
                           }}
                           className={`w-full min-h-[44px] px-2.5 py-2 rounded-xl border transition-all text-left flex items-center justify-between gap-2 min-w-0 cursor-pointer ${
                             isSelected
-                              ? 'bg-stone-900 border-stone-900 text-white font-medium shadow-xs'
-                              : 'bg-white border-stone-200 hover:bg-stone-50 text-stone-700'
+                              ? 'bg-[#0B1220] border-[#0B1220] text-white font-medium shadow-xs'
+                              : 'bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] text-slate-700'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <div
                               className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-mono font-semibold shrink-0 ${
                                 isSelected
-                                  ? 'bg-teal-600 text-white'
-                                  : 'bg-stone-100 text-stone-700'
+                                  ? 'bg-[#1D4ED8] text-white'
+                                  : 'bg-slate-100 text-slate-700'
                               }`}
                             >
                               {u.initials}
@@ -347,8 +347,8 @@ export function LoginOverlay() {
                           <span
                             className={`text-[9px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
                               isSelected
-                                ? 'bg-stone-800 text-teal-200 border-stone-700'
-                                : 'bg-stone-100 text-stone-600 border-stone-200/80'
+                                ? 'bg-[#131C2E] text-sky-300 border-[#1E293B]'
+                                : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0]'
                             }`}
                           >
                             {u.roleBadge}
@@ -362,23 +362,23 @@ export function LoginOverlay() {
 
               {/* Tactile PIN Keypad */}
               <div className="md:col-span-6 space-y-2">
-                <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-medium text-slate-500 block">
                   Security PIN
                 </span>
 
                 {/* Masked PIN Dots */}
-                <div className="relative h-11 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-center px-3">
+                <div className="relative h-11 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-center px-3">
                   {pinInput ? (
                     <div className="flex items-center gap-2.5">
                       {Array.from({ length: pinInput.length }).map((_, i) => (
                         <span
                           key={i}
-                          className="inline-block w-3 h-3 rounded-full bg-teal-700 animate-in zoom-in-50 duration-100"
+                          className="inline-block w-3 h-3 rounded-full bg-[#1D4ED8] animate-in zoom-in-50 duration-100"
                         />
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs text-stone-400 font-mono text-center truncate px-2">
+                    <span className="text-xs text-slate-400 font-mono text-center truncate px-2">
                       {selectedUser
                         ? `Enter ${selectedUser.fullName.split(' ')[0]}'s PIN`
                         : 'Select a profile first'}
@@ -389,21 +389,21 @@ export function LoginOverlay() {
                     <button
                       type="button"
                       onClick={handleClear}
-                      className="absolute right-2 px-2 py-1 text-[10px] font-mono text-stone-500 hover:text-stone-900 cursor-pointer"
+                      className="absolute right-2 px-2 py-1 text-[10px] font-mono text-slate-500 hover:text-[#0B1220] cursor-pointer"
                     >
                       Clear
                     </button>
                   )}
                 </div>
 
-                {/* 52px Mobile / 48px Desktop Keypad */}
+                {/* Tactile Keypad */}
                 <div className="grid grid-cols-3 gap-2 sm:gap-1.5">
                   {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
                     <button
                       key={digit}
                       type="button"
                       onClick={() => handleDigit(digit)}
-                      className="h-13 sm:h-11 bg-stone-50 hover:bg-stone-100 active:scale-[0.97] active:bg-stone-200 border border-stone-200 rounded-xl text-base sm:text-sm font-mono font-semibold text-stone-900 transition cursor-pointer flex items-center justify-center touch-manipulation"
+                      className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-[0.97] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-xl text-base sm:text-sm font-mono font-semibold text-[#0B1220] transition cursor-pointer flex items-center justify-center touch-manipulation"
                     >
                       {digit}
                     </button>
@@ -412,7 +412,7 @@ export function LoginOverlay() {
                   <button
                     type="button"
                     onClick={handleClear}
-                    className="h-13 sm:h-11 bg-stone-50 hover:bg-stone-100 active:scale-[0.97] border border-stone-200 rounded-xl text-xs font-mono font-medium text-stone-600 transition cursor-pointer flex items-center justify-center touch-manipulation"
+                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-slate-100 active:scale-[0.97] border border-[#E2E8F0] rounded-xl text-xs font-mono font-medium text-slate-600 transition cursor-pointer flex items-center justify-center touch-manipulation"
                   >
                     Clear
                   </button>
@@ -420,7 +420,7 @@ export function LoginOverlay() {
                   <button
                     type="button"
                     onClick={() => handleDigit('0')}
-                    className="h-13 sm:h-11 bg-stone-50 hover:bg-stone-100 active:scale-[0.97] active:bg-stone-200 border border-stone-200 rounded-xl text-base sm:text-sm font-mono font-semibold text-stone-900 transition cursor-pointer flex items-center justify-center touch-manipulation"
+                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-[0.97] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-xl text-base sm:text-sm font-mono font-semibold text-[#0B1220] transition cursor-pointer flex items-center justify-center touch-manipulation"
                   >
                     0
                   </button>
@@ -429,7 +429,7 @@ export function LoginOverlay() {
                     type="button"
                     onClick={handleBackspace}
                     aria-label="Backspace"
-                    className="h-13 sm:h-11 bg-stone-50 hover:bg-stone-100 active:scale-[0.97] border border-stone-200 rounded-xl flex items-center justify-center text-stone-600 transition cursor-pointer touch-manipulation"
+                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-slate-100 active:scale-[0.97] border border-[#E2E8F0] rounded-xl flex items-center justify-center text-slate-600 transition cursor-pointer touch-manipulation"
                   >
                     <Delete size={17} />
                   </button>
@@ -439,7 +439,7 @@ export function LoginOverlay() {
           </div>
 
           {/* Bottom Actions & Error */}
-          <div className="pt-3.5 sm:pt-4 border-t border-stone-200 space-y-2.5 mt-3">
+          <div className="pt-3.5 sm:pt-4 border-t border-[#E2E8F0] space-y-2.5 mt-3">
             {errorMessage && (
               <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
                 <AlertCircle size={14} className="shrink-0 text-rose-600" />
@@ -451,16 +451,16 @@ export function LoginOverlay() {
               type="button"
               onClick={() => handleLoginSubmit()}
               disabled={submitting || !selectedUser || !pinInput}
-              className="w-full h-12 bg-teal-700 hover:bg-teal-800 text-white rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-40 cursor-pointer shadow-xs"
+              className="w-full h-12 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-40 cursor-pointer shadow-xs"
             >
               {submitting ? (
                 <>
-                  <Loader2 size={15} className="animate-spin text-teal-100" />
+                  <Loader2 size={15} className="animate-spin text-sky-100" />
                   <span>Verifying PIN...</span>
                 </>
               ) : (
                 <>
-                  <KeyRound size={15} className="text-teal-100" />
+                  <KeyRound size={15} className="text-sky-100" />
                   <span>Unlock POS Register</span>
                 </>
               )}

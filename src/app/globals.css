@@ -1,21 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafaf9; /* stone-50 */
-  --foreground: #1c1917; /* stone-900 */
-  --card: #ffffff;
-  --card-foreground: #1c1917;
-  --muted: #f5f5f4; /* stone-100 */
-  --muted-foreground: #57534e; /* stone-600 for >= 4.5:1 contrast */
-  --border: #e7e5e4; /* stone-200 */
-  --border-subtle: #f5f5f4; /* stone-100 */
-  --accent: #0f766e; /* precision teal */
-  --accent-hover: #115e59; /* teal-800 */
-  --accent-soft: #f0fdfa; /* teal-50 */
-  --accent-border: #99f6e4; /* teal-200 */
-  --accent-foreground: #ffffff;
-  --primary: #1c1917; /* stone-900 */
-  --primary-foreground: #fafaf9;
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-muted: #eef2f7;
+
+  --ink-primary: #0b1220;
+  --ink-secondary: #334155;
+  --ink-muted: #475569;
+
+  --border-hairline: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --rail-bg: #0b1220;
+  --rail-header: #070d19;
+  --rail-surface: #131c2e;
+  --rail-border: #1e293b;
+
+  --accent-primary: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+
+  --positive: #059669;
+  --warning: #d97706;
+  --critical: #dc2626;
 }
 
 html {
@@ -25,15 +35,16 @@ html {
   text-size-adjust: 100%;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   height: -webkit-fill-available;
   max-height: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -41,8 +52,6 @@ body {
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  /* Safe area handling for iPad Pro and notched devices */
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
@@ -58,7 +67,7 @@ a,
   touch-action: manipulation;
 }
 
-/* Smooth momentum scrolling for older iOS Safari (iOS 12 - 15) */
+/* Smooth momentum scrolling for touch Safari */
 .overflow-y-auto,
 .overflow-x-auto,
 .overflow-auto,
@@ -67,13 +76,12 @@ a,
   -webkit-overflow-scrolling: touch;
 }
 
-/* Fallback for backdrop-blur on older iPad Safari versions */
 @supports not (backdrop-filter: blur(1px)) {
   .backdrop-blur-xs,
   .backdrop-blur-sm,
   .backdrop-blur-md,
   .backdrop-blur {
-    background-color: rgba(0, 0, 0, 0.6) !important;
+    background-color: rgba(11, 18, 32, 0.72) !important;
   }
 }
 @supports (-webkit-backdrop-filter: blur(1px)) {
@@ -89,23 +97,46 @@ a,
   }
 }
 
-code, kbd, samp, pre, .font-mono {
+code,
+kbd,
+samp,
+pre,
+.font-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Swiss typography & tabular alignment */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Strict single line discipline helper */
 .single-line {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Hide scrollbars completely while keeping scroll functionality */
+/* Surface helpers for unified boutique precision */
+.boutique-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(11, 18, 32, 0.04);
+}
+
+.boutique-input {
+  background-color: #ffffff;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.625rem;
+  color: var(--ink-primary);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.boutique-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+}
+
+/* Hide scrollbars cleanly where explicitly opted out */
 .no-scrollbar,
 .scrollbar-none {
   -ms-overflow-style: none;
@@ -118,46 +149,46 @@ code, kbd, samp, pre, .font-mono {
   height: 0;
 }
 
-/* Crisp professional scrollbars */
+/* Calibrated cool slate scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d6d3d1; /* stone-300 */
-  border-radius: 4px;
+  background: #cbd5e1;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e; /* stone-400 */
+  background: #94a3b8;
 }
 
-/* Selection */
 ::selection {
-  background-color: #ccfbf1;
-  color: #134e4a;
+  background-color: #dbeafe;
+  color: #1e3a8a;
 }
 
-/* Caret & keyboard focus ring consistency */
-input, textarea, select {
-  caret-color: var(--accent);
+input,
+textarea,
+select {
+  caret-color: var(--accent-primary);
 }
 
 :focus-visible {
-  outline: 2px solid rgba(15, 118, 110, 0.45);
-  outline-offset: 1px;
+  outline: 2px solid rgba(29, 78, 216, 0.5);
+  outline-offset: 2px;
 }
 
-/* Safe-area bottom padding helper for mobile sheets & bottom nav */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Print styling for 80mm thermal receipts */
 @media print {
-  html, body {
+  html,
+  body {
     height: auto !important;
     overflow: visible !important;
     background: #ffffff !important;

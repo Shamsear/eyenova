@@ -161,12 +161,12 @@ export function PoPaymentModal({
   if (!open || !po) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-[#0B1220]/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="text-base font-bold text-[#0B1220] flex items-center gap-2">
               <Banknote className="w-4 h-4 text-emerald-600" />
               Supplier PO Payment & Treasury Settlement — {po.poNumber}
             </h2>
@@ -193,37 +193,37 @@ export function PoPaymentModal({
 
           {/* Balance Summary Cards */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
               <div className="text-[10px] font-bold uppercase text-slate-500">PO Total Value</div>
-              <div className="text-sm font-black text-slate-900 mt-0.5">{formatQar(po.totalAmountQar)}</div>
+              <div className="text-sm font-black font-mono text-[#0B1220] mt-0.5">{formatQar(po.totalAmountQar)}</div>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
               <div className="text-[10px] font-bold uppercase text-emerald-700">Already Paid</div>
-              <div className="text-sm font-black text-emerald-700 mt-0.5">{formatQar(po.paidAmountQar)}</div>
+              <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">{formatQar(po.paidAmountQar)}</div>
             </div>
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
               <div className="text-[10px] font-bold uppercase text-amber-700">Remaining Balance Due</div>
-              <div className="text-sm font-black text-amber-800 mt-0.5">{formatQar(remainingDue)}</div>
+              <div className="text-sm font-black font-mono text-amber-800 mt-0.5">{formatQar(remainingDue)}</div>
             </div>
           </div>
 
           {/* Treasury Snapshot */}
-          <div className="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="p-3 rounded-xl bg-[#0B1220] border border-[#1E293B] text-slate-100 text-xs flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold uppercase text-[10px] tracking-wider text-slate-400">
               Live Liquidity
             </span>
             <div className="flex flex-wrap items-center gap-4">
               <span>
-                Bank: <strong className="text-sky-300">{formatQar(treasury.bankBalanceQar)}</strong>
+                Bank: <strong className="text-sky-300 font-mono">{formatQar(treasury.bankBalanceQar)}</strong>
               </span>
               <span>
-                Safe Cash: <strong className="text-emerald-300">{formatQar(treasury.safeCashQar)}</strong>
+                Safe Cash: <strong className="text-emerald-300 font-mono">{formatQar(treasury.safeCashQar)}</strong>
               </span>
               <span>
-                Open Till: <strong className="text-amber-300">{formatQar(activeShiftDrawer)}</strong>
+                Open Till: <strong className="text-amber-300 font-mono">{formatQar(activeShiftDrawer)}</strong>
               </span>
               <span>
-                Vendor Credit: <strong className="text-purple-300">{formatQar(po.supplierAdvanceCreditQar)}</strong>
+                Vendor Credit: <strong className="text-blue-300 font-mono">{formatQar(po.supplierAdvanceCreditQar)}</strong>
               </span>
             </div>
           </div>
@@ -233,10 +233,10 @@ export function PoPaymentModal({
             <button
               type="button"
               onClick={() => handleModeSwitch('PAID')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                 targetStatus === 'PAID'
                   ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               Full Settlement
@@ -244,10 +244,10 @@ export function PoPaymentModal({
             <button
               type="button"
               onClick={() => handleModeSwitch('PARTIALLY_PAID')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                 targetStatus === 'PARTIALLY_PAID'
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                  : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               Partial / Installment Payment

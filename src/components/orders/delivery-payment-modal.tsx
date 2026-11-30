@@ -107,23 +107,23 @@ export function DeliveryPaymentModal({
         </div>
       }
     >
-      <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between">
-        <span className="text-stone-600 font-medium">Amount Due on Delivery:</span>
-        <AnimatedQar value={total} className="font-mono font-bold text-base text-emerald-800" />
+      <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">
+        <span className="text-slate-600 font-medium">Amount Due on Delivery:</span>
+        <AnimatedQar value={total} className="font-mono font-bold text-base text-emerald-700" />
       </div>
 
       <div>
-        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+        <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
           Collected Payment Method
         </label>
         <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={() => setMethod('CASH')}
-            className={`h-9 rounded-lg border text-xs font-medium flex items-center justify-center gap-1 cursor-pointer ${
+            className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition ${
               method === 'CASH'
-                ? 'bg-stone-900 text-white border-stone-900'
-                : 'bg-white text-stone-700 border-stone-200'
+                ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
             }`}
           >
             <Banknote size={13} /> Cash
@@ -131,10 +131,10 @@ export function DeliveryPaymentModal({
           <button
             type="button"
             onClick={() => setMethod('CARD')}
-            className={`h-9 rounded-lg border text-xs font-medium flex items-center justify-center gap-1 cursor-pointer ${
+            className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition ${
               method === 'CARD'
-                ? 'bg-stone-900 text-white border-stone-900'
-                : 'bg-white text-stone-700 border-stone-200'
+                ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
             }`}
           >
             <CreditCard size={13} /> Card / NAPS
@@ -145,10 +145,10 @@ export function DeliveryPaymentModal({
               setMethod('SPLIT');
               setSplitCash((total / 2).toFixed(2));
             }}
-            className={`h-9 rounded-lg border text-xs font-medium flex items-center justify-center gap-1 cursor-pointer ${
+            className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition ${
               method === 'SPLIT'
-                ? 'bg-stone-900 text-white border-stone-900'
-                : 'bg-white text-stone-700 border-stone-200'
+                ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
             }`}
           >
             <Split size={13} /> Split
@@ -157,24 +157,24 @@ export function DeliveryPaymentModal({
       </div>
 
       {method === 'SPLIT' && (
-        <div className="grid grid-cols-2 gap-2.5 p-2.5 bg-stone-50 border border-stone-200 rounded-xl">
+        <div className="grid grid-cols-2 gap-2.5 p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
           <div>
-            <label className="block text-[10px] text-stone-500 mb-1">Cash Part (QAR)</label>
+            <label className="block text-[10px] text-slate-500 mb-1">Cash Part (QAR)</label>
             <input
               type="number"
               step="0.01"
               value={splitCash}
               onChange={(e) => setSplitCash(e.target.value)}
-              className="w-full h-9 bg-white border border-stone-300 rounded-lg px-2.5 font-mono"
+              className="w-full h-9 bg-white border border-[#CBD5E1] rounded-lg px-2.5 font-mono text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-[10px] text-stone-500 mb-1">Card Part (QAR)</label>
+            <label className="block text-[10px] text-slate-500 mb-1">Card Part (QAR)</label>
             <input
               type="text"
               readOnly
               value={splitCardNum.toFixed(2)}
-              className="w-full h-9 bg-stone-100 border border-stone-200 rounded-lg px-2.5 font-mono text-stone-700"
+              className="w-full h-9 bg-[#F1F5F9] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-slate-700"
             />
           </div>
         </div>
@@ -182,35 +182,35 @@ export function DeliveryPaymentModal({
 
       <div className="grid grid-cols-2 gap-2.5">
         <div>
-          <label className="block text-[10px] text-stone-500 mb-1">Courier / AWB (Optional)</label>
+          <label className="block text-[10px] text-slate-500 mb-1">Courier / AWB (Optional)</label>
           <input
             type="text"
             value={tracking}
             onChange={(e) => setTracking(e.target.value)}
             placeholder={order.trackingNumber || 'Driver / AWB'}
-            className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 font-mono"
+            className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
         <div>
-          <label className="block text-[10px] text-stone-500 mb-1">Payment Ref (Optional)</label>
+          <label className="block text-[10px] text-slate-500 mb-1">Payment Ref (Optional)</label>
           <input
             type="text"
             value={reference}
             onChange={(e) => setReference(e.target.value)}
             placeholder="Auth / Receipt #"
-            className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 font-mono"
+            className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-[10px] text-stone-500 mb-1">Delivery Notes</label>
+        <label className="block text-[10px] text-slate-500 mb-1">Delivery Notes</label>
         <input
           type="text"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Optional note..."
-          className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5"
+          className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
         />
       </div>
 

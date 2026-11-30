@@ -57,9 +57,9 @@ interface BillAmountState {
 }
 
 const PLATFORMS = [
-  { id: 'SNOONU', label: 'Snoonu', color: 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50', active: 'bg-red-600 text-white border-red-600 shadow-xs' },
-  { id: 'TALABAT', label: 'Talabat', color: 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50', active: 'bg-orange-600 text-white border-orange-600 shadow-xs' },
-  { id: 'RAFEEQ', label: 'Rafeeq', color: 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50', active: 'bg-rose-800 text-white border-rose-800 shadow-xs' },
+  { id: 'SNOONU', label: 'Snoonu', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-red-600 text-white border-red-600 shadow-xs' },
+  { id: 'TALABAT', label: 'Talabat', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-orange-600 text-white border-orange-600 shadow-xs' },
+  { id: 'RAFEEQ', label: 'Rafeeq', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-rose-800 text-white border-rose-800 shadow-xs' },
 ];
 
 function buildInitialPlatformData(platformBills: InvoiceItem[], platform: string) {
@@ -138,7 +138,7 @@ export function AggregatorSettlementModal({
       onClose={onClose}
       disableDismiss={isSubmitting}
       maxWidthClass="sm:max-w-3xl"
-      icon={<Truck size={16} className="text-teal-700" />}
+      icon={<Truck size={16} className="text-[#1D4ED8]" />}
       title="Aggregator Payout Settlement & Reconciliation"
       subtitle="Select bills from payout statement and track received amounts per bill and product item"
       bodyClassName="p-0 flex flex-col flex-1 min-h-0 overflow-hidden"
@@ -718,7 +718,7 @@ function AggregatorSettlementInner({
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
         {/* Platform Selection Tabs */}
         <div>
-          <label className="text-xs font-semibold text-stone-700 mb-1.5 block">
+          <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
             Select Delivery Platform
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -740,7 +740,7 @@ function AggregatorSettlementInner({
                   <span>{p.label}</span>
                   <span
                     className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
-                      isSelected ? 'bg-black/20 text-white' : 'bg-stone-100 text-stone-600'
+                      isSelected ? 'bg-black/20 text-white' : 'bg-[#F1F5F9] text-slate-600'
                     }`}
                   >
                     {count}
@@ -757,42 +757,42 @@ function AggregatorSettlementInner({
             <button
               type="button"
               onClick={handleToggleAll}
-              className="inline-flex items-center gap-1.5 text-stone-600 hover:text-stone-900 font-semibold cursor-pointer min-h-[32px]"
+              className="inline-flex items-center gap-1.5 text-slate-600 hover:text-[#0B1220] font-semibold cursor-pointer min-h-[32px]"
             >
               {selectedIds.size > 0 && selectedIds.size === platformBills.length ? (
-                <CheckSquare size={15} className="text-teal-700" />
+                <CheckSquare size={15} className="text-[#1D4ED8]" />
               ) : (
                 <Square size={15} />
               )}
               <span>{selectedIds.size === platformBills.length ? 'Deselect All' : 'Select All'}</span>
             </button>
-            <span className="text-stone-300">|</span>
+            <span className="text-slate-300">|</span>
             <button
               type="button"
               onClick={handleToggleExpandAll}
-              className="text-stone-600 hover:text-stone-900 font-semibold cursor-pointer min-h-[32px]"
+              className="text-slate-600 hover:text-[#0B1220] font-semibold cursor-pointer min-h-[32px]"
             >
               Expand/Collapse Products
             </button>
-            <span className="text-stone-300">|</span>
-            <span className="text-stone-500 font-medium">
+            <span className="text-slate-300">|</span>
+            <span className="text-slate-500 font-medium">
               {selectedIds.size} of {platformBills.length} bills selected
             </span>
           </div>
 
-          <div className="font-mono text-stone-900 font-bold bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 tabular-nums">
+          <div className="font-mono text-[#0B1220] font-bold bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 tabular-nums">
             Gross: {formatQar(grossTotal)}
           </div>
         </div>
 
         {/* Pending Bills Table with Itemized Product Breakdown */}
-        <div className="border border-stone-200 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
+        <div className="border border-[#E2E8F0] rounded-lg overflow-hidden max-h-72 overflow-y-auto">
           {platformBills.length === 0 ? (
-            <div className="py-8 text-center text-stone-400 text-xs">
+            <div className="py-8 text-center text-slate-400 text-xs">
               No pending bills for {platform}. All orders are settled.
             </div>
           ) : (
-            <div className="divide-y divide-stone-100 text-[11px]">
+            <div className="divide-y divide-[#E2E8F0] text-[11px]">
               {platformBills.map((b) => {
                 const isChecked = selectedIds.has(b.id);
                 const bState = billStates[b.id] || {
@@ -804,7 +804,7 @@ function AggregatorSettlementInner({
                 };
 
                 return (
-                  <div key={b.id} className={`transition ${isChecked ? 'bg-stone-50/70' : 'bg-white opacity-70'}`}>
+                  <div key={b.id} className={`transition ${isChecked ? 'bg-[#F8FAFC]' : 'bg-white opacity-70'}`}>
                     {/* Main Bill Header Row */}
                     <div className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -812,23 +812,23 @@ function AggregatorSettlementInner({
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleRow(b.id)}
-                          className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 cursor-pointer shrink-0"
+                          className="w-4 h-4 rounded text-[#1D4ED8] focus:ring-[#1D4ED8] cursor-pointer shrink-0"
                         />
 
                         <button
                           type="button"
                           onClick={() => handleToggleExpandBill(b.id)}
-                          className="w-7 h-7 flex items-center justify-center hover:bg-stone-200/60 rounded text-stone-500 transition cursor-pointer shrink-0"
+                          className="w-7 h-7 flex items-center justify-center hover:bg-slate-200/60 rounded text-slate-500 transition cursor-pointer shrink-0"
                           title="Toggle product items"
                         >
                           {bState.isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         </button>
 
                         <div className="min-w-0">
-                          <span className="font-mono font-bold text-stone-900 block truncate">
+                          <span className="font-mono font-bold text-[#0B1220] block truncate">
                             {b.invoiceNumber}
                           </span>
-                          <span className="text-[10px] text-stone-500 block truncate">
+                          <span className="text-[10px] text-slate-500 block truncate">
                             {formatQatarDateTime(b.createdAt)} • {b.customerName}
                           </span>
                         </div>
@@ -836,8 +836,8 @@ function AggregatorSettlementInner({
 
                       <div className="grid grid-cols-4 sm:flex items-center gap-2 sm:gap-3 shrink-0">
                         <div className="text-right">
-                          <span className="text-[9px] text-stone-500 block">Gross</span>
-                          <span className="font-mono font-bold text-stone-900 text-xs tabular-nums">
+                          <span className="text-[9px] text-slate-500 block">Gross</span>
+                          <span className="font-mono font-bold text-[#0B1220] text-xs tabular-nums">
                             {formatQar(b.totalQar)}
                           </span>
                         </div>
@@ -850,7 +850,7 @@ function AggregatorSettlementInner({
                             min="0"
                             value={bState.netReceived}
                             onChange={(e) => handleBillNetReceivedChange(b.id, e.target.value)}
-                            className="w-full sm:w-20 min-h-[34px] sm:min-h-0 sm:h-7 px-1.5 text-[15px] sm:text-xs font-mono font-bold text-emerald-700 bg-white border border-emerald-300 rounded text-right focus:border-teal-600 focus:outline-hidden"
+                            className="w-full sm:w-20 min-h-[34px] sm:min-h-0 sm:h-7 px-1.5 text-[15px] sm:text-xs font-mono font-bold text-emerald-700 bg-white border border-emerald-300 rounded text-right focus:border-[#1D4ED8] focus:outline-hidden"
                           />
                         </div>
 
@@ -882,9 +882,9 @@ function AggregatorSettlementInner({
 
                     {/* Expanded Items Breakdown */}
                     {bState.isExpanded && b.items && b.items.length > 0 && (
-                      <div className="bg-stone-100/70 border-t border-stone-200/80 px-3 sm:px-4 py-2 space-y-1.5">
-                        <div className="text-[10px] font-bold text-stone-700 flex items-center gap-1">
-                          <Package size={11} className="text-stone-500" />
+                      <div className="bg-[#F1F5F9] border-t border-[#E2E8F0] px-3 sm:px-4 py-2 space-y-1.5">
+                        <div className="text-[10px] font-bold text-slate-700 flex items-center gap-1">
+                          <Package size={11} className="text-slate-500" />
                           <span>Product Line Items (Edit item received amount if listed on statement):</span>
                         </div>
                         <div className="space-y-1">
@@ -898,16 +898,16 @@ function AggregatorSettlementInner({
                             return (
                               <div
                                 key={it.id}
-                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 px-2 rounded bg-white border border-stone-200 text-[10px]"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 px-2 rounded bg-white border border-[#E2E8F0] text-[10px]"
                               >
                                 <div className="min-w-0 flex-1 truncate">
-                                  <span className="font-medium text-stone-900">{it.name}</span>
-                                  <span className="text-stone-500 ml-1.5">x{it.quantity}</span>
+                                  <span className="font-medium text-[#0B1220]">{it.name}</span>
+                                  <span className="text-slate-500 ml-1.5">x{it.quantity}</span>
                                 </div>
 
                                 <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
                                   <div className="text-right">
-                                    <span className="text-stone-500 font-mono tabular-nums">{formatQar(it.total)}</span>
+                                    <span className="text-slate-500 font-mono tabular-nums">{formatQar(it.total)}</span>
                                   </div>
 
                                   <div className="text-right">
@@ -918,7 +918,7 @@ function AggregatorSettlementInner({
                                       title="Net received for this product"
                                       value={itState.netReceived}
                                       onChange={(e) => handleItemNetReceivedChange(b.id, it.id, e.target.value)}
-                                      className="w-16 h-7 sm:h-6 px-1 text-[11px] font-mono font-bold text-emerald-700 bg-white border border-emerald-300 rounded text-right focus:border-teal-600 focus:outline-hidden"
+                                      className="w-16 h-7 sm:h-6 px-1 text-[11px] font-mono font-bold text-emerald-700 bg-white border border-emerald-300 rounded text-right focus:border-[#1D4ED8] focus:outline-hidden"
                                     />
                                   </div>
 
@@ -960,10 +960,10 @@ function AggregatorSettlementInner({
         </div>
 
         {/* Payout & Commission Total Summary Form */}
-        <div className="bg-stone-50 p-3.5 rounded-lg border border-stone-200 space-y-3">
+        <div className="bg-[#F8FAFC] p-3.5 rounded-lg border border-[#E2E8F0] space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-bold text-stone-800 block mb-1">
+              <label className="text-[11px] font-bold text-[#0B1220] block mb-1">
                 Total Net Bank Deposit (QAR)* / صافي المحول للبنك
               </label>
               <input
@@ -974,16 +974,16 @@ function AggregatorSettlementInner({
                 onChange={(e) => handleNetReceivedTotalChange(e.target.value)}
                 required
                 placeholder="0.00"
-                className="w-full min-h-[40px] sm:h-9 px-3 text-[16px] sm:text-sm font-mono font-bold bg-white border border-stone-300 rounded-lg focus:border-teal-600 focus:outline-hidden text-emerald-700"
+                className="w-full min-h-[40px] sm:h-9 px-3 text-[16px] sm:text-sm font-mono font-bold bg-white border border-[#CBD5E1] rounded-lg focus:border-[#1D4ED8] focus:outline-hidden text-emerald-700"
               />
-              <span className="text-[10px] text-stone-500 block mt-0.5">
+              <span className="text-[10px] text-slate-500 block mt-0.5">
                 Sum of all bill received amounts (or enters proportional distribution)
               </span>
             </div>
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-                <label className="text-[11px] font-bold text-stone-800">
+                <label className="text-[11px] font-bold text-[#0B1220]">
                   Platform Commission (% / QAR)
                 </label>
                 <div className="flex items-center gap-1">
@@ -1010,7 +1010,7 @@ function AggregatorSettlementInner({
                     placeholder="Rate %"
                     className="w-full min-h-[40px] sm:h-9 px-3 text-[16px] sm:text-sm font-mono font-bold bg-white border border-rose-300 rounded-lg focus:border-rose-600 focus:outline-hidden text-rose-700"
                   />
-                  <span className="text-[9px] text-stone-500 block mt-0.5">Rate (%)</span>
+                  <span className="text-[9px] text-slate-500 block mt-0.5">Rate (%)</span>
                 </div>
                 <div>
                   <input
@@ -1022,7 +1022,7 @@ function AggregatorSettlementInner({
                     placeholder="Amount QAR"
                     className="w-full min-h-[40px] sm:h-9 px-3 text-[16px] sm:text-sm font-mono font-bold bg-white border border-rose-300 rounded-lg focus:border-rose-600 focus:outline-hidden text-rose-700"
                   />
-                  <span className="text-[9px] text-stone-500 block mt-0.5">Amount (QAR)</span>
+                  <span className="text-[9px] text-slate-500 block mt-0.5">Amount (QAR)</span>
                 </div>
               </div>
             </div>
@@ -1030,7 +1030,7 @@ function AggregatorSettlementInner({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="text-[11px] font-bold text-stone-800 block mb-1">
+              <label className="text-[11px] font-bold text-[#0B1220] block mb-1">
                 Statement Ref / Bank Reference # / رقم كشف الحساب
               </label>
               <input
@@ -1038,11 +1038,11 @@ function AggregatorSettlementInner({
                 value={statementRef}
                 onChange={(e) => setStatementRef(e.target.value)}
                 placeholder="e.g. SNOONU-OCT-WEEK4"
-                className="w-full min-h-[40px] sm:h-8.5 px-3 text-[16px] sm:text-xs font-mono bg-white border border-stone-300 rounded-lg focus:border-teal-600 focus:outline-hidden"
+                className="w-full min-h-[40px] sm:h-8.5 px-3 text-[16px] sm:text-xs font-mono bg-white border border-[#CBD5E1] rounded-lg focus:border-[#1D4ED8] focus:outline-hidden"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-stone-800 block mb-1">
+              <label className="text-[11px] font-bold text-[#0B1220] block mb-1">
                 Payout / Commission Date*
               </label>
               <input
@@ -1055,7 +1055,7 @@ function AggregatorSettlementInner({
                     setStatementRef(`${platform}-PAYOUT-${val.replace(/-/g, '')}`);
                   }
                 }}
-                className="w-full min-h-[40px] sm:h-8.5 px-2.5 text-[16px] sm:text-xs font-mono bg-white border border-stone-300 rounded-lg focus:border-teal-600 focus:outline-hidden"
+                className="w-full min-h-[40px] sm:h-8.5 px-2.5 text-[16px] sm:text-xs font-mono bg-white border border-[#CBD5E1] rounded-lg focus:border-[#1D4ED8] focus:outline-hidden"
               />
             </div>
           </div>
@@ -1077,19 +1077,19 @@ function AggregatorSettlementInner({
         )}
       </div>
 
-      <div className="px-4 py-3 sm:px-5 bg-stone-50 border-t border-stone-200 flex items-center justify-between gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="px-4 py-3 sm:px-5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           onClick={onClose}
           disabled={isSubmitting}
-          className="min-h-[44px] px-4 text-xs font-semibold text-stone-700 bg-white border border-stone-200 hover:bg-stone-100 rounded-lg transition cursor-pointer"
+          className="min-h-[44px] px-4 text-xs font-semibold text-slate-700 bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-lg transition cursor-pointer"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={isSubmitting || selectedIds.size === 0}
-          className="min-h-[44px] inline-flex items-center gap-2 px-5 text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 disabled:bg-stone-300 rounded-lg transition shadow-xs cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-2 px-5 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-300 rounded-lg transition shadow-xs cursor-pointer"
         >
           {isSubmitting ? (
             <>

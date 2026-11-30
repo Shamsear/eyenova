@@ -24,12 +24,12 @@ const variantStyles: Record<StatusVariant, { dot: string; text: string }> = {
     text: 'text-rose-700',
   },
   info: {
-    dot: 'bg-sky-600',
-    text: 'text-sky-700',
+    dot: 'bg-[#1D4ED8]',
+    text: 'text-[#1D4ED8]',
   },
   neutral: {
-    dot: 'bg-stone-400',
-    text: 'text-stone-600',
+    dot: 'bg-slate-400',
+    text: 'text-slate-600',
   },
 };
 

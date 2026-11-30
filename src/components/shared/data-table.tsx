@@ -34,6 +34,8 @@ interface DataTableProps<T> {
   loading?: boolean;
   className?: string;
   onRowClick?: (item: T) => void;
+  /** Defaults to false: single-table pages scroll as one full document with zero trapped table vertical scrollbars. */
+  scrollBody?: boolean;
 }
 
 export function DataTable<T>({
@@ -51,12 +53,14 @@ export function DataTable<T>({
   loading = false,
   className = '',
   onRowClick,
+  scrollBody = false,
 }: DataTableProps<T>) {
   const priorityCellClass = (priority?: Column<T>['priority']) => {
     if (priority === 'wide') return 'hidden xl:table-cell';
     if (priority === 'standard') return 'hidden lg:table-cell';
     return '';
   };
+
   const [pageState, setPageState] = useState<{ page: number; query: string }>({
     page: 1,
     query: searchQuery,
@@ -71,12 +75,10 @@ export function DataTable<T>({
   const filteredData = useMemo(() => {
     let result = data;
 
-    // Apply custom filter predicate if provided
     if (filterFn) {
       result = result.filter(filterFn);
     }
 
-    // Apply text search across all defined search fields
     const query = searchQuery.trim().toLowerCase();
     if (query && searchFields && searchFields.length > 0) {
       result = result.filter((item) => {
@@ -90,41 +92,48 @@ export function DataTable<T>({
     return result;
   }, [data, searchQuery, searchFields, filterFn]);
 
-  // Total count & derived clamped page (resets to 1 whenever searchQuery changes)
+  // Step 2: Pagination
   const totalItems = filteredData.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const rawPage = pageState.query === searchQuery ? pageState.page : 1;
   const currentPage = Math.min(Math.max(1, rawPage), totalPages);
 
-  // Step 2: Slice for viewport
   const paginatedData = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     return filteredData.slice(startIndex, startIndex + pageSize);
   }, [filteredData, currentPage, pageSize]);
 
   return (
-    <div className={`flex flex-col flex-1 min-h-0 bg-white border border-stone-200 rounded-xl overflow-hidden shadow-none ${className}`}>
-      {/* Content Container */}
-      <div className="flex-1 min-h-0 overflow-auto">
+    <div
+      className={`bg-white border border-[#E2E8F0] rounded-xl shadow-[0_1px_2px_rgba(11,18,32,0.04)] overflow-hidden ${
+        scrollBody ? 'flex flex-col flex-1 min-h-0' : 'flex flex-col'
+      } ${className}`}
+    >
+      {/* Content Container: whole-page scroll by default (horizontal scroll only if table exceeds screen width) */}
+      <div className={scrollBody ? 'flex-1 min-h-0 overflow-auto' : 'w-full overflow-x-auto'}>
         {loading && data.length === 0 ? (
           <TableSkeleton rows={7} cols={Math.min(6, columns.length)} />
         ) : totalItems === 0 ? (
           <EmptyState
             title={emptyTitle}
-            description={searchQuery ? 'Try modifying your search query or filter options.' : emptyDescription}
+            description={
+              searchQuery
+                ? 'Try adjusting your search query or active filters.'
+                : emptyDescription
+            }
             icon={Search}
           />
         ) : (
           <>
-            {/* Desktop / Tablet Table View (Hidden on screens < 768px) */}
+            {/* Desktop / Tablet Table View */}
             <table className="hidden md:table w-full border-collapse text-left text-xs">
-              <thead className="bg-stone-50 border-b border-stone-200 sticky top-0 z-10 select-none">
+              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] select-none">
                 <tr>
                   {columns.map((col) => (
                     <th
                       key={col.key}
                       style={{ width: col.width }}
-                      className={`px-3 py-2.5 text-[10px] font-mono uppercase tracking-wider text-stone-500 font-medium whitespace-nowrap ${
+                      className={`px-3.5 py-2.5 text-[11px] font-semibold tracking-wide text-slate-600 whitespace-nowrap ${
                         col.align === 'right'
                           ? 'text-right'
                           : col.align === 'center'
@@ -137,7 +146,7 @@ export function DataTable<T>({
                   ))}
                 </tr>
               </thead>
-              <Rise as="tbody" targets="children" stagger={12} className="divide-y divide-stone-100">
+              <Rise as="tbody" targets="children" stagger={10} className="divide-y divide-slate-100">
                 {paginatedData.map((item) => {
                   const rowKey = keyExtractor(item);
                   return (
@@ -151,14 +160,14 @@ export function DataTable<T>({
                           onRowClick(item);
                         }
                       }}
-                      className={`min-h-[44px] h-11 hover:bg-teal-50/40 transition-colors ${
-                        onRowClick ? 'cursor-pointer focus-visible:bg-teal-50/60' : ''
+                      className={`min-h-[44px] h-11 hover:bg-[#EFF6FF]/65 transition-colors ${
+                        onRowClick ? 'cursor-pointer focus-visible:bg-[#EFF6FF]' : ''
                       }`}
                     >
                       {columns.map((col) => (
                         <td
                           key={`${rowKey}-${col.key}`}
-                          className={`px-3 py-2 text-xs text-stone-800 whitespace-nowrap truncate max-w-[240px] ${
+                          className={`px-3.5 py-2.5 text-xs text-[#0B1220] whitespace-nowrap truncate max-w-[260px] ${
                             col.align === 'right'
                               ? 'text-right tabular-nums font-mono'
                               : col.align === 'center'
@@ -179,19 +188,18 @@ export function DataTable<T>({
               </Rise>
             </table>
 
-            {/* Mobile / Small Devices Card View with Cube-Motion Rise */}
-            <Rise as="div" targets="children" stagger={20} className="md:hidden p-2.5 space-y-2">
+            {/* Mobile Card View (< md) */}
+            <Rise as="div" targets="children" stagger={16} className="md:hidden p-2.5 space-y-2 bg-[#F8FAFC]">
               {paginatedData.map((item) => {
                 const cardKey = keyExtractor(item);
 
-                // Use custom card renderer if provided
                 if (renderCard) {
                   return (
                     <div
                       key={cardKey}
                       onClick={() => onRowClick && onRowClick(item)}
-                      className={`bg-white border border-stone-200 rounded-lg p-3 space-y-2 transition ${
-                        onRowClick ? 'cursor-pointer hover:border-stone-300' : ''
+                      className={`bg-white border border-[#E2E8F0] rounded-xl p-3 space-y-2 transition shadow-[0_1px_2px_rgba(11,18,32,0.03)] ${
+                        onRowClick ? 'cursor-pointer hover:border-[#BFDBFE]' : ''
                       }`}
                     >
                       {renderCard(item)}
@@ -199,7 +207,6 @@ export function DataTable<T>({
                   );
                 }
 
-                // Default Fallback 3-tier card rendering
                 const firstCol = columns[0];
                 const lastCol = columns[columns.length - 1];
                 const otherCols = columns.slice(1, -1);
@@ -208,27 +215,31 @@ export function DataTable<T>({
                   <div
                     key={cardKey}
                     onClick={() => onRowClick && onRowClick(item)}
-                    className={`bg-white border border-stone-200 rounded-lg p-3 space-y-1.5 transition ${
-                      onRowClick ? 'cursor-pointer hover:border-stone-300' : ''
+                    className={`bg-white border border-[#E2E8F0] rounded-xl p-3 space-y-1.5 transition shadow-[0_1px_2px_rgba(11,18,32,0.03)] ${
+                      onRowClick ? 'cursor-pointer hover:border-[#BFDBFE]' : ''
                     }`}
                   >
-                    {/* Tier 1: Header */}
-                    <div className="flex items-center justify-between gap-2 min-w-0 pb-1.5 border-b border-stone-100">
-                      <div className="font-medium text-xs text-stone-900 truncate">
-                        {firstCol.render ? firstCol.render(item) : String((item as Record<string, unknown>)[firstCol.key] ?? '')}
+                    <div className="flex items-center justify-between gap-2 min-w-0 pb-1.5 border-b border-slate-100">
+                      <div className="font-semibold text-xs text-[#0B1220] truncate">
+                        {firstCol.render
+                          ? firstCol.render(item)
+                          : String((item as Record<string, unknown>)[firstCol.key] ?? '')}
                       </div>
                       <div className="text-[11px] shrink-0">
-                        {lastCol.render ? lastCol.render(item) : String((item as Record<string, unknown>)[lastCol.key] ?? '')}
+                        {lastCol.render
+                          ? lastCol.render(item)
+                          : String((item as Record<string, unknown>)[lastCol.key] ?? '')}
                       </div>
                     </div>
 
-                    {/* Tier 2: Metadata Rows (Strictly Single-Line) */}
                     <div className="space-y-1 py-0.5">
                       {otherCols.slice(0, 3).map((col) => (
                         <div key={col.key} className="flex items-center justify-between gap-2 text-[11px] min-w-0">
-                          <span className="text-stone-400 font-mono uppercase text-[9px] truncate">{col.header}:</span>
-                          <span className="text-stone-700 truncate font-medium">
-                            {col.render ? col.render(item) : String((item as Record<string, unknown>)[col.key] ?? '')}
+                          <span className="text-slate-500 text-[10px] truncate">{col.header}:</span>
+                          <span className="text-[#0B1220] truncate font-medium">
+                            {col.render
+                              ? col.render(item)
+                              : String((item as Record<string, unknown>)[col.key] ?? '')}
                           </span>
                         </div>
                       ))}
@@ -241,7 +252,7 @@ export function DataTable<T>({
         )}
       </div>
 
-      {/* Single-Line Pagination Footer */}
+      {/* Pagination Footer */}
       <Pagination
         currentPage={currentPage}
         totalItems={totalItems}

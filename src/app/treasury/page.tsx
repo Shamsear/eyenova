@@ -238,13 +238,13 @@ export default function TreasuryPage() {
     {
       key: 'timestamp',
       header: 'Timestamp',
-      className: 'w-36 font-mono text-[11px] text-stone-500 whitespace-nowrap',
+      className: 'w-36 font-mono text-[11px] text-slate-500 whitespace-nowrap',
       render: (m) => <span className="truncate block">{m.timestamp}</span>,
     },
     {
       key: 'type',
       header: 'Transaction Type',
-      className: 'w-44 font-medium text-stone-900 whitespace-nowrap',
+      className: 'w-44 font-medium text-[#0B1220] whitespace-nowrap',
       render: (m) => (
         <span className="truncate block font-mono text-xs">{m.type.replace(/_/g, ' ')}</span>
       ),
@@ -254,7 +254,7 @@ export default function TreasuryPage() {
       header: 'Channel',
       className: 'w-28 whitespace-nowrap',
       render: (m) => (
-        <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-stone-100 text-stone-700 border border-stone-200">
+        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider bg-[#F8FAFC] text-slate-700 border border-[#E2E8F0]">
           {m.channel}
         </span>
       ),
@@ -267,7 +267,7 @@ export default function TreasuryPage() {
         <span
           className={`font-mono text-xs font-semibold tabular-nums truncate block ${
             m.direction === 'TRANSFER'
-              ? 'text-sky-700'
+              ? 'text-[#1D4ED8]'
               : m.direction === 'IN'
               ? 'text-emerald-700'
               : 'text-rose-700'
@@ -283,28 +283,28 @@ export default function TreasuryPage() {
       key: 'balanceAfter',
       header: 'Balance After',
       priority: 'standard',
-      className: 'w-32 text-right font-mono text-xs text-stone-700 tabular-nums whitespace-nowrap',
+      className: 'w-32 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap',
       render: (m) => <span>{formatQar(m.balanceAfterQar)}</span>,
     },
     {
       key: 'referenceId',
       header: 'Ref #',
       priority: 'wide',
-      className: 'w-28 font-mono text-[11px] text-stone-500 whitespace-nowrap',
+      className: 'w-28 font-mono text-[11px] text-slate-500 whitespace-nowrap',
       render: (m) => <span className="truncate block">{m.referenceId || '—'}</span>,
     },
     {
       key: 'operator',
       header: 'Operator',
       priority: 'standard',
-      className: 'w-32 text-stone-700 whitespace-nowrap',
+      className: 'w-32 text-slate-700 whitespace-nowrap',
       render: (m) => <span className="truncate block text-xs">{m.operator}</span>,
     },
     {
       key: 'notes',
       header: 'Notes / Reference',
       priority: 'wide',
-      className: 'text-stone-500',
+      className: 'text-slate-500',
       render: (m) => <span className="truncate block text-xs">{m.notes || '—'}</span>,
     },
   ];
@@ -314,9 +314,9 @@ export default function TreasuryPage() {
       title="Company Treasury & Financial Vault"
       subtitle="Consolidated cash safe, corporate bank, live register till, transfers & audit ledger"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 gap-3 sm:gap-4 overflow-hidden bg-stone-100/60">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* Status Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2 rounded-xl border border-stone-200 text-xs shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] text-xs shadow-2xs">
           <div className="flex items-center gap-2">
             {treasury.isBalanced ? (
               <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
@@ -330,7 +330,7 @@ export default function TreasuryPage() {
               </span>
             )}
             {statusMessage && (
-              <span className="text-stone-500 font-mono text-[11px] ml-2">· {statusMessage}</span>
+              <span className="text-slate-500 font-mono text-[11px] ml-2">· {statusMessage}</span>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -338,7 +338,7 @@ export default function TreasuryPage() {
               type="button"
               onClick={handleReconcileSync}
               disabled={syncing}
-              className="min-h-[32px] px-2.5 py-1 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] text-slate-700 font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
             >
               <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
               <span>Reconcile Ledger</span>
@@ -356,7 +356,7 @@ export default function TreasuryPage() {
                 setTransferNotes('End of Day Safe to Bank Deposit');
                 setIsTransferOpen(true);
               }}
-              className="min-h-[32px] px-3 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[32px] px-3 py-1 rounded-lg bg-[#0B1220] hover:bg-[#131C2E] text-white font-semibold flex items-center gap-1.5 cursor-pointer transition"
             >
               <ArrowLeftRight size={12} />
               <span>Safe ↔ Bank Transfer</span>
@@ -365,12 +365,12 @@ export default function TreasuryPage() {
         </div>
 
         {/* 4 Balances KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 shrink-0">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           <KpiCard
             label="Total Treasury (Safe + Bank)"
             value={formatQar(treasury.balanceQar)}
             sublabel="Vault balance before counter till"
-            tone="teal"
+            tone="cobalt"
             icon={<Landmark size={15} />}
           />
           <KpiCard
@@ -427,67 +427,65 @@ export default function TreasuryPage() {
         />
 
         {/* Audit Log Table */}
-        <div className="flex-1 min-h-0 bg-white border border-stone-200 rounded-lg flex flex-col overflow-hidden">
-          <DataTable
-            data={auditLog}
-            columns={columns}
-            keyExtractor={(m) => m.id}
-            loading={loading}
-            searchQuery={search}
-            searchFields={[
-              (m) => m.operator,
-              (m) => m.notes,
-              (m) => m.type,
-              (m) => m.channel,
-              (m) => m.referenceId || '',
-            ]}
-            filterFn={(m) => {
-              if (activeChannel === 'ALL') return true;
-              if (activeChannel === 'TRANSFER') return m.direction === 'TRANSFER';
-              return m.channel === activeChannel;
-            }}
-            pageSize={25}
-            pageSizeOptions={[10, 25, 50, 100]}
-            emptyTitle="No movements recorded"
-            emptyDescription={
-              loading ? 'Loading movements...' : 'There are no monetary ledger entries.'
-            }
-            renderCard={(m) => (
-              <>
-                <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
-                  <span className="font-mono font-medium text-xs text-stone-900 truncate">
-                    {m.type.replace(/_/g, ' ')}
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
-                      m.direction === 'TRANSFER'
-                        ? 'text-sky-700'
-                        : m.direction === 'IN'
-                        ? 'text-emerald-700'
-                        : 'text-rose-700'
-                    }`}
-                  >
-                    {m.direction === 'TRANSFER'
-                      ? formatQar(m.amount)
-                      : `${m.direction === 'IN' ? '+' : '-'}${formatQar(m.amount)}`}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] min-w-0 text-stone-600">
-                  <span className="truncate">{m.notes || m.operator}</span>
-                  <span className="font-mono text-[10px] text-stone-400 shrink-0">
-                    Bal: {formatQar(m.balanceAfterQar)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-stone-400 min-w-0">
-                  <span className="truncate">
-                    {m.operator} {m.referenceId ? `· ${m.referenceId}` : ''}
-                  </span>
-                  <span className="shrink-0">{m.timestamp}</span>
-                </div>
-              </>
-            )}
-          />
-        </div>
+        <DataTable
+          data={auditLog}
+          columns={columns}
+          keyExtractor={(m) => m.id}
+          loading={loading}
+          searchQuery={search}
+          searchFields={[
+            (m) => m.operator,
+            (m) => m.notes,
+            (m) => m.type,
+            (m) => m.channel,
+            (m) => m.referenceId || '',
+          ]}
+          filterFn={(m) => {
+            if (activeChannel === 'ALL') return true;
+            if (activeChannel === 'TRANSFER') return m.direction === 'TRANSFER';
+            return m.channel === activeChannel;
+          }}
+          pageSize={25}
+          pageSizeOptions={[10, 25, 50, 100]}
+          emptyTitle="No movements recorded"
+          emptyDescription={
+            loading ? 'Loading movements...' : 'There are no monetary ledger entries.'
+          }
+          renderCard={(m) => (
+            <>
+              <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-[#E2E8F0]">
+                <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
+                  {m.type.replace(/_/g, ' ')}
+                </span>
+                <span
+                  className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
+                    m.direction === 'TRANSFER'
+                      ? 'text-[#1D4ED8]'
+                      : m.direction === 'IN'
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
+                  }`}
+                >
+                  {m.direction === 'TRANSFER'
+                    ? formatQar(m.amount)
+                    : `${m.direction === 'IN' ? '+' : '-'}${formatQar(m.amount)}`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] min-w-0 text-slate-600">
+                <span className="truncate">{m.notes || m.operator}</span>
+                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                  Bal: {formatQar(m.balanceAfterQar)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-slate-400 min-w-0">
+                <span className="truncate">
+                  {m.operator} {m.referenceId ? `· ${m.referenceId}` : ''}
+                </span>
+                <span className="shrink-0">{m.timestamp}</span>
+              </div>
+            </>
+          )}
+        />
       </div>
 
       {/* Capital Top-Up Modal */}
@@ -495,7 +493,7 @@ export default function TreasuryPage() {
         open={isTopUpOpen}
         onClose={() => setIsTopUpOpen(false)}
         maxWidthClass="sm:max-w-md"
-        icon={<Landmark size={16} className="text-teal-700" />}
+        icon={<Landmark size={16} className="text-[#1D4ED8]" />}
         title="Capital Top-Up / Vault Injection"
         subtitle="Credit Cash Safe, Corporate Bank, or Split Capital"
         bodyClassName="p-4 sm:p-5"
@@ -508,7 +506,7 @@ export default function TreasuryPage() {
           )}
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Destination Account</label>
+            <label className="block text-slate-700 font-semibold mb-1">Destination Account</label>
             <div className="grid grid-cols-3 gap-2">
               {(['CASH', 'BANK', 'SPLIT'] as const).map((ch) => (
                 <button
@@ -525,8 +523,8 @@ export default function TreasuryPage() {
                   }}
                   className={`min-h-[38px] py-2 px-2 rounded-lg border text-xs font-mono font-semibold transition cursor-pointer ${
                     topUpChannel === ch
-                      ? 'bg-teal-700 text-white border-teal-700 shadow-2xs'
-                      : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-2xs'
+                      : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                   }`}
                 >
                   {ch === 'CASH' ? 'Cash Safe' : ch === 'BANK' ? 'Bank' : 'Split'}
@@ -536,7 +534,7 @@ export default function TreasuryPage() {
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Total Amount (QAR)</label>
+            <label className="block text-slate-700 font-semibold mb-1">Total Amount (QAR)</label>
             <input
               type="number"
               step="0.01"
@@ -544,14 +542,14 @@ export default function TreasuryPage() {
               value={topUpAmount}
               onChange={(e) => handleTopUpAmountChange(e.target.value)}
               placeholder="1000.00"
-              className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600"
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
             />
           </div>
 
           {topUpChannel === 'SPLIT' && (
-            <div className="grid grid-cols-2 gap-2.5 p-2.5 rounded-lg bg-stone-50 border border-stone-200">
+            <div className="grid grid-cols-2 gap-2.5 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
               <div>
-                <label className="block text-stone-600 font-medium mb-1">Cash Safe Part</label>
+                <label className="block text-slate-600 font-medium mb-1">Cash Safe Part</label>
                 <input
                   type="number"
                   step="0.01"
@@ -565,46 +563,46 @@ export default function TreasuryPage() {
                       setTopUpBankPart(Math.max(0, tot - c).toFixed(2));
                     }
                   }}
-                  className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-stone-200 rounded font-mono text-xs"
+                  className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded font-mono text-xs focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-stone-600 font-medium mb-1">Bank Deposit Part</label>
+                <label className="block text-slate-600 font-medium mb-1">Bank Deposit Part</label>
                 <input
                   type="number"
                   step="0.01"
                   required
                   value={topUpBankPart}
                   onChange={(e) => setTopUpBankPart(e.target.value)}
-                  className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-stone-200 rounded font-mono text-xs"
+                  className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded font-mono text-xs focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Reference / Notes</label>
+            <label className="block text-slate-700 font-semibold mb-1">Reference / Notes</label>
             <input
               type="text"
               value={topUpNotes}
               onChange={(e) => setTopUpNotes(e.target.value)}
               placeholder="Capital Injection / Owner Top-Up"
-              className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-teal-600"
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setIsTopUpOpen(false)}
-              className="min-h-[40px] px-4 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer"
+              className="min-h-[40px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-[40px] px-4 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] px-4 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
               <span>Confirm Top-Up</span>
@@ -618,7 +616,7 @@ export default function TreasuryPage() {
         open={isTransferOpen}
         onClose={() => setIsTransferOpen(false)}
         maxWidthClass="sm:max-w-md"
-        icon={<ArrowLeftRight size={16} className="text-sky-700" />}
+        icon={<ArrowLeftRight size={16} className="text-[#1D4ED8]" />}
         title="Safe ↔ Bank Internal Transfer"
         subtitle="Move capital between Physical Cash Safe and Corporate Bank"
         bodyClassName="p-4 sm:p-5"
@@ -631,7 +629,7 @@ export default function TreasuryPage() {
           )}
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Transfer Direction</label>
+            <label className="block text-slate-700 font-semibold mb-1">Transfer Direction</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -641,8 +639,8 @@ export default function TreasuryPage() {
                 }}
                 className={`min-h-[40px] py-2 px-3 rounded-lg border text-xs font-mono font-semibold transition cursor-pointer ${
                   transferDirection === 'CASH_TO_BANK'
-                    ? 'bg-sky-700 text-white border-sky-700'
-                    : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                    : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                 }`}
               >
                 Safe → Bank Deposit
@@ -655,14 +653,14 @@ export default function TreasuryPage() {
                 }}
                 className={`min-h-[40px] py-2 px-3 rounded-lg border text-xs font-mono font-semibold transition cursor-pointer ${
                   transferDirection === 'BANK_TO_CASH'
-                    ? 'bg-sky-700 text-white border-sky-700'
-                    : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                    : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                 }`}
               >
                 Bank → Safe Withdraw
               </button>
             </div>
-            <div className="mt-1 text-[11px] font-mono text-stone-500">
+            <div className="mt-1 text-[11px] font-mono text-slate-500">
               {transferDirection === 'CASH_TO_BANK'
                 ? `Available in Safe: ${formatQar(treasury.cashBalanceQar)}`
                 : `Available in Bank: ${formatQar(treasury.bankBalanceQar)}`}
@@ -671,30 +669,30 @@ export default function TreasuryPage() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Amount (QAR)</label>
+              <label className="block text-slate-700 font-semibold mb-1">Amount (QAR)</label>
               <input
                 type="number"
                 step="0.01"
                 required
                 value={transferAmount}
                 onChange={(e) => setTransferAmount(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-sky-600"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Slip / Transfer Ref #</label>
+              <label className="block text-slate-700 font-semibold mb-1">Slip / Transfer Ref #</label>
               <input
                 type="text"
                 value={transferRef}
                 onChange={(e) => setTransferRef(e.target.value)}
                 placeholder="TRF-..."
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-sky-600"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">
+            <label className="block text-slate-700 font-semibold mb-1">
               Authorized Handler / Courier (Optional)
             </label>
             <input
@@ -703,7 +701,7 @@ export default function TreasuryPage() {
               value={transferSupervisor}
               onChange={(e) => setTransferSupervisor(e.target.value)}
               placeholder="Staff / Manager carrying deposit"
-              className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-sky-600"
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
             />
             {contacts.length > 0 && (
               <datalist id="transfer-contacts-list">
@@ -715,28 +713,28 @@ export default function TreasuryPage() {
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Remarks</label>
+            <label className="block text-slate-700 font-semibold mb-1">Remarks</label>
             <input
               type="text"
               value={transferNotes}
               onChange={(e) => setTransferNotes(e.target.value)}
               placeholder="Deposit slip / ATM reference"
-              className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs focus:bg-white focus:outline-none focus:border-sky-600"
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setIsTransferOpen(false)}
-              className="min-h-[40px] px-4 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer"
+              className="min-h-[40px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-[40px] px-4 rounded-lg bg-sky-700 text-white text-xs font-semibold hover:bg-sky-800 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] px-4 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
               <span>Execute Transfer</span>

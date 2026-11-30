@@ -1,16 +1,16 @@
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google';
+import { Public_Sans, JetBrains_Mono } from 'next/font/google';
 import { PwaRegister } from '@/components/shared/pwa-register';
 import './globals.css';
 
-const ibmPlexSans = IBM_Plex_Sans({
+const publicSans = Public_Sans({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-mono',
@@ -18,15 +18,15 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#0f766e',
+  themeColor: '#0B1220',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
-  title: 'EyeNova POS — Optical Retail Register & Inventory',
-  description: 'Minimalist high-speed optical register and inventory management system.',
+  title: 'EyeNova POS — Optical Retail Register & ERP',
+  description: 'Precision optical boutique register, batch inventory, and multi-channel ERP.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
@@ -51,12 +51,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`h-full antialiased ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}>
-      <body className="min-h-full flex flex-col bg-stone-50 text-stone-900 font-sans selection:bg-stone-200 selection:text-stone-900 touch-manipulation">
+    <html lang="en" className={`h-full antialiased ${publicSans.variable} ${jetbrainsMono.variable}`}>
+      <body className="min-h-full flex flex-col bg-[#F5F7FA] text-[#0B1220] font-sans selection:bg-[#DBEAFE] selection:text-[#1E3A8A] touch-manipulation">
         <PwaRegister />
         {children}
       </body>
     </html>
   );
 }
-

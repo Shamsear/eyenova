@@ -203,15 +203,15 @@ export function ViewEditShipmentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-[#0B1220]/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <PackageCheck className="w-4 h-4 text-blue-600" />
+            <h2 className="text-base font-bold text-[#0B1220] flex items-center gap-2">
+              <PackageCheck className="w-4 h-4 text-[#1D4ED8]" />
               Inbound Shipment — {shipment.invoiceNumber || shipment.id.slice(0, 8).toUpperCase()}
               {shipment.linkedPoNumber && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700 rounded-full">
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded-full">
                   Linked: {shipment.linkedPoNumber}
                 </span>
               )}
@@ -520,7 +520,7 @@ export function ViewEditShipmentModal({
                   type="button"
                   disabled={busy}
                   onClick={handleSaveEdit}
-                  className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-1.5"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" /> {busy ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -530,7 +530,7 @@ export function ViewEditShipmentModal({
                 <button
                   type="button"
                   onClick={() => setEditMode(true)}
-                  className="px-4 py-2 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-xl flex items-center gap-1.5"
+                  className="px-4 py-2 text-xs font-bold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] rounded-xl flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Shipment / Batches
                 </button>
@@ -581,11 +581,11 @@ export function ViewPoModal({
   const due = Math.max(0, po.totalAmountQar - po.paidAmountQar);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-[#0B1220]/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-[#0B1220]">
               Purchase Order — {po.poNumber}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -753,7 +753,7 @@ export function ViewPoModal({
                   onClose();
                   onReceivePo(po);
                 }}
-                className="px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl"
+                className="px-3.5 py-2 text-xs font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl cursor-pointer"
               >
                 Receive Stock
               </button>
@@ -859,11 +859,11 @@ export function VendorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-blue-600" />
+    <div className="fixed inset-0 z-50 bg-[#0B1220]/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] w-full max-w-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+          <h2 className="text-base font-bold text-[#0B1220] flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[#1D4ED8]" />
             {editingSupplier ? `Edit Vendor — ${editingSupplier.name}` : 'Add Supplier / Vendor'}
           </h2>
           <button
@@ -1040,7 +1040,7 @@ export function VendorModal({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-50"
+            className="px-5 py-2 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Saving...' : editingSupplier ? 'Update Vendor' : 'Save Vendor'}
           </button>

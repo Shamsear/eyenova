@@ -112,7 +112,7 @@ export function EditInvoiceModal({
       open={isOpen && !!invoice}
       onClose={onClose}
       maxWidthClass="sm:max-w-3xl"
-      icon={<CreditCard size={16} className="text-teal-700" />}
+      icon={<CreditCard size={16} className="text-[#1D4ED8]" />}
       title={
         invoice
           ? `Edit Invoice / تعديل الفاتورة ${formatInvoiceNumber(invoice.invoiceNumber)}`
@@ -333,7 +333,7 @@ function EditInvoiceForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 text-stone-800">
+    <form onSubmit={handleSubmit} className="space-y-5 text-[#0B1220]">
       {error && (
         <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
           <AlertCircle size={16} className="shrink-0 text-rose-600" />
@@ -358,7 +358,7 @@ function EditInvoiceForm({
               type="datetime-local"
               value={invoiceDate}
               onChange={(e) => setInvoiceDate(e.target.value)}
-              className="text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-amber-300 rounded-md font-mono focus:border-amber-900 focus:outline-none bg-white text-stone-900 shadow-2xs"
+              className="text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-amber-300 rounded-md font-mono focus:border-amber-900 focus:outline-none bg-white text-[#0B1220] shadow-2xs"
             />
             <button
               type="button"
@@ -374,13 +374,13 @@ function EditInvoiceForm({
 
       {/* Section 1: Customer Details */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-stone-900 pb-1.5 border-b border-stone-100">
-          <User size={14} className="text-teal-700" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#0B1220] pb-1.5 border-b border-[#E2E8F0]">
+          <User size={14} className="text-[#1D4ED8]" />
           <span>Customer Information / بيانات العميل</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Customer Name / الاسم *
             </label>
             <input
@@ -388,13 +388,13 @@ function EditInvoiceForm({
               required
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none"
               placeholder="Client full name"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Phone Number / رقم الهاتف *
             </label>
             <input
@@ -403,13 +403,13 @@ function EditInvoiceForm({
               dir="ltr"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md font-mono focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md font-mono focus:border-[#1D4ED8] focus:outline-none"
               placeholder="+974 ..."
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Email / البريد الإلكتروني (اختياري)
             </label>
             <input
@@ -417,7 +417,7 @@ function EditInvoiceForm({
               inputMode="email"
               value={customerEmail}
               onChange={(e) => setCustomerEmail(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none"
               placeholder="Optional (optional@domain.com)"
             />
           </div>
@@ -426,21 +426,21 @@ function EditInvoiceForm({
 
       {/* Section 2: Order & Payment Info */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-stone-900 pb-1.5 border-b border-stone-100">
-          <CreditCard size={14} className="text-teal-700" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#0B1220] pb-1.5 border-b border-[#E2E8F0]">
+          <CreditCard size={14} className="text-[#1D4ED8]" />
           <span>Payment &amp; Status / تفاصيل السداد والحالة</span>
         </div>
 
         {/* Row 1: Primary Classification (3 balanced columns) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Order Source / منصة الطلب
             </label>
             <select
               value={orderSource}
               onChange={(e) => handleOrderSourceChange(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md focus:border-teal-600 focus:outline-none bg-white font-medium"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none bg-white font-medium"
             >
               <option value="IN_STORE_POS">محل / In-Store POS</option>
               <option value="SNOONU">سنونو / Snoonu</option>
@@ -452,13 +452,13 @@ function EditInvoiceForm({
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Payment Method / طريقة الدفع
             </label>
             <select
               value={paymentMethod}
               onChange={(e) => handlePaymentMethodChange(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md focus:border-teal-600 focus:outline-none bg-white font-medium"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none bg-white font-medium"
             >
               <option value="CASH">نقداً / Cash</option>
               <option value="CARD">بطاقة / Card</option>
@@ -473,18 +473,18 @@ function EditInvoiceForm({
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Invoice Status / حالة الفاتورة
             </label>
             <select
               value={status}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className={`w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border rounded-md focus:border-teal-600 focus:outline-none font-semibold ${
+              className={`w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border rounded-md focus:border-[#1D4ED8] focus:outline-none font-semibold ${
                 status === 'PENDING_SETTLEMENT'
                   ? 'bg-amber-50 border-amber-300 text-amber-900'
                   : status === 'PAID'
                   ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                  : 'bg-white border-stone-300 text-stone-800'
+                  : 'bg-white border-[#CBD5E1] text-[#0B1220]'
               }`}
             >
               <option value="PAID">PAID / مدفوعة</option>
@@ -499,27 +499,27 @@ function EditInvoiceForm({
         {/* Row 2: Payment Ref & Staff Salesperson (2 balanced columns) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Payment Ref / رقم الإيصال
             </label>
             <input
               type="text"
               value={paymentReference}
               onChange={(e) => setPaymentReference(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md font-mono focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md font-mono focus:border-[#1D4ED8] focus:outline-none"
               placeholder="e.g. SNOONU-8821 / CARD Auth"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
               Salesperson / البائع
             </label>
             <input
               type="text"
               value={salespersonName}
               onChange={(e) => setSalespersonName(e.target.value)}
-              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none"
               placeholder="Staff / Cashier"
             />
           </div>
@@ -527,16 +527,16 @@ function EditInvoiceForm({
 
         {/* Split Tender Portions & 1-Click Swap */}
         {paymentMethod === 'SPLIT' && (
-          <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-lg text-xs space-y-2.5">
+          <div className="p-3 bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg text-xs space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-teal-950 flex items-center gap-1.5">
-                <CreditCard size={14} className="text-teal-700" />
+              <span className="font-bold text-[#0B1220] flex items-center gap-1.5">
+                <CreditCard size={14} className="text-[#1D4ED8]" />
                 <span>Split Payment Portions / توزيع الدفع المجزأ</span>
               </span>
               <button
                 type="button"
                 onClick={handleSwapInvoiceSplit}
-                className="min-h-[32px] px-2.5 py-1 bg-white hover:bg-teal-100 border border-teal-300 text-teal-900 rounded-md font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                className="min-h-[32px] px-2.5 py-1 bg-white hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] rounded-md font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
                 title="Swap Cash and Card amounts (vice-versa)"
               >
                 <ArrowLeftRight size={12} /> Swap Cash &amp; Card
@@ -544,25 +544,25 @@ function EditInvoiceForm({
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">Cash Amount (QAR)</label>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">Cash Amount (QAR)</label>
                 <input
                   type="number"
                   step="0.01"
                   value={splitCashPortion}
                   onChange={(e) => handleSplitCashEdit(e.target.value)}
                   placeholder="0.00"
-                  className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 bg-white border border-teal-300 rounded-md font-mono font-bold text-stone-800 focus:border-teal-600 focus:outline-none"
+                  className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 bg-white border border-[#BFDBFE] rounded-md font-mono font-bold text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">Card Amount (QAR)</label>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">Card Amount (QAR)</label>
                 <input
                   type="number"
                   step="0.01"
                   value={splitCardPortion}
                   onChange={(e) => handleSplitCardEdit(e.target.value)}
                   placeholder="0.00"
-                  className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 bg-white border border-teal-300 rounded-md font-mono font-bold text-teal-900 focus:border-teal-600 focus:outline-none"
+                  className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 bg-white border border-[#BFDBFE] rounded-md font-mono font-bold text-[#1D4ED8] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             </div>
@@ -596,14 +596,14 @@ function EditInvoiceForm({
         )}
 
         <div>
-          <label className="block text-[11px] font-medium text-stone-600 mb-1 h-4 leading-4 truncate">
+          <label className="block text-[11px] font-medium text-slate-600 mb-1 h-4 leading-4 truncate">
             Order Notes / ملاحظات الفاتورة
           </label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md focus:border-teal-600 focus:outline-none"
+            className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none"
             placeholder="Prescription or special handling notes..."
           />
         </div>
@@ -611,14 +611,14 @@ function EditInvoiceForm({
 
       {/* Section 3: Line Items */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-stone-900 pb-1.5 border-b border-stone-100">
-          <ShoppingBag size={14} className="text-teal-700" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#0B1220] pb-1.5 border-b border-[#E2E8F0]">
+          <ShoppingBag size={14} className="text-[#1D4ED8]" />
           <span>Line Items &amp; Pricing / الأصناف والأسعار</span>
         </div>
 
-        <div className="border border-stone-200 rounded-lg overflow-hidden overflow-x-auto text-xs">
+        <div className="border border-[#E2E8F0] rounded-lg overflow-hidden overflow-x-auto text-xs">
           <table className="w-full min-w-[540px] text-left border-collapse">
-            <thead className="bg-stone-50 border-b border-stone-200 text-[11px] font-semibold text-stone-600">
+            <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold text-slate-600">
               <tr>
                 <th className="py-2 px-3">Item / الصنف</th>
                 <th className="py-2 px-2 text-center w-24">Qty / الكمية</th>
@@ -626,20 +626,20 @@ function EditInvoiceForm({
                 <th className="py-2 px-3 text-right w-32">Total / المجموع</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {items.map((it, idx) => (
-                <tr key={it.id || idx} className="hover:bg-stone-50/50">
+                <tr key={it.id || idx} className="hover:bg-[#F8FAFC]">
                   <td className="py-2.5 px-3">
                     {it.nameAr && (
-                      <div className="font-semibold text-stone-900 text-[11.5px]">
+                      <div className="font-semibold text-[#0B1220] text-[11.5px]">
                         {it.nameAr}
                       </div>
                     )}
-                    <div className="font-medium text-stone-700 text-xs">
+                    <div className="font-medium text-slate-700 text-xs">
                       {it.name}
                     </div>
                     {it.specs && (
-                      <div className="text-[10.5px] text-stone-500 font-mono mt-0.5">
+                      <div className="text-[10.5px] text-slate-500 font-mono mt-0.5">
                         {it.specs}
                       </div>
                     )}
@@ -654,7 +654,7 @@ function EditInvoiceForm({
                       onChange={(e) =>
                         handleItemChange(idx, 'quantity', parseFloat(e.target.value) || 1)
                       }
-                      className="w-16 text-center text-[15px] sm:text-xs p-1.5 sm:p-1 border border-stone-300 rounded font-mono font-medium focus:border-teal-600 focus:outline-none"
+                      className="w-16 text-center text-[15px] sm:text-xs p-1.5 sm:p-1 border border-[#CBD5E1] rounded font-mono font-medium focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </td>
 
@@ -668,13 +668,13 @@ function EditInvoiceForm({
                         onChange={(e) =>
                           handleItemChange(idx, 'unitPrice', parseFloat(e.target.value) || 0)
                         }
-                        className="w-24 text-right text-[15px] sm:text-xs p-1.5 sm:p-1 border border-stone-300 rounded font-mono focus:border-teal-600 focus:outline-none"
+                        className="w-24 text-right text-[15px] sm:text-xs p-1.5 sm:p-1 border border-[#CBD5E1] rounded font-mono focus:border-[#1D4ED8] focus:outline-none"
                       />
-                      <span className="text-[10px] text-stone-400">QAR</span>
+                      <span className="text-[10px] text-slate-400">QAR</span>
                     </div>
                   </td>
 
-                  <td className="py-2.5 px-3 text-right font-mono font-bold text-stone-900 tabular-nums align-top">
+                  <td className="py-2.5 px-3 text-right font-mono font-bold text-[#0B1220] tabular-nums align-top">
                     {formatQar(it.total)}
                   </td>
                 </tr>
@@ -686,16 +686,16 @@ function EditInvoiceForm({
 
       {/* Section 4: Totals & Adjustments */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-stone-900 pb-1.5 border-b border-stone-100">
-          <DollarSign size={14} className="text-teal-700" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#0B1220] pb-1.5 border-b border-[#E2E8F0]">
+          <DollarSign size={14} className="text-[#1D4ED8]" />
           <span>Discounts &amp; Totals / الخصومات والإجمالي</span>
         </div>
 
-        <div className="flex flex-col sm:flex-row justify-between items-start gap-4 bg-stone-50 p-4 rounded-lg border border-stone-200">
+        <div className="flex flex-col sm:flex-row justify-between items-start gap-4 bg-[#F8FAFC] p-4 rounded-lg border border-[#E2E8F0]">
           {/* Adjustments on left */}
           <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-3 w-full sm:w-80">
             <div>
-              <label className="block text-[11px] font-medium text-stone-600 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">
                 Discount / الخصم (QAR)
               </label>
               <input
@@ -704,13 +704,13 @@ function EditInvoiceForm({
                 step="0.5"
                 value={discountQar}
                 onChange={(e) => setDiscountQar(Math.max(0, parseFloat(e.target.value) || 0))}
-                className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md font-mono focus:border-teal-600 focus:outline-none bg-white"
+                className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md font-mono focus:border-[#1D4ED8] focus:outline-none bg-white"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-medium text-stone-600">
+                <label className="text-[11px] font-medium text-slate-600">
                   Delivery / التوصيل (QAR)
                 </label>
                 <div className="flex items-center gap-1">
@@ -719,8 +719,8 @@ function EditInvoiceForm({
                     onClick={() => setDeliveryFeeQar(10)}
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition cursor-pointer ${
                       deliveryFeeQar === 10
-                        ? 'bg-teal-700 text-white font-bold'
-                        : 'bg-stone-200 text-stone-700 hover:bg-stone-300'
+                        ? 'bg-[#1D4ED8] text-white font-bold'
+                        : 'bg-[#E2E8F0] text-slate-700 hover:bg-[#CBD5E1]'
                     }`}
                     title="Apply 10 QAR delivery fee"
                   >
@@ -731,8 +731,8 @@ function EditInvoiceForm({
                     onClick={() => setDeliveryFeeQar(0)}
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition cursor-pointer ${
                       deliveryFeeQar === 0
-                        ? 'bg-teal-700 text-white font-bold'
-                        : 'bg-stone-200 text-stone-700 hover:bg-stone-300'
+                        ? 'bg-[#1D4ED8] text-white font-bold'
+                        : 'bg-[#E2E8F0] text-slate-700 hover:bg-[#CBD5E1]'
                     }`}
                     title="Set delivery to Free / 0 QAR"
                   >
@@ -746,13 +746,13 @@ function EditInvoiceForm({
                 step="0.5"
                 value={deliveryFeeQar}
                 onChange={(e) => setDeliveryFeeQar(Math.max(0, parseFloat(e.target.value) || 0))}
-                className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-stone-300 rounded-md font-mono focus:border-teal-600 focus:outline-none bg-white"
+                className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md font-mono focus:border-[#1D4ED8] focus:outline-none bg-white"
               />
             </div>
           </div>
 
           {/* Financial Totals Summary on right */}
-          <div className="w-full sm:w-64 space-y-1.5 text-xs text-stone-600">
+          <div className="w-full sm:w-64 space-y-1.5 text-xs text-slate-600">
             <div className="flex justify-between">
               <span>Subtotal / المجموع:</span>
               <span className="font-mono font-medium tabular-nums">{formatQar(subtotalQar)}</span>
@@ -769,9 +769,9 @@ function EditInvoiceForm({
                 <span className="font-mono tabular-nums">+{formatQar(deliveryFeeQar)}</span>
               </div>
             )}
-            <div className="pt-2 border-t border-stone-200 flex justify-between items-center text-stone-900 font-bold">
+            <div className="pt-2 border-t border-[#E2E8F0] flex justify-between items-center text-[#0B1220] font-bold">
               <span className="text-xs">TOTAL DUE / الإجمالي:</span>
-              <span className="font-mono text-base text-teal-800 tabular-nums">
+              <span className="font-mono text-base text-[#1D4ED8] tabular-nums">
                 {formatQar(totalQar)}
               </span>
             </div>
@@ -780,12 +780,12 @@ function EditInvoiceForm({
       </div>
 
       {/* Footer Actions */}
-      <div className="pt-3 border-t border-stone-200 flex items-center justify-end gap-2">
+      <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
           disabled={saving}
-          className="min-h-[42px] px-4 border border-stone-300 rounded-lg text-xs font-medium text-stone-700 hover:bg-stone-100 transition cursor-pointer"
+          className="min-h-[42px] px-4 border border-[#E2E8F0] rounded-lg text-xs font-medium text-slate-700 hover:bg-[#F8FAFC] transition cursor-pointer"
         >
           Cancel / إلغاء
         </button>
@@ -793,7 +793,7 @@ function EditInvoiceForm({
         <button
           type="submit"
           disabled={saving}
-          className="min-h-[42px] px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+          className="min-h-[42px] px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
         >
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
           <span>Save Changes / حفظ التعديلات</span>

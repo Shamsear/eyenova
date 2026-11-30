@@ -515,13 +515,13 @@ export function CreatePoModal({
   const canSaveDraft = !editingPo || (!hasReceivedOrPaid && editingPo.receivingStatus === 'DRAFT');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-[#0B1220]/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
+            <h2 className="text-base font-bold text-[#0B1220] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#1D4ED8]" />
               {editingPo ? `Edit Purchase Order — ${editingPo.poNumber}` : 'Create Official Purchase Order'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -530,7 +530,7 @@ export function CreatePoModal({
           </div>
           <div className="flex items-center gap-2">
             {!editingPo && (
-              <label className="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition shadow-2xs">
+              <label className="px-3 py-1.5 text-xs font-bold bg-[#0B1220] hover:bg-[#131C2E] text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition shadow-2xs">
                 {scanningAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 <span>{scanningAi ? 'Scanning AI...' : 'Scan Invoice with AI'}</span>
                 <input
@@ -763,7 +763,7 @@ export function CreatePoModal({
                 <button
                   type="button"
                   onClick={handleAddOrSaveLine}
-                  className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1"
+                  className="w-full py-2 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition"
                 >
                   {editingLineKey ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                   {editingLineKey ? 'Save' : 'Add'}
@@ -965,7 +965,7 @@ export function CreatePoModal({
               type="button"
               disabled={submitting}
               onClick={() => handleSubmit('ORDERED')}
-              className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+              className="px-4 py-2 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting

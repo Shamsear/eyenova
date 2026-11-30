@@ -263,10 +263,10 @@ export default function StockCountPage() {
       className: 'min-w-[180px]',
       render: (item) => (
         <div>
-          <div className="font-medium text-xs text-stone-900 truncate max-w-[230px]">
+          <div className="font-medium text-xs text-[#0B1220] truncate max-w-[230px]">
             {item.name}
           </div>
-          <div className="font-mono text-[10px] text-stone-500">{item.sku}</div>
+          <div className="font-mono text-[10px] text-slate-500">{item.sku}</div>
         </div>
       ),
     },
@@ -298,7 +298,7 @@ export default function StockCountPage() {
         <span
           className={`font-mono font-bold text-xs tabular-nums ${
             item.delta === 0
-              ? 'text-stone-400'
+              ? 'text-slate-400'
               : item.delta > 0
               ? 'text-emerald-700'
               : 'text-rose-700'
@@ -316,7 +316,7 @@ export default function StockCountPage() {
         <select
           value={item.reason}
           onChange={(e) => updateLine(item.id, { reason: e.target.value })}
-          className="px-2 py-1 text-[11px] border border-stone-200 rounded bg-stone-50 max-w-[155px]"
+          className="px-2 py-1 text-[11px] border border-[#E2E8F0] rounded bg-[#F8FAFC] text-[#0B1220] max-w-[155px] focus:border-[#1D4ED8] focus:outline-none"
         >
           {REASON_OPTIONS.map((r) => (
             <option key={r.value} value={r.value}>
@@ -336,7 +336,7 @@ export default function StockCountPage() {
           value={item.note}
           onChange={(e) => updateLine(item.id, { note: e.target.value })}
           placeholder="Remark..."
-          className="px-2 py-1 text-[11px] border border-stone-200 rounded bg-stone-50 w-36"
+          className="px-2 py-1 text-[11px] border border-[#E2E8F0] rounded bg-[#F8FAFC] text-[#0B1220] w-36 focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
         />
       ),
     },
@@ -349,7 +349,7 @@ export default function StockCountPage() {
           type="button"
           onClick={() => removeLine(item.id)}
           title="Remove line from count sheet"
-          className="p-1.5 rounded text-stone-400 hover:text-rose-600 cursor-pointer"
+          className="p-1.5 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
         >
           <Trash2 size={13} />
         </button>
@@ -362,9 +362,9 @@ export default function StockCountPage() {
       title="Physical Stock Audit & Variance Reconciliation"
       subtitle="Selective barcode scan, per-line audit reasons, PIN approval & permanent adjustment history"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-3 overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           <KpiCard label="Sheet Count Lines" value={`${sheet.length} SKUs`} icon={<Package size={15} />} />
           <KpiCard
             label="Matched Lines"
@@ -381,21 +381,21 @@ export default function StockCountPage() {
           <KpiCard
             label="Net Unit Variance"
             value={netVariance > 0 ? `+${netVariance}` : `${netVariance}`}
-            tone={netVariance === 0 ? 'default' : netVariance > 0 ? 'teal' : 'rose'}
+            tone={netVariance === 0 ? 'default' : netVariance > 0 ? 'cobalt' : 'rose'}
             icon={<ClipboardCheck size={15} />}
           />
         </div>
 
         {/* Mode Switch & Quick Load Toolbar */}
-        <div className="bg-white p-2.5 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="bg-white p-2.5 rounded-xl border border-[#E2E8F0] shadow-2xs flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveTab('SHEET')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer transition ${
                 activeTab === 'SHEET'
-                  ? 'bg-teal-700 text-white'
-                  : 'text-stone-600 hover:bg-stone-100'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'text-slate-600 hover:bg-[#F8FAFC]'
               }`}
             >
               Active Count Sheet ({sheet.length})
@@ -406,10 +406,10 @@ export default function StockCountPage() {
                 setActiveTab('HISTORY');
                 loadHistory();
               }}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
                 activeTab === 'HISTORY'
-                  ? 'bg-teal-700 text-white'
-                  : 'text-stone-600 hover:bg-stone-100'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'text-slate-600 hover:bg-[#F8FAFC]'
               }`}
             >
               <History size={13} />
@@ -429,7 +429,7 @@ export default function StockCountPage() {
             <button
               type="button"
               onClick={() => loadMode('STORE')}
-              className="min-h-[32px] px-2.5 rounded-lg border border-stone-200 bg-stone-50 text-stone-700 font-semibold flex items-center gap-1 cursor-pointer"
+              className="min-h-[32px] px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] font-semibold flex items-center gap-1 cursor-pointer transition"
             >
               <Download size={12} />
               <span>Load All Catalog</span>
@@ -437,7 +437,7 @@ export default function StockCountPage() {
             <button
               type="button"
               onClick={() => setSheet([])}
-              className="min-h-[32px] px-2.5 rounded-lg border border-rose-200 text-rose-700 font-semibold cursor-pointer"
+              className="min-h-[32px] px-2.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
             >
               Clear Sheet
             </button>
@@ -447,9 +447,9 @@ export default function StockCountPage() {
                 downloadStockAuditPdf(sheet, { operatorName: user?.fullName || 'Auditor' })
               }
               disabled={sheet.length === 0}
-              className="min-h-[32px] px-2.5 rounded-lg border border-stone-200 bg-white text-stone-700 font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              className="min-h-[32px] px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
             >
-              <FileText size={12} />
+              <FileText size={12} className="text-[#1D4ED8]" />
               <span>Audit PDF</span>
             </button>
           </div>
@@ -457,7 +457,7 @@ export default function StockCountPage() {
 
         {feedback && (
           <div
-            className={`px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-2 shrink-0 ${
+            className={`px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-2 ${
               feedback.isError
                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -473,24 +473,24 @@ export default function StockCountPage() {
         {activeTab === 'SHEET' ? (
           <>
             {/* Barcode / Search Scanner */}
-            <div className="relative bg-white p-2.5 rounded-xl border border-stone-200 flex items-center gap-2 shrink-0">
+            <div className="relative bg-white p-2.5 rounded-xl border border-[#E2E8F0] shadow-2xs flex items-center gap-2">
               <form onSubmit={handleScanSubmit} className="flex items-center gap-2 flex-1">
                 <div className="relative flex-1 max-w-md">
                   <Barcode
                     size={14}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                   />
                   <input
                     type="text"
                     value={scanInput}
                     onChange={(e) => setScanInput(e.target.value)}
                     placeholder="Scan barcode or type product name / SKU to add or +1..."
-                    className="w-full min-h-[36px] pl-8 pr-3 bg-stone-50 border border-stone-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-none focus:border-teal-600"
+                    className="w-full min-h-[36px] pl-8 pr-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs font-mono focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="min-h-[36px] px-3.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] px-3.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition"
                 >
                   <Plus size={13} />
                   <span>Add / +1</span>
@@ -498,16 +498,16 @@ export default function StockCountPage() {
               </form>
 
               {searchSuggestions.length > 0 && (
-                <div className="absolute left-2.5 top-14 z-30 w-96 max-h-60 overflow-y-auto bg-white border border-stone-200 rounded-xl shadow-lg divide-y divide-stone-100 text-xs">
+                <div className="absolute left-2.5 top-14 z-30 w-96 max-h-60 overflow-y-auto bg-white border border-[#E2E8F0] rounded-xl shadow-lg divide-y divide-[#E2E8F0] text-xs">
                   {searchSuggestions.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => addOrIncrementItem(s)}
-                      className="w-full text-left px-3 py-2 hover:bg-teal-50 flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-[#EFF6FF] flex items-center justify-between cursor-pointer"
                     >
-                      <span className="font-medium text-stone-900 truncate">{s.name}</span>
-                      <span className="font-mono text-[10px] text-stone-500 ml-2 shrink-0">
+                      <span className="font-medium text-[#0B1220] truncate">{s.name}</span>
+                      <span className="font-mono text-[10px] text-slate-500 ml-2 shrink-0">
                         {s.sku} ({s.systemQty})
                       </span>
                     </button>
@@ -552,14 +552,14 @@ export default function StockCountPage() {
               pageSizeOptions={[10, 25, 50, 100]}
               renderCard={(item) => (
                 <>
-                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-stone-100">
-                    <span className="font-mono font-medium text-xs text-stone-900 truncate">
+                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E2E8F0]">
+                    <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
                       {item.sku}
                     </span>
                     <span
                       className={`font-mono font-bold text-xs ${
                         item.delta === 0
-                          ? 'text-stone-400'
+                          ? 'text-slate-400'
                           : item.delta > 0
                           ? 'text-emerald-700'
                           : 'text-rose-700'
@@ -568,9 +568,9 @@ export default function StockCountPage() {
                       {item.delta === 0 ? 'Match' : item.delta > 0 ? `+${item.delta}` : item.delta}
                     </span>
                   </div>
-                  <div className="text-xs font-medium text-stone-900 truncate">{item.name}</div>
+                  <div className="text-xs font-medium text-[#0B1220] truncate">{item.name}</div>
                   <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                    <span className="font-mono text-stone-500">Sys: {item.systemQty}</span>
+                    <span className="font-mono text-slate-500">Sys: {item.systemQty}</span>
                     <TouchStepper
                       value={item.countedQty}
                       size="touch"
@@ -584,9 +584,9 @@ export default function StockCountPage() {
             />
           </>
         ) : (
-          <div className="flex-1 min-h-0 bg-white rounded-xl border border-stone-200 overflow-auto">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs overflow-x-auto">
             <table className="w-full min-w-[780px] text-left text-xs">
-              <thead className="bg-stone-50 text-stone-600 font-semibold border-b border-stone-200 font-mono text-[10px] uppercase">
+              <thead className="bg-[#F8FAFC] text-slate-600 font-semibold border-b border-[#E2E8F0] font-mono text-[10px] uppercase">
                 <tr>
                   <th className="py-2.5 px-3">Timestamp</th>
                   <th className="py-2.5 px-3">SKU</th>
@@ -598,20 +598,20 @@ export default function StockCountPage() {
                   <th className="py-2.5 px-3">Notes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {history.map((h) => (
-                  <tr key={h.id} className="hover:bg-stone-50/70">
-                    <td className="py-2 px-3 font-mono text-[11px] text-stone-500 whitespace-nowrap">
+                  <tr key={h.id} className="hover:bg-[#EFF6FF]/65 transition-colors">
+                    <td className="py-2 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                       {formatQatarDateTime(h.createdAt)}
                     </td>
-                    <td className="py-2 px-3 font-mono text-[11px] text-stone-700">{h.sku}</td>
-                    <td className="py-2 px-3 font-medium text-stone-900">{h.title}</td>
+                    <td className="py-2 px-3 font-mono text-[11px] text-slate-700">{h.sku}</td>
+                    <td className="py-2 px-3 font-medium text-[#0B1220]">{h.title}</td>
                     <td className="py-2 px-3 text-center font-mono">{h.systemQty}</td>
                     <td className="py-2 px-3 text-center font-mono">{h.countedQty}</td>
                     <td
                       className={`py-2 px-3 text-center font-mono font-bold ${
                         h.deltaQty === 0
-                          ? 'text-stone-400'
+                          ? 'text-slate-400'
                           : h.deltaQty > 0
                           ? 'text-emerald-700'
                           : 'text-rose-700'
@@ -620,7 +620,7 @@ export default function StockCountPage() {
                       {h.deltaQty > 0 ? `+${h.deltaQty}` : h.deltaQty}
                     </td>
                     <td className="py-2 px-3 font-mono text-[11px]">{h.reason}</td>
-                    <td className="py-2 px-3 text-stone-500 text-[11px] truncate max-w-[220px]">
+                    <td className="py-2 px-3 text-slate-500 text-[11px] truncate max-w-[220px]">
                       {h.note || '—'}
                     </td>
                   </tr>
@@ -636,7 +636,7 @@ export default function StockCountPage() {
         open={isCommitModalOpen}
         onClose={() => setIsCommitModalOpen(false)}
         maxWidthClass="sm:max-w-sm"
-        icon={<Save size={16} className="text-teal-700" />}
+        icon={<Save size={16} className="text-[#1D4ED8]" />}
         title="Commit Physical Stock Audit?"
         subtitle={`Reconcile ${sheet.length} line(s) (${discrepancies.length} variance adjustments)`}
         bodyClassName="p-4 sm:p-5"
@@ -648,7 +648,7 @@ export default function StockCountPage() {
             </div>
           )}
 
-          <p className="text-stone-700">
+          <p className="text-slate-700">
             All <b>{sheet.length}</b> counted items (including matched 0-delta verifications) will be
             permanently logged in <b>StockAdjustment</b>, and <b>{discrepancies.length}</b> stock
             balances will be updated transactionally.
@@ -656,7 +656,7 @@ export default function StockCountPage() {
 
           {!userIsAdmin && (
             <div>
-              <label className="block text-stone-700 font-medium mb-1">
+              <label className="block text-slate-700 font-semibold mb-1">
                 Manager / Admin PIN Override *
               </label>
               <input
@@ -665,23 +665,23 @@ export default function StockCountPage() {
                 value={managerPin}
                 onChange={(e) => setManagerPin(e.target.value)}
                 placeholder="Enter Admin PIN to authorize"
-                className="w-full min-h-[38px] px-3 bg-amber-50 border border-amber-200 rounded-lg font-mono"
+                className="w-full min-h-[38px] px-3 bg-amber-50 border border-amber-200 rounded-lg font-mono text-[#0B1220]"
               />
             </div>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setIsCommitModalOpen(false)}
-              className="min-h-[38px] px-4 rounded-lg border border-stone-200 text-stone-700"
+              className="min-h-[38px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={committing || sheet.length === 0}
-              className="min-h-[38px] px-4 rounded-lg bg-teal-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[38px] px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {committing ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
               <span>Apply Count</span>

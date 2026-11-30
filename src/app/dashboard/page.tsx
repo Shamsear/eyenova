@@ -109,7 +109,7 @@ export default function DashboardPage() {
       title="Store Management Dashboard"
       subtitle="Counter performance, supply obligations, inventory health and operational shortcuts"
     >
-      <div className="flex-1 min-h-0 p-3 sm:p-5 overflow-y-auto space-y-5 bg-stone-100/60">
+      <div className="p-3 sm:p-5 space-y-5 pb-10">
         {/* Primary KPI Strip */}
         {loading ? (
           <KpiStripSkeleton />
@@ -120,7 +120,7 @@ export default function DashboardPage() {
                 label="Today's Revenue"
                 value={formatQar(stats.todayRevenue)}
                 sublabel={`${stats.todayCount} invoice(s) today`}
-                tone="teal"
+                tone="cobalt"
                 icon={<Wallet size={15} />}
               />
               <KpiCard
@@ -184,73 +184,73 @@ export default function DashboardPage() {
 
         {/* Operational Shortcuts */}
         <div>
-          <div className="text-[11px] font-mono font-semibold text-stone-500 uppercase tracking-wider mb-2.5 px-0.5">
+          <div className="text-[11px] font-mono font-semibold text-slate-500 uppercase tracking-wider mb-2.5 px-0.5">
             Quick Actions
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <Link
               href="/pos"
-              className="p-4 bg-teal-700 text-white rounded-xl border border-teal-700 hover:bg-teal-800 transition flex items-center justify-between group active:scale-[0.99] cursor-pointer shadow-xs min-h-[64px]"
+              className="p-4 bg-[#0B1220] text-white rounded-xl border border-[#1E293B] hover:bg-[#131C2E] transition flex items-center justify-between group active:scale-[0.99] cursor-pointer shadow-xs min-h-[64px]"
             >
               <div className="min-w-0 pr-2">
                 <span className="text-xs font-semibold block truncate">New POS Counter Sale</span>
-                <span className="text-[11px] font-mono text-teal-100 block truncate mt-0.5">
+                <span className="text-[11px] font-mono text-blue-300 block truncate mt-0.5">
                   Register (Ctrl+1)
                 </span>
               </div>
               <ShoppingCart
                 size={17}
-                className="text-teal-100 shrink-0 group-hover:translate-x-0.5 transition"
+                className="text-blue-300 shrink-0 group-hover:translate-x-0.5 transition"
               />
             </Link>
 
             <Link
               href="/purchases"
-              className="p-4 bg-white text-stone-900 rounded-xl border border-stone-200 hover:border-teal-600 transition flex items-center justify-between group active:scale-[0.99] cursor-pointer min-h-[64px]"
+              className="p-4 bg-white text-[#0B1220] rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] hover:shadow-xs transition flex items-center justify-between group active:scale-[0.99] cursor-pointer min-h-[64px]"
             >
               <div className="min-w-0 pr-2">
                 <span className="text-xs font-semibold block truncate">
                   Purchases &amp; Reorder ({stats.pendingPoCount} POs)
                 </span>
-                <span className="text-[11px] font-mono text-stone-500 block truncate mt-0.5">
+                <span className="text-[11px] font-mono text-slate-500 block truncate mt-0.5">
                   POs, GRN &amp; RTV (Ctrl+5)
                 </span>
               </div>
               <Truck
                 size={17}
-                className="text-stone-400 group-hover:text-teal-700 shrink-0 group-hover:translate-x-0.5 transition"
+                className="text-slate-400 group-hover:text-[#1D4ED8] shrink-0 group-hover:translate-x-0.5 transition"
               />
             </Link>
 
             <Link
               href="/invoices"
-              className="p-4 bg-white text-stone-900 rounded-xl border border-stone-200 hover:border-teal-600 transition flex items-center justify-between group active:scale-[0.99] cursor-pointer min-h-[64px]"
+              className="p-4 bg-white text-[#0B1220] rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] hover:shadow-xs transition flex items-center justify-between group active:scale-[0.99] cursor-pointer min-h-[64px]"
             >
               <div className="min-w-0 pr-2">
                 <span className="text-xs font-semibold block truncate">Invoices &amp; Receipts</span>
-                <span className="text-[11px] font-mono text-stone-500 block truncate mt-0.5">
+                <span className="text-[11px] font-mono text-slate-500 block truncate mt-0.5">
                   Reprint &amp; refund (Ctrl+2)
                 </span>
               </div>
               <Receipt
                 size={17}
-                className="text-stone-400 group-hover:text-teal-700 shrink-0 group-hover:translate-x-0.5 transition"
+                className="text-slate-400 group-hover:text-[#1D4ED8] shrink-0 group-hover:translate-x-0.5 transition"
               />
             </Link>
 
             <Link
               href="/online-orders"
-              className="p-4 bg-white text-stone-900 rounded-xl border border-stone-200 hover:border-teal-600 transition flex items-center justify-between group active:scale-[0.99] cursor-pointer min-h-[64px]"
+              className="p-4 bg-white text-[#0B1220] rounded-xl border border-[#E2E8F0] hover:border-[#1D4ED8] hover:shadow-xs transition flex items-center justify-between group active:scale-[0.99] cursor-pointer min-h-[64px]"
             >
               <div className="min-w-0 pr-2">
                 <span className="text-xs font-semibold block truncate">Online Orders</span>
-                <span className="text-[11px] font-mono text-stone-500 block truncate mt-0.5">
+                <span className="text-[11px] font-mono text-slate-500 block truncate mt-0.5">
                   Fulfillment &amp; sync (Ctrl+3)
                 </span>
               </div>
               <Package
                 size={17}
-                className="text-stone-400 group-hover:text-teal-700 shrink-0 group-hover:translate-x-0.5 transition"
+                className="text-slate-400 group-hover:text-[#1D4ED8] shrink-0 group-hover:translate-x-0.5 transition"
               />
             </Link>
           </div>
@@ -258,30 +258,30 @@ export default function DashboardPage() {
 
         {/* Low Stock Watchlist & Customer Retention */}
         {!loading && stats.lowStockProducts.length > 0 && (
-          <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-            <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+            <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CalendarClock size={14} className="text-amber-600" />
-                <h3 className="font-semibold text-xs text-stone-900">
+                <h3 className="font-semibold text-xs text-[#0B1220]">
                   Priority Low-Stock Watchlist ({stats.lowStockCount} total)
                 </h3>
               </div>
               <Link
                 href="/purchases"
-                className="text-[11px] font-mono font-semibold text-teal-700 hover:underline flex items-center gap-1"
+                className="text-[11px] font-mono font-semibold text-[#1D4ED8] hover:underline flex items-center gap-1"
               >
                 <Layers size={12} /> Open Reorder Queue →
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:gap-px bg-stone-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:gap-px bg-[#E2E8F0]">
               {stats.lowStockProducts.slice(0, 6).map((p) => (
                 <div
                   key={p.id}
-                  className="bg-white px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  className="bg-white px-4 py-2.5 flex items-center justify-between gap-2 text-xs hover:bg-[#EFF6FF]/50 transition"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium text-stone-900 truncate">{p.titleEn}</div>
-                    <div className="text-[10px] font-mono text-stone-400 truncate">
+                    <div className="font-medium text-[#0B1220] truncate">{p.titleEn}</div>
+                    <div className="text-[10px] font-mono text-slate-400 truncate">
                       {p.brandName || 'EyeNova'} · {p.sku}
                     </div>
                   </div>

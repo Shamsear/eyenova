@@ -374,7 +374,7 @@ export default function CustomersPage() {
       header: 'Customer Name',
       render: (c) => (
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="font-medium text-stone-900 truncate">{c.fullName || 'Customer'}</span>
+          <span className="font-medium text-[#0B1220] truncate">{c.fullName || 'Customer'}</span>
           {c.isCodBlocked && (
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[9px] font-mono shrink-0">
               <ShieldAlert size={9} /> COD Blocked
@@ -386,13 +386,13 @@ export default function CustomersPage() {
     {
       key: 'phone',
       header: 'Phone Number',
-      render: (c) => <span className="font-mono text-stone-700 text-xs truncate block">{c.phone}</span>,
+      render: (c) => <span className="font-mono text-slate-700 text-xs truncate block">{c.phone}</span>,
     },
     {
       key: 'email',
       header: 'Email Address',
       priority: 'wide',
-      render: (c) => <span className="text-stone-500 text-[11px] truncate block">{c.email || '—'}</span>,
+      render: (c) => <span className="text-slate-500 text-[11px] truncate block">{c.email || '—'}</span>,
     },
     {
       key: 'tag',
@@ -400,12 +400,12 @@ export default function CustomersPage() {
       priority: 'standard',
       render: (c) => (
         <span
-          className={`font-mono text-[10px] uppercase px-1.5 py-0.5 rounded border ${
+          className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded-md border ${
             c.tag === 'VIP'
-              ? 'bg-teal-50 text-teal-800 border-teal-200 font-semibold'
+              ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-semibold'
               : c.isCodBlocked || c.tag === 'COD_BLOCKED'
               ? 'bg-rose-50 text-rose-800 border-rose-200 font-semibold'
-              : 'bg-stone-100 text-stone-600 border-stone-200'
+              : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0]'
           }`}
         >
           {c.tag || 'REGULAR'}
@@ -417,7 +417,7 @@ export default function CustomersPage() {
       header: 'Store Credit',
       align: 'right',
       render: (c) => (
-        <span className="font-mono font-medium text-stone-900 tabular-nums truncate block">
+        <span className="font-mono font-semibold text-[#0B1220] tabular-nums truncate block">
           {formatQar(c.storeCreditQar || 0)}
         </span>
       ),
@@ -435,7 +435,7 @@ export default function CustomersPage() {
               openEditModal(c);
             }}
             title="Edit customer profile"
-            className="p-1.5 rounded-md border border-stone-200 text-stone-600 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+            className="p-1.5 rounded-md border border-[#E2E8F0] text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] transition cursor-pointer"
           >
             <Pencil size={12} />
           </button>
@@ -448,7 +448,7 @@ export default function CustomersPage() {
               setDeletingCustomer(c);
             }}
             title="Delete customer (blocked if orders/invoices/Rx/credit exist)"
-            className="p-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+            className="p-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer"
           >
             <Trash2 size={12} />
           </button>
@@ -463,8 +463,8 @@ export default function CustomersPage() {
       header: 'Customer',
       render: (r) => (
         <div className="min-w-0">
-          <span className="font-semibold text-stone-900 text-xs block truncate">{r.customerName}</span>
-          <span className="font-mono text-[10px] text-stone-500 block truncate">{r.customerPhone}</span>
+          <span className="font-semibold text-[#0B1220] text-xs block truncate">{r.customerName}</span>
+          <span className="font-mono text-[10px] text-slate-500 block truncate">{r.customerPhone}</span>
         </div>
       ),
     },
@@ -473,8 +473,8 @@ export default function CustomersPage() {
       header: 'Lens & Rx Specs',
       render: (r) => (
         <div className="min-w-0">
-          <span className="font-medium text-stone-900 text-xs block truncate">{r.productTitle}</span>
-          <span className="font-mono text-[10px] text-stone-500 block truncate">{r.specDisplay}</span>
+          <span className="font-medium text-[#0B1220] text-xs block truncate">{r.productTitle}</span>
+          <span className="font-mono text-[10px] text-slate-500 block truncate">{r.specDisplay}</span>
         </div>
       ),
     },
@@ -483,9 +483,9 @@ export default function CustomersPage() {
       header: 'Last Order',
       className: 'whitespace-nowrap',
       render: (r) => (
-        <div className="font-mono text-[11px] text-stone-600">
+        <div className="font-mono text-[11px] text-slate-600">
           <div>{formatQatarDate(r.lastPurchaseDate)}</div>
-          <div className="text-[10px] text-stone-400">
+          <div className="text-[10px] text-slate-400">
             Qty {r.quantityPurchased} (~{r.estimatedSupplyDays}d)
           </div>
         </div>
@@ -494,7 +494,7 @@ export default function CustomersPage() {
     {
       key: 'estimatedRunOutDate',
       header: 'Est. Run-Out',
-      className: 'font-mono text-[11px] text-stone-700 whitespace-nowrap',
+      className: 'font-mono text-[11px] text-slate-700 whitespace-nowrap',
       render: (r) => <span>{formatQatarDate(r.estimatedRunOutDate)}</span>,
     },
     {
@@ -503,7 +503,7 @@ export default function CustomersPage() {
       className: 'whitespace-nowrap',
       render: (r) => (
         <span
-          className={`inline-block px-2 py-0.5 rounded font-mono text-[10px] font-semibold border ${
+          className={`inline-block px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold border ${
             r.isOverdue
               ? 'bg-rose-50 text-rose-700 border-rose-200'
               : 'bg-amber-50 text-amber-800 border-amber-200'
@@ -539,7 +539,7 @@ export default function CustomersPage() {
               if (found) openCustomerDrawer(found);
             }}
             title="Open Customer & Rx"
-            className="p-1.5 rounded-md border border-stone-200 text-stone-600 hover:bg-stone-100 cursor-pointer"
+            className="p-1.5 rounded-md border border-[#E2E8F0] text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] transition cursor-pointer"
           >
             <Eye size={12} />
           </button>
@@ -554,11 +554,11 @@ export default function CustomersPage() {
 
   return (
     <Shell title="Customers Directory" subtitle="Client Profiles, Store Credit, Optical Rx & Reorder Alerts">
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-3 overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           <KpiCard label="Registered Clients" value={customers.length} icon={<Users size={15} />} />
-          <KpiCard label="VIP Members" value={vipCount} tone="teal" icon={<Award size={15} />} />
+          <KpiCard label="VIP Members" value={vipCount} tone="cobalt" icon={<Award size={15} />} />
           <KpiCard
             label="Store Credit Held"
             value={formatQar(totalCredit)}
@@ -632,34 +632,34 @@ export default function CustomersPage() {
               if (selectedTag === 'COD_BLOCKED') return Boolean(c.isCodBlocked || c.tag === 'COD_BLOCKED');
               return c.tag === selectedTag;
             }}
-            pageSize={10}
+            pageSize={15}
             pageSizeOptions={[10, 25, 50, 100]}
             renderCard={(c) => (
               <>
-                <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
-                  <span className="font-medium text-xs text-stone-900 truncate">
+                <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-[#E2E8F0]">
+                  <span className="font-semibold text-xs text-[#0B1220] truncate">
                     {c.fullName || 'Customer'}
                   </span>
                   <span
                     className={`font-mono text-[9px] uppercase px-1.5 py-0.5 rounded border shrink-0 ${
                       c.tag === 'VIP'
-                        ? 'bg-teal-50 text-teal-800 border-teal-200 font-semibold'
+                        ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-semibold'
                         : c.isCodBlocked
                         ? 'bg-rose-50 text-rose-800 border-rose-200 font-semibold'
-                        : 'bg-stone-100 text-stone-600 border-stone-200'
+                        : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0]'
                     }`}
                   >
                     {c.tag || 'REGULAR'}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-stone-500 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 min-w-0">
                   <span className="truncate">{c.phone}</span>
                   <span className="truncate text-[10px]">{c.email || '—'}</span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-stone-100 text-xs">
-                  <span className="font-mono font-medium text-stone-900 tabular-nums">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0] text-xs">
+                  <span className="font-mono font-semibold text-[#0B1220] tabular-nums">
                     {formatQar(c.storeCreditQar || 0)}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
@@ -669,7 +669,7 @@ export default function CustomersPage() {
                         e.stopPropagation();
                         openEditModal(c);
                       }}
-                      className="px-2 py-0.5 rounded border border-stone-200 text-stone-700 bg-stone-50 text-[10px]"
+                      className="px-2 py-0.5 rounded border border-[#E2E8F0] text-slate-700 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] text-[10px]"
                     >
                       Edit
                     </button>
@@ -703,12 +703,12 @@ export default function CustomersPage() {
         badge={
           selectedCustomer && (
             <span
-              className={`font-mono text-[10px] uppercase px-1.5 py-0.5 rounded border ${
+              className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded-md border ${
                 selectedCustomer.tag === 'VIP'
-                  ? 'bg-teal-50 text-teal-800 border-teal-200 font-semibold'
+                  ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-semibold'
                   : selectedCustomer.isCodBlocked
                   ? 'bg-rose-50 text-rose-800 border-rose-200 font-semibold'
-                  : 'bg-stone-100 text-stone-600 border-stone-200'
+                  : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0]'
               }`}
             >
               {selectedCustomer.tag || 'REGULAR'}
@@ -722,7 +722,7 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(selectedCustomer)}
-                  className="min-h-[40px] px-3 rounded-lg border border-stone-200 bg-white text-stone-700 text-xs font-medium hover:bg-stone-100 cursor-pointer flex items-center gap-1.5"
+                  className="min-h-[40px] px-3 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer flex items-center gap-1.5"
                 >
                   <Pencil size={12} /> Edit
                 </button>
@@ -741,7 +741,7 @@ export default function CustomersPage() {
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="min-h-[40px] px-4 rounded-lg border border-stone-200 bg-white text-stone-700 text-xs font-medium hover:bg-stone-100 cursor-pointer transition"
+                className="min-h-[40px] px-4 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer transition"
               >
                 Close
               </button>
@@ -752,38 +752,38 @@ export default function CustomersPage() {
         {selectedCustomer && (
           <div className="space-y-4 text-xs">
             {/* Store Credit Card */}
-            <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-teal-700 block">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#1D4ED8] block font-semibold">
                   Available Store Credit
                 </span>
-                <span className="font-mono text-xl font-bold text-teal-900 tabular-nums mt-0.5 block">
+                <span className="font-mono text-xl font-bold text-[#0B1220] tabular-nums mt-0.5 block">
                   {formatQar(selectedCustomer.storeCreditQar || 0)}
                 </span>
               </div>
-              <Wallet size={20} className="text-teal-700" />
+              <Wallet size={20} className="text-[#1D4ED8]" />
             </div>
 
             {/* Contact & History Card */}
-            <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-stone-500 font-mono text-[11px]">
+                <span className="flex items-center gap-1.5 text-slate-500 font-mono text-[11px]">
                   <Phone size={12} /> Mobile
                 </span>
                 <a
                   href={`tel:${selectedCustomer.phone}`}
-                  className="font-mono font-medium text-teal-800 hover:underline"
+                  className="font-mono font-semibold text-[#1D4ED8] hover:underline"
                 >
                   {selectedCustomer.phone}
                 </a>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-stone-500 font-mono text-[11px]">
+                <span className="flex items-center gap-1.5 text-slate-500 font-mono text-[11px]">
                   <Mail size={12} /> Email
                 </span>
-                <span className="text-stone-800 truncate">{selectedCustomer.email || '—'}</span>
+                <span className="text-[#0B1220] truncate">{selectedCustomer.email || '—'}</span>
               </div>
-              <div className="pt-2 border-t border-stone-200 flex items-center justify-between text-[10px] font-mono text-stone-500">
+              <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between text-[10px] font-mono text-slate-500">
                 <span>Linked History:</span>
                 <span>
                   {historyStats.orderCount} Orders · {historyStats.invoiceCount} Invoices ·{' '}
@@ -797,11 +797,11 @@ export default function CustomersPage() {
               className={`p-3.5 rounded-xl border space-y-2 ${
                 selectedCustomer.isCodBlocked
                   ? 'bg-rose-50/70 border-rose-200'
-                  : 'bg-stone-50 border-stone-200'
+                  : 'bg-[#F8FAFC] border-[#E2E8F0]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-stone-900">
+                <div className="flex items-center gap-1.5 font-semibold text-[#0B1220]">
                   {selectedCustomer.isCodBlocked ? (
                     <ShieldAlert size={14} className="text-rose-600" />
                   ) : (
@@ -813,7 +813,7 @@ export default function CustomersPage() {
                       : 'Cash on Delivery Allowed'}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-stone-500">
+                <span className="text-[10px] font-mono text-slate-500">
                   Refusals: {selectedCustomer.codRefusalCount || 0}
                 </span>
               </div>
@@ -837,7 +837,7 @@ export default function CustomersPage() {
                     value={codReason}
                     onChange={(e) => setCodReason(e.target.value)}
                     placeholder="Reason to block COD (e.g. Repeated RTO / refusal)"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-[11px]"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 )}
                 {!userIsAdmin && (
@@ -846,7 +846,7 @@ export default function CustomersPage() {
                     value={codPin}
                     onChange={(e) => setCodPin(e.target.value)}
                     placeholder="Manager PIN required to change COD block"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 font-mono text-[11px]"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 font-mono text-[11px] text-[#0B1220]"
                   />
                 )}
                 <button
@@ -869,10 +869,10 @@ export default function CustomersPage() {
             </div>
 
             {/* Optical Prescription (Rx) Card */}
-            <div className="p-3.5 rounded-xl bg-white border border-stone-200 space-y-3">
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-stone-900">
-                  <Eye size={14} className="text-teal-700" />
+                <div className="flex items-center gap-1.5 font-semibold text-[#0B1220]">
+                  <Eye size={14} className="text-[#1D4ED8]" />
                   <span>Optical Prescription (Rx)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -888,7 +888,7 @@ export default function CustomersPage() {
                           examinerName: user?.fullName || 'Optometrist',
                         })
                       }
-                      className="px-2.5 py-1 rounded-md border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] text-slate-700 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
                     >
                       <Printer size={11} /> Print Rx Card
                     </button>
@@ -899,7 +899,7 @@ export default function CustomersPage() {
                       setShowRxForm((s) => !s);
                       setRxError('');
                     }}
-                    className="px-2.5 py-1 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
                   >
                     <Plus size={11} /> {showRxForm ? 'Cancel' : 'New Rx'}
                   </button>
@@ -909,7 +909,7 @@ export default function CustomersPage() {
               {showRxForm && (
                 <form
                   onSubmit={handleSaveRx}
-                  className="p-3 rounded-lg bg-stone-50 border border-stone-200 space-y-2.5"
+                  className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5"
                 >
                   {rxError && (
                     <div className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-mono">
@@ -917,7 +917,7 @@ export default function CustomersPage() {
                     </div>
                   )}
 
-                  <div className="text-[10px] font-mono uppercase text-stone-500 font-semibold">
+                  <div className="text-[10px] font-mono uppercase text-slate-500 font-semibold">
                     OD (Right Eye)
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -927,7 +927,7 @@ export default function CustomersPage() {
                       placeholder="SPH (-2.50)"
                       value={rxForm.odSphere}
                       onChange={(e) => setRxForm({ ...rxForm, odSphere: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -935,7 +935,7 @@ export default function CustomersPage() {
                       placeholder="CYL (-0.75)"
                       value={rxForm.odCyl}
                       onChange={(e) => setRxForm({ ...rxForm, odCyl: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -944,7 +944,7 @@ export default function CustomersPage() {
                       placeholder="AXIS (90)"
                       value={rxForm.odAxis}
                       onChange={(e) => setRxForm({ ...rxForm, odAxis: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -952,11 +952,11 @@ export default function CustomersPage() {
                       placeholder="ADD (+1.50)"
                       value={rxForm.odAdd}
                       onChange={(e) => setRxForm({ ...rxForm, odAdd: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
-                  <div className="text-[10px] font-mono uppercase text-stone-500 font-semibold">
+                  <div className="text-[10px] font-mono uppercase text-slate-500 font-semibold">
                     OS (Left Eye)
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -966,7 +966,7 @@ export default function CustomersPage() {
                       placeholder="SPH (-2.50)"
                       value={rxForm.osSphere}
                       onChange={(e) => setRxForm({ ...rxForm, osSphere: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -974,7 +974,7 @@ export default function CustomersPage() {
                       placeholder="CYL (-0.75)"
                       value={rxForm.osCyl}
                       onChange={(e) => setRxForm({ ...rxForm, osCyl: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -983,7 +983,7 @@ export default function CustomersPage() {
                       placeholder="AXIS (90)"
                       value={rxForm.osAxis}
                       onChange={(e) => setRxForm({ ...rxForm, osAxis: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -991,7 +991,7 @@ export default function CustomersPage() {
                       placeholder="ADD (+1.50)"
                       value={rxForm.osAdd}
                       onChange={(e) => setRxForm({ ...rxForm, osAdd: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
@@ -1002,21 +1002,21 @@ export default function CustomersPage() {
                       placeholder="PD mm (62.5)"
                       value={rxForm.pd}
                       onChange={(e) => setRxForm({ ...rxForm, pd: e.target.value })}
-                      className="px-2 py-1.5 rounded border border-stone-200 bg-white font-mono text-[11px]"
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <input
                       type="text"
                       placeholder="Clinical notes / remarks"
                       value={rxForm.notes}
                       onChange={(e) => setRxForm({ ...rxForm, notes: e.target.value })}
-                      className="col-span-2 px-2 py-1.5 rounded border border-stone-200 bg-white text-[11px]"
+                      className="col-span-2 px-2 py-1.5 rounded border border-[#E2E8F0] bg-white text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={savingRx}
-                    className="w-full min-h-[34px] rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    className="w-full min-h-[34px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition"
                   >
                     {savingRx ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                     <span>Save Prescription</span>
@@ -1025,11 +1025,11 @@ export default function CustomersPage() {
               )}
 
               {detailLoading ? (
-                <div className="py-4 text-center text-stone-400 font-mono text-[11px]">
+                <div className="py-4 text-center text-slate-400 font-mono text-[11px]">
                   Loading Rx history...
                 </div>
               ) : rxHistory.length === 0 ? (
-                <div className="py-3 text-center text-stone-400 text-[11px]">
+                <div className="py-3 text-center text-slate-400 text-[11px]">
                   No optical prescription recorded yet. Click New Rx above to add one.
                 </div>
               ) : (
@@ -1038,33 +1038,35 @@ export default function CustomersPage() {
                     <div
                       key={rx.id}
                       className={`p-2.5 rounded-lg border text-[11px] space-y-1 ${
-                        idx === 0 ? 'bg-teal-50/40 border-teal-200' : 'bg-stone-50 border-stone-200'
+                        idx === 0 ? 'bg-[#EFF6FF] border-[#BFDBFE]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-stone-500">
-                        <span>{idx === 0 ? 'LATEST RX' : 'PREVIOUS RX'}</span>
+                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                        <span className={idx === 0 ? 'text-[#1D4ED8] font-semibold' : ''}>
+                          {idx === 0 ? 'LATEST RX' : 'PREVIOUS RX'}
+                        </span>
                         <span>{formatQatarDateTime(rx.createdAt)}</span>
                       </div>
-                      <div className="grid grid-cols-5 gap-1 font-mono text-[10px] text-center bg-white border border-stone-200 rounded p-1.5">
-                        <span className="text-left font-semibold text-stone-700">EYE</span>
-                        <span className="text-stone-500">SPH</span>
-                        <span className="text-stone-500">CYL</span>
-                        <span className="text-stone-500">AXIS</span>
-                        <span className="text-stone-500">ADD</span>
+                      <div className="grid grid-cols-5 gap-1 font-mono text-[10px] text-center bg-white border border-[#E2E8F0] rounded p-1.5">
+                        <span className="text-left font-semibold text-slate-700">EYE</span>
+                        <span className="text-slate-500">SPH</span>
+                        <span className="text-slate-500">CYL</span>
+                        <span className="text-slate-500">AXIS</span>
+                        <span className="text-slate-500">ADD</span>
 
-                        <span className="text-left font-bold text-stone-900">OD</span>
+                        <span className="text-left font-bold text-[#0B1220]">OD</span>
                         <span>{fmtRxNum(rx.odSphere)}</span>
                         <span>{fmtRxNum(rx.odCyl)}</span>
                         <span>{rx.odAxis !== null ? `${rx.odAxis}°` : '—'}</span>
                         <span>{fmtRxNum(rx.odAdd)}</span>
 
-                        <span className="text-left font-bold text-stone-900">OS</span>
+                        <span className="text-left font-bold text-[#0B1220]">OS</span>
                         <span>{fmtRxNum(rx.osSphere)}</span>
                         <span>{fmtRxNum(rx.osCyl)}</span>
                         <span>{rx.osAxis !== null ? `${rx.osAxis}°` : '—'}</span>
                         <span>{fmtRxNum(rx.osAdd)}</span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-stone-600 pt-0.5">
+                      <div className="flex items-center justify-between text-[10px] text-slate-600 pt-0.5">
                         <span>PD: {rx.pd !== null ? `${rx.pd} mm` : '—'}</span>
                         {rx.notes && <span className="truncate max-w-[220px] italic">{rx.notes}</span>}
                       </div>
@@ -1084,9 +1086,9 @@ export default function CustomersPage() {
         maxWidthClass="sm:max-w-sm"
         icon={
           editingCustomer ? (
-            <Pencil size={16} className="text-teal-700" />
+            <Pencil size={16} className="text-[#1D4ED8]" />
           ) : (
-            <UserPlus size={16} className="text-teal-700" />
+            <UserPlus size={16} className="text-[#1D4ED8]" />
           )
         }
         title={editingCustomer ? 'Edit Customer Profile' : 'Add Customer Profile'}
@@ -1094,7 +1096,7 @@ export default function CustomersPage() {
       >
         <form onSubmit={handleSaveCustomer} className="space-y-3">
           <div>
-            <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+            <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
               Mobile Phone Number <span className="text-rose-600">*</span>
             </label>
             <input
@@ -1104,17 +1106,17 @@ export default function CustomersPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+974 5512 3456"
-              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono focus:bg-white focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
             />
             {editingCustomer && (
-              <p className="text-[10px] text-stone-400 mt-1">
+              <p className="text-[10px] text-slate-400 mt-1">
                 Phone cannot change if orders, invoices, Rx records, or store credit already exist.
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+            <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
               Full Name
             </label>
             <input
@@ -1122,12 +1124,12 @@ export default function CustomersPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Fatima Al-Kuwari"
-              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+            <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
               Email Address
             </label>
             <input
@@ -1135,13 +1137,13 @@ export default function CustomersPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.qa"
-              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:border-teal-600 focus:outline-none"
+              className="w-full text-[16px] sm:text-xs px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">Tag</label>
+              <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Tag</label>
               <SearchableSelect
                 value={tag}
                 onChange={setTag}
@@ -1151,7 +1153,7 @@ export default function CustomersPage() {
               />
             </div>
             <div>
-              <label className="block text-[10px] font-mono text-stone-500 uppercase mb-1">
+              <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
                 Credit (QAR)
               </label>
               <input
@@ -1160,7 +1162,7 @@ export default function CustomersPage() {
                 value={credit}
                 onChange={(e) => setCredit(e.target.value)}
                 placeholder="0.00"
-                className="w-full text-[16px] sm:text-xs px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono focus:bg-white focus:border-teal-600 focus:outline-none"
+                className="w-full text-[16px] sm:text-xs px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
               />
             </div>
           </div>
@@ -1176,7 +1178,7 @@ export default function CustomersPage() {
                 value={modalPin}
                 onChange={(e) => setModalPin(e.target.value)}
                 placeholder="Enter Admin PIN"
-                className="w-full text-xs px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg font-mono"
+                className="w-full text-xs px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg font-mono text-[#0B1220]"
               />
             </div>
           )}
@@ -1188,21 +1190,21 @@ export default function CustomersPage() {
             </div>
           )}
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="min-h-[42px] px-4 rounded-lg border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer transition"
+              className="min-h-[42px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingCustomer}
-              className="min-h-[42px] px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+              className="min-h-[42px] px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
             >
               {savingCustomer ? (
-                <Loader2 size={13} className="animate-spin text-teal-200" />
+                <Loader2 size={13} className="animate-spin text-blue-200" />
               ) : (
                 <Check size={13} />
               )}
@@ -1229,7 +1231,7 @@ export default function CustomersPage() {
             </div>
           )}
 
-          <p className="text-stone-700">
+          <p className="text-slate-700">
             Permanently delete <b>{deletingCustomer?.fullName || 'Customer'}</b> (
             <span className="font-mono">{deletingCustomer?.phone}</span>)? Profiles linked to any
             order, invoice, optical prescription, or positive store credit balance cannot be deleted.
@@ -1237,23 +1239,23 @@ export default function CustomersPage() {
 
           {!userIsAdmin && (
             <div>
-              <label className="block text-stone-700 font-medium mb-1">Manager PIN Required</label>
+              <label className="block text-slate-700 font-semibold mb-1">Manager PIN Required</label>
               <input
                 type="password"
                 required
                 value={deletePin}
                 onChange={(e) => setDeletePin(e.target.value)}
                 placeholder="Enter Admin PIN"
-                className="w-full min-h-[40px] px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg font-mono text-xs"
+                className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-stone-200">
+          <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setDeletingCustomer(null)}
-              className="min-h-[38px] px-3.5 rounded-lg border border-stone-200 text-stone-700 font-medium cursor-pointer"
+              className="min-h-[38px] px-3.5 rounded-lg border border-[#E2E8F0] text-slate-700 font-medium hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancel
             </button>

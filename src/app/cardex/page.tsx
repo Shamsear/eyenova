@@ -427,19 +427,19 @@ export default function StockCardexPage() {
       title="Stock Traceability & Cardex"
       subtitle="Full lifecycle audit ledger & batch movement breakdown"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 lg:p-5 space-y-5 pb-12">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* Page Header */}
         <PageHeader
           title="Stock Traceability & Cardex"
           subtitle="Full lifecycle audit ledger & chronological batch movement history for every product and power"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={landscapePdf}
                 onChange={(e) => setLandscapePdf(e.target.checked)}
-                className="accent-teal-700"
+                className="accent-[#1D4ED8]"
               />
               <span>Landscape PDF</span>
             </label>
@@ -453,7 +453,7 @@ export default function StockCardexPage() {
                 exportCardexToCsv(nameBase, filteredEntries);
               }}
               disabled={!hasExportData || loading}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-[#F8FAFC] hover:text-[#0B1220] border border-[#E2E8F0] rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
               title="Download CSV spreadsheet matching active filters"
             >
               <Download className="w-4 h-4" />
@@ -485,7 +485,7 @@ export default function StockCardexPage() {
                 }
               }}
               disabled={!hasExportData || loading}
-              className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-[#F8FAFC] hover:text-[#0B1220] border border-[#E2E8F0] rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
               title="Generate and print formal A4 Cardex audit PDF report"
             >
               <Printer className="w-4 h-4" />
@@ -495,7 +495,7 @@ export default function StockCardexPage() {
             <button
               onClick={loadCardex}
               disabled={loading}
-              className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
@@ -526,24 +526,24 @@ export default function StockCardexPage() {
         )}
 
         {/* Filter & Selection Bar */}
-        <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg">
+              <div className="p-1.5 bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded-lg">
                 <SlidersHorizontal className="w-4 h-4" />
               </div>
-              <h2 className="text-sm font-bold text-stone-900 tracking-tight">
+              <h2 className="text-sm font-bold text-[#0B1220] tracking-tight">
                 Traceability Target &amp; Filter Controls
               </h2>
             </div>
-            <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setReportMode('PRODUCT')}
                 className={`min-h-[32px] px-3 py-1 rounded-md font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   reportMode === 'PRODUCT'
-                    ? 'bg-teal-700 text-white shadow-2xs'
-                    : 'text-stone-600 hover:text-stone-900'
+                    ? 'bg-[#0B1220] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-[#0B1220]'
                 }`}
               >
                 <Package className="w-3.5 h-3.5" />
@@ -554,8 +554,8 @@ export default function StockCardexPage() {
                 onClick={() => setReportMode('BRAND')}
                 className={`min-h-[32px] px-3 py-1 rounded-md font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   reportMode === 'BRAND'
-                    ? 'bg-teal-700 text-white shadow-2xs'
-                    : 'text-stone-600 hover:text-stone-900'
+                    ? 'bg-[#0B1220] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-[#0B1220]'
                 }`}
               >
                 <Tag className="w-3.5 h-3.5" />
@@ -567,13 +567,13 @@ export default function StockCardexPage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             {/* Brand Filter */}
             <div className="md:col-span-3 space-y-1.5">
-              <label className="text-xs font-semibold text-stone-600 block">
+              <label className="text-xs font-semibold text-slate-600 block">
                 1. Filter by Brand
               </label>
               <select
                 value={selectedBrand}
                 onChange={(e) => setSelectedBrand(e.target.value)}
-                className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-stone-800 font-medium focus:border-teal-600 focus:bg-white outline-none transition"
+                className="w-full min-h-[40px] text-[16px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-[#0B1220] font-medium focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:bg-white outline-none transition"
               >
                 {brands.map((b) => (
                   <option key={b} value={b}>
@@ -585,15 +585,15 @@ export default function StockCardexPage() {
 
             {/* Product Selector / Search */}
             <div className="md:col-span-5 space-y-1.5">
-              <label className="text-xs font-semibold text-stone-600 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-600 flex items-center justify-between">
                 <span>2. Search &amp; Select Product</span>
-                <span className="text-[11px] text-teal-700 font-semibold font-mono">
+                <span className="text-[11px] text-[#1D4ED8] font-semibold font-mono">
                   {reportMode === 'BRAND' ? 'Aggregated Brand Mode' : `${productList.length} Products`}
                 </span>
               </label>
               <div className="space-y-1.5">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     disabled={reportMode === 'BRAND'}
@@ -604,14 +604,14 @@ export default function StockCardexPage() {
                       setSearchQuery(val);
                       searchProducts(val, selectedBrand);
                     }}
-                    className="w-full min-h-[38px] text-[16px] sm:text-xs bg-white border border-stone-300 rounded-lg pl-8 pr-3 py-1.5 text-stone-900 placeholder:text-stone-400 outline-none focus:border-teal-600 transition shadow-2xs disabled:bg-stone-100 disabled:text-stone-400"
+                    className="w-full min-h-[38px] text-[16px] sm:text-xs bg-white border border-[#E2E8F0] rounded-lg pl-8 pr-3 py-1.5 text-[#0B1220] placeholder:text-slate-400 outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition shadow-2xs disabled:bg-slate-100 disabled:text-slate-400"
                   />
                 </div>
                 <select
                   value={selectedProductId}
                   disabled={reportMode === 'BRAND'}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-stone-900 font-semibold focus:border-teal-600 focus:bg-white outline-none transition truncate disabled:bg-stone-100 disabled:text-stone-400"
+                  className="w-full min-h-[40px] text-[16px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-[#0B1220] font-semibold focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:bg-white outline-none transition truncate disabled:bg-slate-100 disabled:text-slate-400"
                 >
                   {productList.length === 0 ? (
                     <option value="">No products found</option>
@@ -628,9 +628,9 @@ export default function StockCardexPage() {
 
             {/* Dynamic Optical Power Selector */}
             <div className="md:col-span-4 space-y-1.5">
-              <label className="text-xs font-semibold text-stone-600 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-600 flex items-center justify-between">
                 <span>3. Prescription Optical Power</span>
-                <span className="text-[11px] text-stone-400 font-normal">
+                <span className="text-[11px] text-slate-400 font-normal">
                   {Math.max(0, availablePowers.length - 1)} Powers Recorded
                 </span>
               </label>
@@ -638,7 +638,7 @@ export default function StockCardexPage() {
                 value={selectedPower}
                 disabled={reportMode === 'BRAND'}
                 onChange={(e) => setSelectedPower(e.target.value)}
-                className="w-full min-h-[40px] text-[16px] sm:text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-teal-800 font-bold focus:border-teal-600 focus:bg-white outline-none transition disabled:bg-stone-100 disabled:text-stone-400"
+                className="w-full min-h-[40px] text-[16px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-[#1D4ED8] font-bold focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:bg-white outline-none transition disabled:bg-slate-100 disabled:text-slate-400"
               >
                 {availablePowers.map((pwr) => (
                   <option key={pwr} value={pwr}>
@@ -650,10 +650,10 @@ export default function StockCardexPage() {
           </div>
 
           {/* Quick Date Range Bar */}
-          <div className="pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-stone-500 font-medium">Timeline Window:</span>
-              <div className="inline-flex flex-wrap rounded-lg border border-stone-200 bg-stone-100 p-0.5">
+              <span className="text-slate-500 font-medium">Timeline Window:</span>
+              <div className="inline-flex flex-wrap rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
                 {(
                   [
                     { id: 'ALL', label: 'All Time' },
@@ -669,8 +669,8 @@ export default function StockCardexPage() {
                     onClick={() => handleDatePreset(p.id)}
                     className={`min-h-[32px] px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
                       datePreset === p.id
-                        ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
-                        : 'text-stone-600 hover:text-stone-900'
+                        ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-[#0B1220]'
                     }`}
                   >
                     {p.label}
@@ -680,7 +680,7 @@ export default function StockCardexPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-stone-400">Custom:</span>
+              <span className="text-slate-400">Custom:</span>
               <input
                 type="date"
                 value={fromDate}
@@ -688,9 +688,9 @@ export default function StockCardexPage() {
                   setFromDate(e.target.value);
                   setDatePreset('ALL');
                 }}
-                className="min-h-[36px] text-[15px] sm:text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1 text-stone-700 outline-none focus:bg-white focus:border-teal-600 font-mono"
+                className="min-h-[36px] text-[15px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 py-1 text-slate-700 outline-none focus:bg-white focus:border-[#1D4ED8] font-mono"
               />
-              <span className="text-stone-400">to</span>
+              <span className="text-slate-400">to</span>
               <input
                 type="date"
                 value={toDate}
@@ -698,7 +698,7 @@ export default function StockCardexPage() {
                   setToDate(e.target.value);
                   setDatePreset('ALL');
                 }}
-                className="min-h-[36px] text-[15px] sm:text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1 text-stone-700 outline-none focus:bg-white focus:border-teal-600 font-mono"
+                className="min-h-[36px] text-[15px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 py-1 text-slate-700 outline-none focus:bg-white focus:border-[#1D4ED8] font-mono"
               />
               {(fromDate || toDate) && (
                 <button
@@ -718,28 +718,28 @@ export default function StockCardexPage() {
 
         {/* Brand Ledger Summary & SKU Matrix (Brand Mode) */}
         {reportMode === 'BRAND' && brandSummary && (
-          <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-100">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
-                <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
                   BRAND LEDGER AUDIT
                 </span>
-                <h3 className="text-lg font-extrabold text-stone-900 mt-1">
+                <h3 className="text-lg font-extrabold text-[#0B1220] mt-1">
                   {brandSummary.brandName} ({brandSummary.totalProductsCount} Active SKUs)
                 </h3>
               </div>
               <div className="text-right font-mono">
-                <div className="text-xs text-stone-500">Total Physical Valuation</div>
-                <div className="text-lg font-black text-teal-800">
+                <div className="text-xs text-slate-500">Total Physical Valuation</div>
+                <div className="text-lg font-black text-[#1D4ED8]">
                   {formatQar(brandSummary.totalShelfValueQar)}
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <div className="bg-stone-50 border border-stone-200 rounded-xl p-3">
-                <div className="text-[10px] font-bold uppercase text-stone-500">Physical Shelf</div>
-                <div className="text-xl font-black font-mono text-stone-900 mt-0.5">
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-slate-500">Physical Shelf</div>
+                <div className="text-xl font-black font-mono text-[#0B1220] mt-0.5">
                   {brandSummary.physicalShelfStock} pcs
                 </div>
               </div>
@@ -749,9 +749,9 @@ export default function StockCardexPage() {
                   +{brandSummary.totalReceivedUnits}
                 </div>
               </div>
-              <div className="bg-teal-50/70 border border-teal-200 rounded-xl p-3">
-                <div className="text-[10px] font-bold uppercase text-teal-800">(-) Sold Out</div>
-                <div className="text-xl font-black font-mono text-teal-900 mt-0.5">
+              <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-[#1E40AF]">(-) Sold Out</div>
+                <div className="text-xl font-black font-mono text-[#1D4ED8] mt-0.5">
                   -{brandSummary.totalSoldUnits}
                 </div>
               </div>
@@ -761,9 +761,9 @@ export default function StockCardexPage() {
                   +{brandSummary.totalReturnedUnits}
                 </div>
               </div>
-              <div className="bg-stone-50 border border-stone-200 rounded-xl p-3">
-                <div className="text-[10px] font-bold uppercase text-stone-600">(±) Audit Adj</div>
-                <div className="text-xl font-black font-mono text-stone-800 mt-0.5">
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase text-slate-600">(±) Audit Adj</div>
+                <div className="text-xl font-black font-mono text-slate-800 mt-0.5">
                   {brandSummary.totalAdjustedUnits >= 0
                     ? `+${brandSummary.totalAdjustedUnits}`
                     : brandSummary.totalAdjustedUnits}
@@ -778,9 +778,9 @@ export default function StockCardexPage() {
             </div>
 
             {brandProducts.length > 0 && (
-              <div className="overflow-x-auto rounded-xl border border-stone-200 max-h-72 overflow-y-auto">
+              <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
                 <table className="w-full min-w-[640px] text-xs text-left">
-                  <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase text-[10px] font-mono sticky top-0">
+                  <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-600 font-bold uppercase text-[10px] font-mono">
                     <tr>
                       <th className="py-2 px-3">SKU</th>
                       <th className="py-2 px-3">Product Title</th>
@@ -791,7 +791,7 @@ export default function StockCardexPage() {
                       <th className="py-2 px-3 text-center">In / Sold / Ret</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100">
+                  <tbody className="divide-y divide-slate-100">
                     {brandProducts.map((bp) => (
                       <tr
                         key={bp.productId}
@@ -799,18 +799,18 @@ export default function StockCardexPage() {
                           setSelectedProductId(bp.productId);
                           setReportMode('PRODUCT');
                         }}
-                        className="hover:bg-teal-50/40 cursor-pointer transition"
+                        className="hover:bg-[#EFF6FF]/65 cursor-pointer transition-colors"
                         title="Click to drill down into single product cardex"
                       >
-                        <td className="py-2 px-3 font-mono font-bold text-stone-900">{bp.sku}</td>
-                        <td className="py-2 px-3 font-medium text-teal-800 hover:underline">{bp.titleEn}</td>
-                        <td className="py-2 px-3 text-center font-mono font-bold">{bp.physicalShelfStock}</td>
-                        <td className="py-2 px-3 text-center font-mono text-stone-600">{bp.activeBatchesCount}</td>
-                        <td className="py-2 px-3 text-right font-mono">{formatQar(bp.costPriceQar)}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">{formatQar(bp.totalShelfValueQar)}</td>
-                        <td className="py-2 px-3 text-center font-mono text-[11px]">
+                        <td className="py-2 px-3 font-mono font-bold text-[#0B1220]">{bp.sku}</td>
+                        <td className="py-2 px-3 font-medium text-[#1D4ED8] hover:underline">{bp.titleEn}</td>
+                        <td className="py-2 px-3 text-center font-mono font-bold tabular-nums">{bp.physicalShelfStock}</td>
+                        <td className="py-2 px-3 text-center font-mono text-slate-600 tabular-nums">{bp.activeBatchesCount}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">{formatQar(bp.costPriceQar)}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold tabular-nums">{formatQar(bp.totalShelfValueQar)}</td>
+                        <td className="py-2 px-3 text-center font-mono text-[11px] tabular-nums">
                           <span className="text-emerald-700">+{bp.totalReceived}</span> /{' '}
-                          <span className="text-teal-800">-{bp.totalSold}</span> /{' '}
+                          <span className="text-[#1D4ED8]">-{bp.totalSold}</span> /{' '}
                           <span className="text-amber-700">+{bp.totalReturned}</span>
                         </td>
                       </tr>
@@ -824,51 +824,51 @@ export default function StockCardexPage() {
 
         {/* Selected Product Summary Header & Reconciliation Equation */}
         {summary && (
-          <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 shadow-2xs space-y-5">
             {/* Header Identity Row */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-stone-100">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                  <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
                     {summary.brandName || 'EyeNova'}
                   </span>
                   {summary.collectionName && (
-                    <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-stone-100 text-stone-700">
+                    <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-slate-100 text-slate-700">
                       {summary.collectionName}
                     </span>
                   )}
-                  <span className="text-xs text-stone-400 font-mono">
+                  <span className="text-xs text-slate-400 font-mono">
                     SKU: {summary.sku || 'N/A'}
                   </span>
                 </div>
-                <h3 className="text-lg sm:text-xl font-extrabold text-stone-900 tracking-tight">
+                <h3 className="text-lg sm:text-xl font-extrabold text-[#0B1220] tracking-tight">
                   {summary.titleEn}
                 </h3>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 pt-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 pt-1">
                   <span>
                     Barcode:{' '}
-                    <strong className="text-stone-700 font-mono">
+                    <strong className="text-slate-700 font-mono">
                       {summary.barcode || '—'}
                     </strong>
                   </span>
                   <span>•</span>
                   <span>
                     Retail Price:{' '}
-                    <strong className="text-stone-700 font-mono tabular-nums">
+                    <strong className="text-slate-700 font-mono tabular-nums">
                       {formatQar(summary.basePriceQar)}
                     </strong>
                   </span>
                   <span>•</span>
                   <span>
                     Cost Price:{' '}
-                    <strong className="text-stone-700 font-mono tabular-nums">
+                    <strong className="text-slate-700 font-mono tabular-nums">
                       {formatQar(summary.costPriceQar)}
                     </strong>
                   </span>
                   <span>•</span>
                   <span>
                     Power Filter:{' '}
-                    <strong className="text-teal-700 font-mono">
+                    <strong className="text-[#1D4ED8] font-mono">
                       {summary.selectedPowerFilter}
                     </strong>
                   </span>
@@ -903,7 +903,7 @@ export default function StockCardexPage() {
                     </>
                   )}
                 </div>
-                <span className="text-[11px] text-stone-500 font-mono">
+                <span className="text-[11px] text-slate-500 font-mono">
                   Physical Shelves ({summary.physicalShelfStock}) vs Book Ledgers ({summary.calculatedBalance})
                 </span>
               </div>
@@ -912,10 +912,10 @@ export default function StockCardexPage() {
             {/* Reconciliation Balance Equation Cards (6 Cards) */}
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
                   Mathematical Inventory Ledger Balance Equation
                 </span>
-                <span className="text-[11px] text-stone-400 font-mono">
+                <span className="text-[11px] text-slate-400 font-mono">
                   [Inbound - Sales + Returns ± Audit - Write-offs = Book Balance]
                 </span>
               </div>
@@ -938,17 +938,17 @@ export default function StockCardexPage() {
                 </div>
 
                 {/* 2. Sales (-) */}
-                <div className="bg-teal-50/70 border border-teal-200/80 rounded-xl p-3.5 space-y-1">
-                  <div className="flex items-center justify-between text-teal-800">
+                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl p-3.5 space-y-1">
+                  <div className="flex items-center justify-between text-[#1E40AF]">
                     <span className="text-[11px] font-bold uppercase tracking-wider">
                       (-) Sales Out
                     </span>
                     <ShoppingCart className="w-3.5 h-3.5" />
                   </div>
-                  <div className="text-2xl font-black font-mono tabular-nums text-teal-900">
+                  <div className="text-2xl font-black font-mono tabular-nums text-[#1D4ED8]">
                     -{summary.totalSoldUnits}
                   </div>
-                  <div className="text-[11px] text-teal-800/80">
+                  <div className="text-[11px] text-[#1D4ED8]/80">
                     POS &amp; Online Orders
                   </div>
                 </div>
@@ -970,19 +970,19 @@ export default function StockCardexPage() {
                 </div>
 
                 {/* 4. Adjustments (±) */}
-                <div className="bg-stone-100/80 border border-stone-300/80 rounded-xl p-3.5 space-y-1">
-                  <div className="flex items-center justify-between text-stone-700">
+                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 space-y-1">
+                  <div className="flex items-center justify-between text-slate-700">
                     <span className="text-[11px] font-bold uppercase tracking-wider">
                       (±) Calibrations
                     </span>
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                   </div>
-                  <div className="text-2xl font-black font-mono tabular-nums text-stone-800">
+                  <div className="text-2xl font-black font-mono tabular-nums text-[#0B1220]">
                     {summary.totalAdjustedUnits >= 0
                       ? `+${summary.totalAdjustedUnits}`
                       : summary.totalAdjustedUnits}
                   </div>
-                  <div className="text-[11px] text-stone-600">
+                  <div className="text-[11px] text-slate-600">
                     Physical Stock Counts
                   </div>
                 </div>
@@ -1004,17 +1004,17 @@ export default function StockCardexPage() {
                 </div>
 
                 {/* 6. Calculated Book Balance */}
-                <div className="bg-stone-900 border border-stone-800 rounded-xl p-3.5 space-y-1 text-white shadow-sm">
-                  <div className="flex items-center justify-between text-stone-300">
+                <div className="bg-[#0B1220] border border-[#1E293B] rounded-xl p-3.5 space-y-1 text-white shadow-sm">
+                  <div className="flex items-center justify-between text-slate-300">
                     <span className="text-[11px] font-bold uppercase tracking-wider">
                       (=) Book Balance
                     </span>
-                    <ShieldCheck className="w-3.5 h-3.5 text-teal-400" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA]" />
                   </div>
                   <div className="text-2xl font-black font-mono tabular-nums text-white">
                     {summary.calculatedBalance}
                   </div>
-                  <div className="text-[11px] text-stone-400 flex items-center justify-between">
+                  <div className="text-[11px] text-slate-300 flex items-center justify-between">
                     <span>Shelf: {summary.physicalShelfStock}</span>
                     <span
                       className={`font-bold ${
@@ -1031,16 +1031,16 @@ export default function StockCardexPage() {
             </div>
 
             {/* ==================== 3-TAB UN-CRAMPED NAVIGATION ==================== */}
-            <div className="pt-2 border-t border-stone-100 space-y-4">
+            <div className="pt-2 border-t border-slate-100 space-y-4">
               {/* Tab Selector */}
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-200 pb-2">
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E2E8F0] pb-2">
                 <button
                   type="button"
                   onClick={() => setActiveCardexTab('POWERS')}
                   className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeCardexTab === 'POWERS'
-                      ? 'bg-teal-700 text-white shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+                      ? 'bg-[#0B1220] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-100'
                   }`}
                 >
                   <Package className="w-4 h-4" />
@@ -1052,8 +1052,8 @@ export default function StockCardexPage() {
                   onClick={() => setActiveCardexTab('MOVEMENTS')}
                   className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeCardexTab === 'MOVEMENTS'
-                      ? 'bg-teal-700 text-white shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+                      ? 'bg-[#0B1220] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-100'
                   }`}
                 >
                   <History className="w-4 h-4" />
@@ -1065,8 +1065,8 @@ export default function StockCardexPage() {
                   onClick={() => setActiveCardexTab('BATCHES')}
                   className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     activeCardexTab === 'BATCHES'
-                      ? 'bg-teal-700 text-white shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+                      ? 'bg-[#0B1220] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-100'
                   }`}
                 >
                   <Layers className="w-4 h-4" />
@@ -1078,23 +1078,23 @@ export default function StockCardexPage() {
               {activeCardexTab === 'POWERS' && (
                 <div className="space-y-4">
                   {/* Quick Power Matrix Chips */}
-                  <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 space-y-2">
+                  <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-stone-700">QUICK SHELF STOCK MATRIX BY PRESCRIPTION POWER</span>
+                      <span className="font-bold text-slate-700">QUICK SHELF STOCK MATRIX BY PRESCRIPTION POWER</span>
                       <div className="flex items-center gap-3">
-                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-700 cursor-pointer select-none">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={showAll53Powers}
                             onChange={(e) => setShowAll53Powers(e.target.checked)}
-                            className="accent-teal-700"
+                            className="accent-[#1D4ED8]"
                           />
                           <span>Show Full Optical Matrix (+4.00 to -12.00)</span>
                         </label>
-                        <span className="text-stone-400 hidden sm:inline">Click any power to inspect movements</span>
+                        <span className="text-slate-500 hidden sm:inline">Click any power to inspect movements</span>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-1">
+                    <div className="flex flex-wrap gap-1.5 pt-1">
                       {filteredPowerSummaries.map((p) => (
                         <button
                           key={p.power}
@@ -1105,12 +1105,12 @@ export default function StockCardexPage() {
                           }}
                           className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md text-xs font-bold border transition cursor-pointer ${
                             p.shelfQuantity > 0
-                              ? 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100'
-                              : 'bg-white text-stone-400 border-stone-200 hover:bg-stone-50'
+                              ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] hover:bg-blue-100'
+                              : 'bg-white text-slate-400 border-[#E2E8F0] hover:bg-slate-50'
                           }`}
                         >
                           <span>{p.power}:</span>
-                          <span className={p.shelfQuantity > 0 ? 'text-teal-900' : 'text-stone-400'}>
+                          <span className={p.shelfQuantity > 0 ? 'text-[#0B1220]' : 'text-slate-400'}>
                             {p.shelfQuantity} {p.shelfQuantity === 1 ? 'box' : 'boxes'}
                           </span>
                         </button>
@@ -1120,7 +1120,7 @@ export default function StockCardexPage() {
 
                   {/* Sub-filter Bar */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-xs">
+                    <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs">
                       {[
                         { id: 'ALL', label: 'All Powers' },
                         { id: 'IN_STOCK', label: 'In Stock Only' },
@@ -1132,8 +1132,8 @@ export default function StockCardexPage() {
                           onClick={() => setPowerStockFilter(f.id as 'ALL' | 'IN_STOCK' | 'OUT_OF_STOCK')}
                           className={`min-h-[32px] px-2.5 py-1 rounded-md font-bold transition text-[11px] cursor-pointer ${
                             powerStockFilter === f.id
-                              ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
-                              : 'text-stone-600 hover:text-stone-900'
+                              ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-[#0B1220]'
                           }`}
                         >
                           {f.label}
@@ -1142,21 +1142,21 @@ export default function StockCardexPage() {
                     </div>
 
                     <div className="relative w-full sm:w-52">
-                      <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder="Search power (e.g. -2.50)..."
                         value={powerSearch}
                         onChange={(e) => setPowerSearch(e.target.value)}
-                        className="w-full min-h-[36px] text-[16px] sm:text-xs bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-2.5 py-1.5 outline-none focus:bg-white focus:border-teal-600"
+                        className="w-full min-h-[36px] text-[16px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg pl-8 pr-2.5 py-1.5 text-[#0B1220] placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                       />
                     </div>
                   </div>
 
                   {/* Full Powers DataGrid */}
-                  <div className="overflow-x-auto rounded-xl border border-stone-200">
+                  <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
                     <table className="w-full min-w-[680px] text-xs text-left">
-                      <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider text-[10px] font-mono">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-600 font-bold uppercase tracking-wider text-[10px] font-mono">
                         <tr>
                           <th className="py-2.5 px-3">POWER (SPH)</th>
                           <th className="py-2.5 px-3">PHYSICAL SHELF STOCK</th>
@@ -1168,10 +1168,10 @@ export default function StockCardexPage() {
                           <th className="py-2.5 px-3 text-center">ACTION</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-stone-100">
+                      <tbody className="divide-y divide-slate-100">
                         {filteredPowerSummaries.map((p) => (
-                          <tr key={p.power} className="hover:bg-stone-50/70 transition">
-                            <td className="py-2.5 px-3 font-mono font-bold text-stone-900">{p.power}</td>
+                          <tr key={p.power} className="hover:bg-[#EFF6FF]/65 transition-colors">
+                            <td className="py-2.5 px-3 font-mono font-bold text-[#0B1220]">{p.power}</td>
                             <td className="py-2.5 px-3">
                               <span
                                 className={`inline-block px-2.5 py-0.5 rounded text-[11px] font-bold border ${
@@ -1179,16 +1179,16 @@ export default function StockCardexPage() {
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : p.shelfQuantity > 0
                                     ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                    : 'bg-stone-100 text-stone-500 border-stone-200'
+                                    : 'bg-slate-100 text-slate-500 border-[#E2E8F0]'
                                 }`}
                               >
                                 {p.shelfQuantity > 0 ? `${p.shelfQuantity} Boxes` : '0 Boxes (Out of Stock)'}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-center font-mono font-semibold text-stone-700 tabular-nums">
+                            <td className="py-2.5 px-3 text-center font-mono font-semibold text-slate-700 tabular-nums">
                               {p.activeBatchCount}
                             </td>
-                            <td className="py-2.5 px-3 font-mono text-stone-600">
+                            <td className="py-2.5 px-3 font-mono text-slate-600">
                               {p.earliestExpiry ? formatQatarDate(p.earliestExpiry) : 'No Expiry'}
                             </td>
                             <td className="py-2.5 px-3">
@@ -1200,13 +1200,13 @@ export default function StockCardexPage() {
                                     ? 'bg-amber-100 text-amber-700'
                                     : p.statusBadgeVariant === 'success'
                                     ? 'bg-emerald-100 text-emerald-700'
-                                    : 'bg-stone-100 text-stone-600'
+                                    : 'bg-slate-100 text-slate-600'
                                 }`}
                               >
                                 {p.statusBadgeText}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono text-stone-600 tabular-nums">
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-600 tabular-nums">
                               {formatQar(p.unitCostQar)}
                             </td>
                             <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700 tabular-nums">
@@ -1219,7 +1219,7 @@ export default function StockCardexPage() {
                                   setSelectedPower(p.power);
                                   setActiveCardexTab('MOVEMENTS');
                                 }}
-                                className="min-h-[32px] px-2.5 py-1 rounded-md bg-stone-100 hover:bg-teal-50 text-teal-800 font-bold text-[11px] border border-stone-200 transition cursor-pointer"
+                                className="min-h-[32px] px-2.5 py-1 rounded-md bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#1D4ED8] font-bold text-[11px] border border-[#E2E8F0] hover:border-[#BFDBFE] transition cursor-pointer"
                               >
                                 View Movements →
                               </button>
@@ -1236,28 +1236,28 @@ export default function StockCardexPage() {
               {activeCardexTab === 'BATCHES' && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                    <h4 className="text-sm font-bold text-stone-900">
+                    <h4 className="text-sm font-bold text-[#0B1220]">
                       Physical Shelf Lots ({activeBatches.length} Batches | {summary.physicalShelfStock} Boxes on Shelf)
                     </h4>
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={hideZeroBatches}
                         onChange={(e) => setHideZeroBatches(e.target.checked)}
-                        className="w-4 h-4 rounded text-teal-700 focus:ring-0"
+                        className="w-4 h-4 rounded accent-[#1D4ED8] focus:ring-0"
                       />
                       <span>Hide 0 Quantity Batches</span>
                     </label>
                   </div>
 
                   {filteredBatches.length === 0 ? (
-                    <div className="p-8 rounded-xl bg-stone-50 border border-stone-200 text-center text-xs text-stone-500">
+                    <div className="p-8 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-slate-500">
                       No matching physical batches on the shelf.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto rounded-xl border border-stone-200">
+                    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
                       <table className="w-full min-w-[680px] text-xs text-left">
-                        <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider text-[10px] font-mono">
+                        <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-600 font-bold uppercase tracking-wider text-[10px] font-mono">
                           <tr>
                             <th className="py-2.5 px-3">Batch / Lot #</th>
                             <th className="py-2.5 px-3">Optical Power</th>
@@ -1269,24 +1269,24 @@ export default function StockCardexPage() {
                             <th className="py-2.5 px-3 text-center">Health Status</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-stone-100">
+                        <tbody className="divide-y divide-slate-100">
                           {filteredBatches.map((b) => (
-                            <tr key={b.batchId} className="hover:bg-stone-50/70 transition">
-                              <td className="py-2.5 px-3 font-mono font-bold text-stone-900">{b.batchNumber}</td>
-                              <td className="py-2.5 px-3 font-mono font-semibold text-teal-800">{b.power}</td>
-                              <td className="py-2.5 px-3 text-stone-600 font-mono">
+                            <tr key={b.batchId} className="hover:bg-[#EFF6FF]/65 transition-colors">
+                              <td className="py-2.5 px-3 font-mono font-bold text-[#0B1220]">{b.batchNumber}</td>
+                              <td className="py-2.5 px-3 font-mono font-semibold text-[#1D4ED8]">{b.power}</td>
+                              <td className="py-2.5 px-3 text-slate-600 font-mono">
                                 {b.cylinder ? `${b.cylinder} / ${b.axis || 0}°` : '—'}
                               </td>
-                              <td className="py-2.5 px-3 text-center font-mono font-extrabold text-stone-900 tabular-nums">
+                              <td className="py-2.5 px-3 text-center font-mono font-extrabold text-[#0B1220] tabular-nums">
                                 {b.quantity}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono text-stone-600 tabular-nums">
+                              <td className="py-2.5 px-3 text-right font-mono text-slate-600 tabular-nums">
                                 {formatQar(b.costPriceQar)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-semibold text-stone-900 tabular-nums">
+                              <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#0B1220] tabular-nums">
                                 {formatQar(b.totalValueQar)}
                               </td>
-                              <td className="py-2.5 px-3 font-mono text-stone-600">
+                              <td className="py-2.5 px-3 font-mono text-slate-600">
                                 {b.expiryDate ? formatQatarDate(b.expiryDate) : 'No Expiry'}
                               </td>
                               <td className="py-2.5 px-3 text-center">
@@ -1316,17 +1316,17 @@ export default function StockCardexPage() {
 
         {/* TAB 2: CHRONOLOGICAL MOVEMENTS LEDGER */}
         {activeCardexTab === 'MOVEMENTS' && (
-        <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-stone-100 pb-4">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg">
+              <div className="p-1.5 bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded-lg">
                 <History className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-stone-900 tracking-tight">
+                <h3 className="text-base font-extrabold text-[#0B1220] tracking-tight">
                   Chronological Movement Ledger
                 </h3>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-slate-500">
                   {filteredEntries.length} movements matching active filter (newest on top)
                 </p>
               </div>
@@ -1335,7 +1335,7 @@ export default function StockCardexPage() {
             {/* Filter Pills & Table Search */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-56">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Filter reference, party, notes..."
@@ -1344,12 +1344,12 @@ export default function StockCardexPage() {
                     setLedgerSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full min-h-[36px] text-[16px] sm:text-xs bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-stone-800 outline-none focus:bg-white focus:border-teal-600"
+                  className="w-full min-h-[36px] text-[16px] sm:text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg pl-8 pr-3 py-1.5 text-[#0B1220] placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
                 />
               </div>
 
               {/* Event Filter Pills */}
-              <div className="inline-flex flex-wrap rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-xs">
+              <div className="inline-flex flex-wrap rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs">
                 {['ALL', 'INBOUND', 'SALES', 'RETURN', 'ADJUSTMENT', 'WRITEOFF'].map((t) => (
                   <button
                     key={t}
@@ -1360,8 +1360,8 @@ export default function StockCardexPage() {
                     }}
                     className={`min-h-[30px] px-2 py-1 rounded-md font-semibold transition text-[11px] cursor-pointer ${
                       typeFilter === t
-                        ? 'bg-white text-teal-800 shadow-2xs border border-stone-200/70'
-                        : 'text-stone-600 hover:text-stone-900'
+                        ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-[#0B1220]'
                     }`}
                   >
                     {t === 'ALL'
@@ -1383,21 +1383,21 @@ export default function StockCardexPage() {
 
           {/* Ledger Table */}
           {loading ? (
-            <div className="p-16 flex flex-col items-center justify-center text-stone-400 space-y-2">
-              <Loader2 className="w-8 h-8 animate-spin text-teal-700" />
+            <div className="p-16 flex flex-col items-center justify-center text-slate-400 space-y-2">
+              <Loader2 className="w-8 h-8 animate-spin text-[#1D4ED8]" />
               <span className="text-xs font-medium">Reconciling Cardex movements...</span>
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="p-16 text-center text-stone-400 space-y-1">
-              <Clock className="w-8 h-8 mx-auto text-stone-300" />
-              <p className="text-sm font-semibold text-stone-600">No inventory movements found</p>
+            <div className="p-16 text-center text-slate-400 space-y-1">
+              <Clock className="w-8 h-8 mx-auto text-slate-300" />
+              <p className="text-sm font-semibold text-slate-600">No inventory movements found</p>
               <p className="text-xs">There are no transactions recorded for the chosen filters.</p>
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-stone-200">
+              <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
                 <table className="w-full min-w-[820px] text-xs text-left">
-                  <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider text-[10px] font-mono">
+                  <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-600 font-bold uppercase tracking-wider text-[10px] font-mono">
                     <tr>
                       <th className="py-2.5 px-3">Date &amp; Time</th>
                       <th className="py-2.5 px-3 text-center">Event Type</th>
@@ -1411,10 +1411,10 @@ export default function StockCardexPage() {
                       <th className="py-2.5 px-3">Audit Note / Reason</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100">
+                  <tbody className="divide-y divide-slate-100">
                     {paginatedEntries.map((e, idx) => (
-                      <tr key={idx} className="hover:bg-stone-50/70 transition">
-                        <td className="py-2.5 px-3 whitespace-nowrap text-stone-600 font-mono text-[11px]">
+                      <tr key={idx} className="hover:bg-[#EFF6FF]/65 transition-colors">
+                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono text-[11px]">
                           {formatQatarDateTime(e.timestamp)}
                         </td>
                         <td className="py-2.5 px-3 text-center whitespace-nowrap">
@@ -1423,34 +1423,34 @@ export default function StockCardexPage() {
                               e.transactionType === 'INBOUND_PO'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : e.transactionType === 'INBOUND_RECEIPT'
-                                ? 'bg-teal-100 text-teal-800'
+                                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
                                 : e.transactionType === 'POS_SALE'
-                                ? 'bg-teal-50 text-teal-800 border border-teal-200'
+                                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
                                 : e.transactionType === 'ONLINE_SALE'
                                 ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                 : e.transactionType === 'RETURN'
                                 ? 'bg-amber-100 text-amber-800'
                                 : e.transactionType === 'ADJUSTMENT'
-                                ? 'bg-stone-200 text-stone-800'
+                                ? 'bg-slate-200 text-slate-800'
                                 : 'bg-rose-100 text-rose-800'
                             }`}
                           >
                             {e.typeBadgeText}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-stone-900 whitespace-nowrap">
+                        <td className="py-2.5 px-3 font-mono font-bold text-[#0B1220] whitespace-nowrap">
                           {e.referenceNumber}
                         </td>
-                        <td className="py-2.5 px-3 text-stone-700 max-w-[180px] truncate" title={e.partyName}>
+                        <td className="py-2.5 px-3 text-slate-700 max-w-[180px] truncate" title={e.partyName}>
                           {e.partyName}
                         </td>
-                        <td className="py-2.5 px-3 text-stone-600 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                           {e.operator}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-mono font-bold text-teal-800 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-center font-mono font-bold text-[#1D4ED8] whitespace-nowrap">
                           {e.power}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-mono text-stone-600 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-center font-mono text-slate-600 whitespace-nowrap">
                           {e.batchNumber || '—'}
                         </td>
                         <td
@@ -1459,15 +1459,15 @@ export default function StockCardexPage() {
                               ? 'text-emerald-700'
                               : e.quantityDelta < 0
                               ? 'text-rose-700'
-                              : 'text-stone-500'
+                              : 'text-slate-500'
                           }`}
                         >
                           {e.quantityDelta > 0 ? `+${e.quantityDelta}` : e.quantityDelta}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-mono font-bold text-stone-900 whitespace-nowrap bg-stone-50/50 tabular-nums">
+                        <td className="py-2.5 px-3 text-center font-mono font-bold text-[#0B1220] whitespace-nowrap bg-[#F8FAFC] tabular-nums">
                           {e.runningBalance}
                         </td>
-                        <td className="py-2.5 px-3 text-stone-500 text-[11px] max-w-[240px] truncate" title={e.notes}>
+                        <td className="py-2.5 px-3 text-slate-500 text-[11px] max-w-[240px] truncate" title={e.notes}>
                           {e.notes}
                         </td>
                       </tr>
@@ -1478,7 +1478,7 @@ export default function StockCardexPage() {
 
               {/* Pagination Bar */}
               {totalPages > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-stone-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-slate-600">
                   <span>
                     Showing {(page - 1) * pageSize + 1} to{' '}
                     {Math.min(page * pageSize, filteredEntries.length)} of{' '}
@@ -1488,7 +1488,7 @@ export default function StockCardexPage() {
                     <button
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       disabled={page === 1}
-                      className="min-h-[36px] px-3 py-1 border border-stone-200 rounded-lg hover:bg-stone-50 disabled:opacity-40 transition font-medium cursor-pointer"
+                      className="min-h-[36px] px-3 py-1 border border-[#E2E8F0] rounded-lg hover:bg-[#F8FAFC] disabled:opacity-40 transition font-medium cursor-pointer"
                     >
                       Previous
                     </button>
@@ -1498,7 +1498,7 @@ export default function StockCardexPage() {
                     <button
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       disabled={page === totalPages}
-                      className="min-h-[36px] px-3 py-1 border border-stone-200 rounded-lg hover:bg-stone-50 disabled:opacity-40 transition font-medium cursor-pointer"
+                      className="min-h-[36px] px-3 py-1 border border-[#E2E8F0] rounded-lg hover:bg-[#F8FAFC] disabled:opacity-40 transition font-medium cursor-pointer"
                     >
                       Next
                     </button>

@@ -816,8 +816,8 @@ export default function ProductsPage() {
       header: 'Product',
       render: (p) => (
         <div className="truncate">
-          <span className="font-medium text-stone-900 truncate block leading-tight">{p.titleEn}</span>
-          <span className="text-[10px] text-stone-400 font-mono uppercase tracking-wider block leading-tight truncate">
+          <span className="font-medium text-[#0B1220] truncate block leading-tight">{p.titleEn}</span>
+          <span className="text-[10px] text-slate-400 font-mono uppercase tracking-wider block leading-tight truncate">
             {p.brandName || 'EyeNova'}
           </span>
         </div>
@@ -829,8 +829,8 @@ export default function ProductsPage() {
       priority: 'standard',
       render: (p) => (
         <div className="truncate font-mono">
-          <span className="text-xs text-stone-800 truncate block leading-tight">{p.sku}</span>
-          <span className="text-[10px] text-stone-400 truncate block leading-tight">{p.barcode || 'No barcode'}</span>
+          <span className="text-xs text-[#0B1220] truncate block leading-tight">{p.sku}</span>
+          <span className="text-[10px] text-slate-400 truncate block leading-tight">{p.barcode || 'No barcode'}</span>
         </div>
       ),
     },
@@ -839,7 +839,7 @@ export default function ProductsPage() {
       header: 'Category',
       priority: 'standard',
       render: (p) => (
-        <span className="text-[11px] text-stone-600 truncate block">
+        <span className="text-[11px] text-slate-600 truncate block">
           {p.productType.replace(/_/g, ' ')}
         </span>
       ),
@@ -857,11 +857,11 @@ export default function ProductsPage() {
         const count = tiers.length;
         return (
           <div className="flex flex-col items-end">
-            <span className="font-mono font-medium text-stone-900 tabular-nums truncate block">
+            <span className="font-mono font-semibold text-[#0B1220] tabular-nums truncate block">
               {formatQar(p.salePriceQar ?? p.basePriceQar)}
             </span>
             {count > 0 && (
-              <span className="text-[9px] font-bold text-teal-800 bg-teal-50 px-1.5 py-0.2 rounded border border-teal-200 mt-0.5">
+              <span className="text-[9px] font-bold text-[#1D4ED8] bg-[#EFF6FF] px-1.5 py-0.2 rounded border border-[#BFDBFE] mt-0.5">
                 {count} {count === 1 ? 'Tier' : 'Tiers'}
               </span>
             )}
@@ -890,16 +890,16 @@ export default function ProductsPage() {
                 {pwrEntries.slice(0, 3).map(([pwr, qty]) => (
                   <span
                     key={pwr}
-                    className="inline-flex items-center px-1.5 py-0.5 text-[9px] font-mono rounded bg-stone-100 text-stone-700 border border-stone-200/70"
+                    className="inline-flex items-center px-1.5 py-0.5 text-[9px] font-mono rounded bg-[#F8FAFC] text-slate-700 border border-[#E2E8F0]"
                     title={`${pwr}: ${qty} in stock`}
                   >
                     <span>{pwr}</span>
-                    <span className="text-[8px] text-stone-500 ml-0.5 font-sans">({qty})</span>
+                    <span className="text-[8px] text-slate-500 ml-0.5 font-sans">({qty})</span>
                   </span>
                 ))}
                 {pwrEntries.length > 3 && (
                   <span
-                    className="inline-flex items-center px-1 py-0.5 text-[9px] font-mono rounded bg-stone-50 text-stone-500 border border-stone-200"
+                    className="inline-flex items-center px-1 py-0.5 text-[9px] font-mono rounded bg-[#F8FAFC] text-slate-500 border border-[#E2E8F0]"
                     title={pwrEntries.slice(3).map(([pwr, qty]) => `${pwr} (${qty})`).join(', ')}
                   >
                     +{pwrEntries.length - 3} more
@@ -919,7 +919,7 @@ export default function ProductsPage() {
         <div className="flex items-center justify-end gap-1.5">
           <button
             onClick={() => openProductModal(p, 'EDIT')}
-            className="min-h-[32px] px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-md text-xs font-mono transition cursor-pointer flex items-center gap-1 shadow-2xs"
+            className="min-h-[32px] px-2.5 py-1 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-md text-xs font-mono transition cursor-pointer flex items-center gap-1 shadow-2xs"
             title="Edit product, pricing, stock and specs"
           >
             <Pencil size={11} />
@@ -927,7 +927,7 @@ export default function ProductsPage() {
           </button>
           <button
             onClick={() => openProductModal(p, 'VIEW')}
-            className="min-h-[32px] px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-md text-xs font-mono transition cursor-pointer flex items-center gap-1"
+            className="min-h-[32px] px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] border border-[#E2E8F0] text-slate-700 rounded-md text-xs font-mono transition cursor-pointer flex items-center gap-1"
             title="View specifications & batches"
           >
             <Eye size={11} />
@@ -951,7 +951,7 @@ export default function ProductsPage() {
       title="Product Catalog & Inventory Master"
       subtitle="Master Product Directory, Inventory Levels & Retail Pricing"
     >
-      <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 space-y-3 overflow-hidden">
+      <div className="p-3 sm:p-5 space-y-4 pb-10">
         {/* Page Header (Single-Line) with New Product Action */}
         <PageHeader
           title="Products Catalog"
@@ -975,9 +975,9 @@ export default function ProductsPage() {
         />
 
         {/* Stock Health Filters & Utility Actions Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 px-2.5 bg-white border border-stone-200 rounded-lg shrink-0 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 bg-white border border-[#E2E8F0] rounded-xl text-xs shadow-2xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider font-semibold mr-1">
+            <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider font-semibold mr-1">
               Health:
             </span>
             {(
@@ -998,8 +998,8 @@ export default function ProductsPage() {
                       ? 'bg-rose-700 text-white'
                       : h.id === 'EXPIRING' || h.id === 'LOW'
                       ? 'bg-amber-600 text-white'
-                      : 'bg-stone-900 text-white'
-                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      : 'bg-[#0B1220] text-white'
+                    : 'bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
                 }`}
               >
                 {h.label}
@@ -1014,7 +1014,7 @@ export default function ProductsPage() {
                 setBrandModalError('');
                 setIsBrandsModalOpen(true);
               }}
-              className="min-h-[30px] px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition"
+              className="min-h-[30px] px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] text-slate-800 border border-[#E2E8F0] rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition"
             >
               <Tag size={12} />
               <span>Manage Brands ({brandDirectory.length})</span>
@@ -1055,7 +1055,7 @@ export default function ProductsPage() {
                   filterLabel: `${selectedCategory} · ${selectedBrand} · ${stockHealthFilter}`,
                 });
               }}
-              className="min-h-[30px] px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition"
+              className="min-h-[30px] px-2.5 py-1 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition"
             >
               <Download size={12} />
               <span>Export Catalog PDF</span>
@@ -1065,8 +1065,8 @@ export default function ProductsPage() {
 
         {/* Brand Filter Bar */}
         {brandFilters.length > 2 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs py-1.5 px-2.5 bg-stone-50 border border-stone-200 rounded-lg shrink-0">
-            <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider shrink-0 font-medium">Brand:</span>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs py-1.5 px-2.5 bg-white border border-[#E2E8F0] rounded-xl shadow-2xs">
+            <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider shrink-0 font-semibold">Brand:</span>
             {brandFilters.map((b) => {
               const isSelected = selectedBrand === b.id;
               return (
@@ -1075,12 +1075,12 @@ export default function ProductsPage() {
                   onClick={() => setSelectedBrand(b.id)}
                   className={`min-h-[30px] px-2.5 py-0.5 rounded-md text-[11px] whitespace-nowrap transition cursor-pointer shrink-0 flex items-center gap-1 ${
                     isSelected
-                      ? 'bg-teal-700 text-white font-semibold shadow-2xs'
-                      : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
+                      ? 'bg-[#1D4ED8] text-white font-semibold shadow-2xs'
+                      : 'bg-[#F8FAFC] text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] border border-[#E2E8F0]'
                   }`}
                 >
                   <span>{b.label}</span>
-                  <span className={`text-[10px] tabular-nums ${isSelected ? 'text-teal-100' : 'text-stone-400'}`}>
+                  <span className={`text-[10px] tabular-nums ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
                     ({b.count})
                   </span>
                 </button>
@@ -1127,44 +1127,44 @@ export default function ProductsPage() {
             }
             return true;
           }}
-          pageSize={10}
-          pageSizeOptions={[10, 25, 50, 100]}
+          pageSize={15}
+          pageSizeOptions={[15, 25, 50, 100]}
           renderCard={(p) => {
             const status = getStockStatus(p.stockQuantity, p.minStockAlert);
             return (
               <>
-                <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-stone-100">
+                <div className="flex items-center justify-between gap-2 min-w-0 pb-1 border-b border-[#E2E8F0]">
                   <div className="flex items-center gap-1.5 min-w-0 truncate font-mono text-[10px]">
-                    <span className="font-medium text-stone-900 uppercase">{p.brandName || 'EyeNova'}</span>
-                    <span className="text-stone-400">·</span>
-                    <span className="text-stone-500">{p.sku}</span>
+                    <span className="font-semibold text-[#0B1220] uppercase">{p.brandName || 'EyeNova'}</span>
+                    <span className="text-slate-400">·</span>
+                    <span className="text-slate-500">{p.sku}</span>
                   </div>
-                  <span className="text-[10px] text-stone-500 font-mono truncate shrink-0">
+                  <span className="text-[10px] text-slate-500 font-mono truncate shrink-0">
                     {p.productType.replace(/_/g, ' ')}
                   </span>
                 </div>
 
                 <div className="py-0.5">
-                  <span className="font-medium text-xs text-stone-900 truncate block">
+                  <span className="font-semibold text-xs text-[#0B1220] truncate block">
                     {p.titleEn}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
-                  <span className="font-mono font-medium text-xs text-stone-900 tabular-nums">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
+                  <span className="font-mono font-semibold text-xs text-[#0B1220] tabular-nums">
                     {formatQar(p.salePriceQar ?? p.basePriceQar)}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <StatusIndicator status={status.label} variant={status.variant} />
                     <button
                       onClick={() => openProductModal(p, 'EDIT')}
-                      className="min-h-[36px] px-3 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-[11px] font-mono font-medium cursor-pointer transition"
+                      className="min-h-[36px] px-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-[11px] font-mono font-semibold cursor-pointer transition"
                     >
                       Edit
                     </button>
                     <button
                       onClick={() => openProductModal(p, 'VIEW')}
-                      className="min-h-[36px] px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg text-[11px] font-mono cursor-pointer transition"
+                      className="min-h-[36px] px-3 bg-[#F8FAFC] border border-[#E2E8F0] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] text-slate-700 rounded-lg text-[11px] font-mono cursor-pointer transition"
                     >
                       View
                     </button>
@@ -1193,15 +1193,15 @@ export default function ProductsPage() {
           {editingProduct && (
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {/* Modal Dedicated Tab Switcher */}
-              <div className="px-3 sm:px-4 py-2 bg-stone-100/80 border-b border-stone-200 overflow-x-auto no-scrollbar shrink-0">
+              <div className="px-3 sm:px-4 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] overflow-x-auto no-scrollbar shrink-0">
                 <div className="flex items-center gap-1.5 min-w-max text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => setModalTab('EDIT')}
                     className={`min-h-[34px] px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       modalTab === 'EDIT'
-                        ? 'bg-white text-teal-800 shadow-2xs font-semibold border border-stone-200/80'
-                        : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                        ? 'bg-white text-[#1D4ED8] shadow-2xs font-semibold border border-[#BFDBFE]'
+                        : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-200/60'
                     }`}
                   >
                     <Pencil size={12} />
@@ -1212,8 +1212,8 @@ export default function ProductsPage() {
                     onClick={() => setModalTab('BATCHES')}
                     className={`min-h-[34px] px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       modalTab === 'BATCHES'
-                        ? 'bg-white text-teal-800 shadow-2xs font-semibold border border-stone-200/80'
-                        : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                        ? 'bg-white text-[#1D4ED8] shadow-2xs font-semibold border border-[#BFDBFE]'
+                        : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-200/60'
                     }`}
                   >
                     <Layers size={12} />
@@ -1224,8 +1224,8 @@ export default function ProductsPage() {
                     onClick={() => setModalTab('TIERS')}
                     className={`min-h-[34px] px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       modalTab === 'TIERS'
-                        ? 'bg-white text-teal-800 shadow-2xs font-semibold border border-stone-200/80'
-                        : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                        ? 'bg-white text-[#1D4ED8] shadow-2xs font-semibold border border-[#BFDBFE]'
+                        : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-200/60'
                     }`}
                   >
                     <DollarSign size={12} />
@@ -1236,8 +1236,8 @@ export default function ProductsPage() {
                     onClick={() => setModalTab('VIEW')}
                     className={`min-h-[34px] px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       modalTab === 'VIEW'
-                        ? 'bg-white text-teal-800 shadow-2xs font-semibold border border-stone-200/80'
-                        : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                        ? 'bg-white text-[#1D4ED8] shadow-2xs font-semibold border border-[#BFDBFE]'
+                        : 'text-slate-600 hover:text-[#0B1220] hover:bg-slate-200/60'
                     }`}
                   >
                     <Eye size={12} />
@@ -1259,8 +1259,8 @@ export default function ProductsPage() {
                     )}
 
                     {/* Image Header with Camera Upload */}
-                    <div className="flex items-center gap-3.5 p-3 bg-stone-50 rounded-lg border border-stone-200">
-                      <div className="relative group w-16 h-16 rounded-lg bg-white border border-stone-200 overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
+                    <div className="flex items-center gap-3.5 p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
+                      <div className="relative group w-16 h-16 rounded-lg bg-white border border-[#E2E8F0] overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
                         {editingProduct.imageUrl ? (
                           <img
                             src={editingProduct.imageUrl}
@@ -1268,13 +1268,13 @@ export default function ProductsPage() {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full bg-stone-100 flex items-center justify-center text-stone-400 font-mono text-base font-bold">
+                          <div className="w-full h-full bg-[#F1F5F9] flex items-center justify-center text-slate-400 font-mono text-base font-bold">
                             {editingProduct.titleEn.slice(0, 2).toUpperCase()}
                           </div>
                         )}
                         <label
                           title="Upload or Change Image"
-                          className="absolute inset-0 bg-stone-900/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white cursor-pointer transition"
+                          className="absolute inset-0 bg-[#0B1220]/70 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white cursor-pointer transition"
                         >
                           <Camera size={16} />
                           <input
@@ -1288,14 +1288,14 @@ export default function ProductsPage() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <span className="text-xs font-semibold text-stone-900 block truncate">
+                        <span className="text-xs font-semibold text-[#0B1220] block truncate">
                           Product Image & Visual Representation
                         </span>
-                        <span className="text-[11px] text-stone-500 block truncate">
+                        <span className="text-[11px] text-slate-500 block truncate">
                           JPG, PNG or WEBP (Max 2MB). Shown in POS cart, catalog & receipts.
                         </span>
                         <div className="mt-1.5 flex items-center gap-3">
-                          <label className="text-xs text-teal-700 hover:text-teal-900 font-medium cursor-pointer flex items-center gap-1">
+                          <label className="text-xs text-[#1D4ED8] hover:text-[#1E40AF] font-semibold cursor-pointer flex items-center gap-1">
                             <Upload size={12} />
                             <span>{uploadingImage ? 'Uploading photo...' : 'Upload Image'}</span>
                             <input
@@ -1322,7 +1322,7 @@ export default function ProductsPage() {
                     {/* Basic Info Fields */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Product Name (English) *
                         </label>
                         <input
@@ -1330,28 +1330,28 @@ export default function ProductsPage() {
                           required
                           value={editTitleEn}
                           onChange={(e) => setEditTitleEn(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs focus:ring-1 focus:ring-stone-900 focus:outline-none"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
                           placeholder="e.g. 1 Day Acuvue Moist"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Product Name (Arabic)
-                          <span className="text-[10px] text-stone-400 font-normal ml-1">(Optional)</span>
+                          <span className="text-[10px] text-slate-400 font-normal ml-1">(Optional)</span>
                         </label>
                         <input
                           type="text"
                           dir="auto"
                           value={editTitleAr}
                           onChange={(e) => setEditTitleAr(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs focus:ring-1 focus:ring-stone-900 focus:outline-none"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
                           placeholder="الاسم بالعربية (اختياري)"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Brand / Manufacturer
                         </label>
                         <SearchableSelect
@@ -1365,7 +1365,7 @@ export default function ProductsPage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Product Category
                         </label>
                         <SearchableSelect
@@ -1379,9 +1379,9 @@ export default function ProductsPage() {
                     </div>
 
                     {/* Pricing & Stock Alert */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-stone-50/70 p-3 rounded-lg border border-stone-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#F8FAFC] p-3 rounded-lg border border-[#E2E8F0]">
                       <div>
-                        <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                           Retail Price (QAR) *
                         </label>
                         <input
@@ -1391,12 +1391,12 @@ export default function ProductsPage() {
                           required
                           value={editSalePrice}
                           onChange={(e) => setEditSalePrice(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono font-medium text-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-mono font-semibold text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] bg-white"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                           Unit Cost (QAR)
                         </label>
                         <input
@@ -1405,12 +1405,12 @@ export default function ProductsPage() {
                           min="0"
                           value={editCostPrice}
                           onChange={(e) => setEditCostPrice(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] bg-white"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                           Stock Qty {(editingProduct.batches?.length || 0) > 0 ? '(Batch-Managed)' : ''}
                         </label>
                         <input
@@ -1419,12 +1419,12 @@ export default function ProductsPage() {
                           disabled={(editingProduct.batches?.length || 0) > 0}
                           value={editStockQuantity}
                           onChange={(e) => setEditStockQuantity(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white disabled:bg-stone-100 disabled:text-stone-500"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] bg-white disabled:bg-[#F1F5F9] disabled:text-slate-500"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                           Low Stock Alert
                         </label>
                         <input
@@ -1432,7 +1432,7 @@ export default function ProductsPage() {
                           min="1"
                           value={editMinStockAlert}
                           onChange={(e) => setEditMinStockAlert(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono text-stone-700 focus:outline-none focus:ring-1 focus:ring-stone-900 bg-white"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-mono text-slate-700 focus:outline-none focus:border-[#1D4ED8] bg-white"
                         />
                       </div>
                     </div>
@@ -1440,43 +1440,43 @@ export default function ProductsPage() {
                     {/* Barcodes & Identifiers */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           SKU Identifier
                         </label>
                         <input
                           type="text"
                           value={editSku}
                           onChange={(e) => setEditSku(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono focus:ring-1 focus:ring-stone-900 focus:outline-none"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-mono text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Barcode / EAN
                         </label>
                         <input
                           type="text"
                           value={editBarcode}
                           onChange={(e) => setEditBarcode(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-mono focus:ring-1 focus:ring-stone-900 focus:outline-none"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-mono text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                         />
                       </div>
                     </div>
 
                     {/* Form Action Buttons */}
-                    <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-200">
+                    <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#E2E8F0]">
                       <button
                         type="button"
                         onClick={() => setEditingProduct(null)}
-                        className="min-h-[40px] px-4 border border-stone-300 text-stone-700 hover:bg-stone-100 rounded-lg text-xs font-medium cursor-pointer transition"
+                        className="min-h-[40px] px-4 border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] rounded-lg text-xs font-medium cursor-pointer transition"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={isSaving}
-                        className="min-h-[40px] px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition disabled:opacity-50 shadow-xs"
+                        className="min-h-[40px] px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition disabled:opacity-50 shadow-xs"
                       >
                         {isSaving ? (
                           <>
@@ -1498,8 +1498,8 @@ export default function ProductsPage() {
                 {modalTab === 'BATCHES' && (
                   <div className="space-y-4">
                     {/* Add Diopter Batch Form */}
-                    <form onSubmit={handleAddBatch} className="p-3 bg-stone-50 rounded-lg border border-stone-200 space-y-2.5">
-                      <span className="text-xs font-semibold text-stone-900 block">
+                    <form onSubmit={handleAddBatch} className="p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] space-y-2.5">
+                      <span className="text-xs font-semibold text-[#0B1220] block">
                         + Register New Batch / Diopter Stock
                       </span>
 
@@ -1511,58 +1511,58 @@ export default function ProductsPage() {
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Batch / Lot *</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Batch / Lot *</label>
                           <input
                             type="text"
                             required
                             placeholder="e.g. LOT-202611"
                             value={batchNo}
                             onChange={(e) => setBatchNo(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Diopter Power</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Diopter Power</label>
                           <input
                             type="text"
                             placeholder="e.g. -2.50 or Plano"
                             value={batchPower}
                             onChange={(e) => setBatchPower(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Quantity (Units)</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Quantity (Units)</label>
                           <input
                             type="number"
                             min="1"
                             value={batchQty}
                             onChange={(e) => setBatchQty(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Expiry Date *</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Expiry Date *</label>
                           <input
                             type="date"
                             required
                             value={batchExpiry}
                             onChange={(e) => setBatchExpiry(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Cylinder (CYL)</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Cylinder (CYL)</label>
                           <input
                             type="text"
                             placeholder="e.g. -0.75"
                             value={batchCylinder}
                             onChange={(e) => setBatchCylinder(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Axis (1-180)</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Axis (1-180)</label>
                           <input
                             type="number"
                             min="1"
@@ -1570,16 +1570,16 @@ export default function ProductsPage() {
                             placeholder="e.g. 90"
                             value={batchAxis}
                             onChange={(e) => setBatchAxis(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Mfg Date</label>
+                          <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Mfg Date</label>
                           <input
                             type="date"
                             value={batchMfgDate}
                             onChange={(e) => setBatchMfgDate(e.target.value)}
-                            className="w-full px-2 py-1 rounded border border-stone-300 text-xs font-mono bg-white"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white focus:border-[#1D4ED8] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1588,7 +1588,7 @@ export default function ProductsPage() {
                         <button
                           type="submit"
                           disabled={isAddingBatch}
-                          className="px-3 py-1 bg-stone-900 text-white hover:bg-stone-800 rounded text-xs font-medium cursor-pointer flex items-center gap-1 transition"
+                          className="px-3 py-1 bg-[#0B1220] text-white hover:bg-[#131C2E] rounded text-xs font-medium cursor-pointer flex items-center gap-1 transition"
                         >
                           {isAddingBatch ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />}
                           <span>Add Diopter Batch</span>
@@ -1598,32 +1598,32 @@ export default function ProductsPage() {
 
                     {/* Existing Batches List */}
                     <div>
-                      <span className="text-[11px] font-mono uppercase text-stone-500 font-semibold block mb-1.5">
+                      <span className="text-[11px] font-mono uppercase text-slate-500 font-semibold block mb-1.5">
                         Registered Inventory Batches ({editingProduct.batches?.length || 0})
                       </span>
 
                       {editingProduct.batches && editingProduct.batches.length > 0 ? (
-                        <div className="border border-stone-200 rounded-lg divide-y divide-stone-100 max-h-56 overflow-y-auto">
+                        <div className="border border-[#E2E8F0] rounded-lg divide-y divide-[#E2E8F0] max-h-56 overflow-y-auto">
                           {editingProduct.batches.map((b) => (
-                            <div key={b.id} className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs font-mono hover:bg-stone-50 transition">
+                            <div key={b.id} className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs font-mono hover:bg-[#F8FAFC] transition">
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                  <span className="font-semibold text-stone-900">{b.batchNumber}</span>
-                                  <span className="text-stone-600">
+                                  <span className="font-semibold text-[#0B1220]">{b.batchNumber}</span>
+                                  <span className="text-slate-600">
                                     PWR: {b.power || 'Plano'}
                                     {b.cylinder ? ` · CYL: ${b.cylinder}` : ''}
                                     {b.axis ? ` · AX: ${b.axis}°` : ''}
                                   </span>
                                   {b.expiryDate && (
-                                    <span className="text-stone-400 text-[11px]">
+                                    <span className="text-slate-400 text-[11px]">
                                       Exp: {formatQatarDate(b.expiryDate)}
                                     </span>
                                   )}
                                 </div>
                               </div>
 
-                              <div className="flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0 border-t border-stone-100 sm:border-t-0 shrink-0">
-                                <span className="font-semibold text-stone-900 tabular-nums">
+                              <div className="flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0 border-t border-[#E2E8F0] sm:border-t-0 shrink-0">
+                                <span className="font-semibold text-[#0B1220] tabular-nums">
                                   {b.quantity} pcs
                                 </span>
                                 <button
@@ -1639,7 +1639,7 @@ export default function ProductsPage() {
                           ))}
                         </div>
                       ) : (
-                        <div className="p-4 text-center border border-dashed border-stone-200 rounded-lg text-stone-400 text-xs">
+                        <div className="p-4 text-center border border-dashed border-[#CBD5E1] rounded-lg text-slate-400 text-xs">
                           No distinct lot batches recorded. Add a batch above to track separate diopters.
                         </div>
                       )}
@@ -1650,38 +1650,38 @@ export default function ProductsPage() {
                 {/* TAB: POWER PRICING TIERS */}
                 {modalTab === 'TIERS' && (
                   <div className="space-y-4">
-                    <div className="p-3 bg-teal-50/70 rounded-xl border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="p-3 bg-[#EFF6FF] rounded-xl border border-[#BFDBFE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <h4 className="font-bold text-xs text-teal-950 flex items-center gap-1.5">
-                          <DollarSign size={14} className="text-teal-700" />
+                        <h4 className="font-bold text-xs text-[#0B1220] flex items-center gap-1.5">
+                          <DollarSign size={14} className="text-[#1D4ED8]" />
                           Power &amp; Prescription Price Tiers
                         </h4>
-                        <p className="text-[11px] text-teal-800 mt-0.5">
+                        <p className="text-[11px] text-slate-700 mt-0.5">
                           Set custom retail prices for Plano (0.00), standard powers, high powers, or toric lenses. POS and online cart auto-select the right price.
                         </p>
                       </div>
 
                       {/* Quick Presets */}
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] font-semibold text-teal-900">Presets:</span>
+                        <span className="text-[10px] font-semibold text-[#1D4ED8]">Presets:</span>
                         <button
                           type="button"
                           onClick={() => handleApplyPreset('PLANO_VS_RX')}
-                          className="min-h-[30px] px-2.5 py-1 bg-white hover:bg-teal-100 border border-teal-300 text-teal-900 text-[10px] font-medium rounded-md shadow-2xs cursor-pointer transition flex items-center gap-1"
+                          className="min-h-[30px] px-2.5 py-1 bg-white hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] text-[10px] font-semibold rounded-md shadow-2xs cursor-pointer transition flex items-center gap-1"
                         >
-                          <Sparkles size={10} className="text-teal-700" /> Plano vs RX (+20)
+                          <Sparkles size={10} className="text-[#1D4ED8]" /> Plano vs RX (+20)
                         </button>
                         <button
                           type="button"
                           onClick={() => handleApplyPreset('THREE_TIER')}
-                          className="min-h-[30px] px-2.5 py-1 bg-white hover:bg-teal-100 border border-teal-300 text-teal-900 text-[10px] font-medium rounded-md shadow-2xs cursor-pointer transition flex items-center gap-1"
+                          className="min-h-[30px] px-2.5 py-1 bg-white hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] text-[10px] font-semibold rounded-md shadow-2xs cursor-pointer transition flex items-center gap-1"
                         >
                           3-Tier (Plano/Std/High)
                         </button>
                         <button
                           type="button"
                           onClick={() => handleApplyPreset('TORIC')}
-                          className="min-h-[30px] px-2.5 py-1 bg-white hover:bg-teal-100 border border-teal-300 text-teal-900 text-[10px] font-medium rounded-md shadow-2xs cursor-pointer transition flex items-center gap-1"
+                          className="min-h-[30px] px-2.5 py-1 bg-white hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] text-[10px] font-semibold rounded-md shadow-2xs cursor-pointer transition flex items-center gap-1"
                         >
                           Toric / Astigmatism
                         </button>
@@ -1691,20 +1691,20 @@ export default function ProductsPage() {
                     {/* Active Tiers List */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-stone-800">
+                        <span className="text-xs font-bold text-[#0B1220]">
                           Configured Tiers ({editTiers.length})
                         </span>
                         {editTiers.length === 0 && (
-                          <span className="text-[11px] text-stone-500 italic">
+                          <span className="text-[11px] text-slate-500 italic">
                             No tiers active — product sells at flat base price ({formatQar(editingProduct.salePriceQar ?? editingProduct.basePriceQar)}).
                           </span>
                         )}
                       </div>
 
                       {editTiers.length > 0 && (
-                        <div className="border border-stone-200 rounded-lg overflow-hidden bg-white shadow-2xs divide-y divide-stone-100">
+                        <div className="border border-[#E2E8F0] rounded-lg overflow-hidden bg-white shadow-2xs divide-y divide-[#E2E8F0]">
                           {/* Desktop Grid Header */}
-                          <div className="hidden sm:grid sm:grid-cols-12 gap-2 p-2.5 bg-stone-50 text-[10px] font-semibold text-stone-500 uppercase tracking-wider">
+                          <div className="hidden sm:grid sm:grid-cols-12 gap-2 p-2.5 bg-[#F8FAFC] text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
                             <div className="col-span-4">Tier Name</div>
                             <div className="col-span-4">Power Range / Condition</div>
                             <div className="col-span-3 text-right">Retail Price (QAR)</div>
@@ -1712,12 +1712,12 @@ export default function ProductsPage() {
                           </div>
 
                           {editTiers.map((tier) => (
-                            <div key={tier.id} className="p-3 sm:p-2.5 hover:bg-stone-50/50 transition">
+                            <div key={tier.id} className="p-3 sm:p-2.5 hover:bg-[#F8FAFC] transition">
                               {/* Mobile Stacked Card View - No truncation, fully readable */}
                               <div className="sm:hidden space-y-2">
                                 <div className="flex items-start justify-between gap-2">
-                                  <div className="font-semibold text-stone-900 text-xs flex items-center gap-1.5 min-w-0 flex-1">
-                                    <span className="w-2 h-2 rounded-full bg-teal-700 shrink-0" />
+                                  <div className="font-semibold text-[#0B1220] text-xs flex items-center gap-1.5 min-w-0 flex-1">
+                                    <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
                                     <span className="break-words leading-tight">{tier.name}</span>
                                   </div>
                                   <button
@@ -1730,10 +1730,10 @@ export default function ProductsPage() {
                                   </button>
                                 </div>
 
-                                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-100 font-mono text-xs">
-                                  <div className="text-[11px] text-stone-600">
+                                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0] font-mono text-xs">
+                                  <div className="text-[11px] text-slate-600">
                                     {tier.requiresCylinder ? (
-                                      <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">
+                                      <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[10px] font-semibold">
                                         Toric (Cyl)
                                       </span>
                                     ) : tier.requiresAdd ? (
@@ -1747,7 +1747,7 @@ export default function ProductsPage() {
                                     ) : tier.minPower !== null && tier.minPower !== undefined && tier.maxPower !== null && tier.maxPower !== undefined ? (
                                       <span className="font-semibold">{tier.minPower > 0 ? `+${tier.minPower}` : tier.minPower} to {tier.maxPower > 0 ? `+${tier.maxPower}` : tier.maxPower}</span>
                                     ) : (
-                                      <span className="text-stone-400 italic">All powers</span>
+                                      <span className="text-slate-400 italic">All powers</span>
                                     )}
                                   </div>
 
@@ -1758,23 +1758,23 @@ export default function ProductsPage() {
                                       min="0"
                                       value={tier.priceQar}
                                       onChange={(e) => handleUpdateTierPrice(tier.id, parseFloat(e.target.value) || 0)}
-                                      className="w-20 min-h-[34px] px-2 py-1 text-right font-bold text-[15px] sm:text-xs bg-stone-50 border border-stone-300 rounded focus:bg-white focus:border-teal-600 focus:outline-hidden"
+                                      className="w-20 min-h-[34px] px-2 py-1 text-right font-bold text-[15px] sm:text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white focus:border-[#1D4ED8] focus:outline-hidden"
                                     />
-                                    <span className="text-[10px] text-stone-500 font-semibold">QAR</span>
+                                    <span className="text-[10px] text-slate-500 font-semibold">QAR</span>
                                   </div>
                                 </div>
                               </div>
 
                               {/* Desktop Table Grid View */}
                               <div className="hidden sm:grid sm:grid-cols-12 gap-2 items-center text-xs">
-                                <div className="col-span-4 font-medium text-stone-900 truncate flex items-center gap-1.5 min-w-0" title={tier.name}>
-                                  <span className="w-1.5 h-1.5 rounded-full bg-teal-700 shrink-0" />
+                                <div className="col-span-4 font-medium text-[#0B1220] truncate flex items-center gap-1.5 min-w-0" title={tier.name}>
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
                                   <span className="truncate">{tier.name}</span>
                                 </div>
 
-                                <div className="col-span-4 font-mono text-[11px] text-stone-600">
+                                <div className="col-span-4 font-mono text-[11px] text-slate-600">
                                   {tier.requiresCylinder ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">
+                                    <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[10px] font-semibold">
                                       Toric (Cyl)
                                     </span>
                                   ) : tier.requiresAdd ? (
@@ -1788,7 +1788,7 @@ export default function ProductsPage() {
                                   ) : tier.minPower !== null && tier.minPower !== undefined && tier.maxPower !== null && tier.maxPower !== undefined ? (
                                     <span>{tier.minPower > 0 ? `+${tier.minPower}` : tier.minPower} to {tier.maxPower > 0 ? `+${tier.maxPower}` : tier.maxPower}</span>
                                   ) : (
-                                    <span className="text-stone-400 italic">All powers</span>
+                                    <span className="text-slate-400 italic">All powers</span>
                                   )}
                                 </div>
 
@@ -1799,9 +1799,9 @@ export default function ProductsPage() {
                                     min="0"
                                     value={tier.priceQar}
                                     onChange={(e) => handleUpdateTierPrice(tier.id, parseFloat(e.target.value) || 0)}
-                                    className="w-20 px-2 py-1 text-right font-bold text-xs bg-stone-50 border border-stone-300 rounded focus:bg-white focus:border-teal-600 focus:outline-hidden"
+                                    className="w-20 px-2 py-1 text-right font-bold text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white focus:border-[#1D4ED8] focus:outline-hidden"
                                   />
-                                  <span className="text-[10px] text-stone-500 font-semibold">QAR</span>
+                                  <span className="text-[10px] text-slate-500 font-semibold">QAR</span>
                                 </div>
 
                                 <div className="col-span-1 flex justify-center">
@@ -1822,27 +1822,27 @@ export default function ProductsPage() {
                     </div>
 
                     {/* Add Custom Tier Form */}
-                    <form onSubmit={handleAddTier} className="p-3 bg-stone-50 rounded-lg border border-stone-200 space-y-2.5">
+                    <form onSubmit={handleAddTier} className="p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
-                          <Plus size={13} className="text-stone-600" /> Add Custom Tier Rule
+                        <span className="text-xs font-bold text-[#0B1220] flex items-center gap-1.5">
+                          <Plus size={13} className="text-slate-600" /> Add Custom Tier Rule
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
                         <div>
-                          <label className="block text-[10px] font-semibold text-stone-600 mb-0.5">Tier Name *</label>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Tier Name *</label>
                           <input
                             type="text"
                             placeholder="e.g. Standard RX"
                             value={tierName}
                             onChange={(e) => setTierName(e.target.value)}
-                            className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-stone-300 rounded-md text-[15px] sm:text-xs focus:outline-hidden focus:border-teal-600"
+                            className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-md text-[15px] sm:text-xs focus:outline-hidden focus:border-[#1D4ED8]"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-semibold text-stone-600 mb-0.5">Power From (Min)</label>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Power From (Min)</label>
                           <input
                             type="number"
                             step="0.25"
@@ -1850,12 +1850,12 @@ export default function ProductsPage() {
                             value={tierMin}
                             onChange={(e) => setTierMin(e.target.value)}
                             disabled={tierRequiresCyl || tierRequiresAdd}
-                            className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-stone-300 rounded-md text-[15px] sm:text-xs font-mono focus:outline-hidden focus:border-teal-600 disabled:opacity-40"
+                            className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-md text-[15px] sm:text-xs font-mono focus:outline-hidden focus:border-[#1D4ED8] disabled:opacity-40"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-semibold text-stone-600 mb-0.5">Power To (Max)</label>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Power To (Max)</label>
                           <input
                             type="number"
                             step="0.25"
@@ -1863,12 +1863,12 @@ export default function ProductsPage() {
                             value={tierMax}
                             onChange={(e) => setTierMax(e.target.value)}
                             disabled={tierRequiresCyl || tierRequiresAdd}
-                            className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-stone-300 rounded-md text-[15px] sm:text-xs font-mono focus:outline-hidden focus:border-teal-600 disabled:opacity-40"
+                            className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-md text-[15px] sm:text-xs font-mono focus:outline-hidden focus:border-[#1D4ED8] disabled:opacity-40"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-semibold text-stone-600 mb-0.5">Retail Price (QAR) *</label>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Retail Price (QAR) *</label>
                           <div className="relative">
                             <input
                               type="number"
@@ -1877,16 +1877,16 @@ export default function ProductsPage() {
                               placeholder="180"
                               value={tierPrice}
                               onChange={(e) => setTierPrice(e.target.value)}
-                              className="w-full min-h-[36px] pl-2.5 pr-9 py-1.5 bg-white border border-stone-300 rounded-md text-[15px] sm:text-xs font-bold font-mono focus:outline-hidden focus:border-teal-600"
+                              className="w-full min-h-[36px] pl-2.5 pr-9 py-1.5 bg-white border border-[#CBD5E1] rounded-md text-[15px] sm:text-xs font-bold font-mono focus:outline-hidden focus:border-[#1D4ED8]"
                             />
-                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-stone-400 font-mono">QAR</span>
+                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono">QAR</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
                         <div className="flex flex-wrap items-center gap-3 text-xs">
-                          <label className="flex items-center gap-1.5 cursor-pointer select-none text-stone-700">
+                          <label className="flex items-center gap-1.5 cursor-pointer select-none text-slate-700">
                             <input
                               type="checkbox"
                               checked={tierRequiresCyl}
@@ -1894,12 +1894,12 @@ export default function ProductsPage() {
                                 setTierRequiresCyl(e.target.checked);
                                 if (e.target.checked) setTierRequiresAdd(false);
                               }}
-                              className="w-4 h-4 rounded border-stone-300 text-teal-700"
+                              className="w-4 h-4 rounded border-[#CBD5E1] text-[#1D4ED8]"
                             />
                             <span className="text-[11px]">Requires Cylinder (Toric)</span>
                           </label>
 
-                          <label className="flex items-center gap-1.5 cursor-pointer select-none text-stone-700">
+                          <label className="flex items-center gap-1.5 cursor-pointer select-none text-slate-700">
                             <input
                               type="checkbox"
                               checked={tierRequiresAdd}
@@ -1907,7 +1907,7 @@ export default function ProductsPage() {
                                 setTierRequiresAdd(e.target.checked);
                                 if (e.target.checked) setTierRequiresCyl(false);
                               }}
-                              className="w-4 h-4 rounded border-stone-300 text-teal-700"
+                              className="w-4 h-4 rounded border-[#CBD5E1] text-[#1D4ED8]"
                             />
                             <span className="text-[11px]">Requires Add (Multifocal)</span>
                           </label>
@@ -1915,7 +1915,7 @@ export default function ProductsPage() {
 
                         <button
                           type="submit"
-                          className="min-h-[36px] px-3.5 py-1.5 bg-stone-900 text-white rounded-md text-xs font-medium hover:bg-stone-800 transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                          className="min-h-[36px] px-3.5 py-1.5 bg-[#0B1220] text-white rounded-md text-xs font-medium hover:bg-[#131C2E] transition cursor-pointer flex items-center gap-1 shadow-2xs"
                         >
                           <Plus size={12} /> Add Tier
                         </button>
@@ -1923,12 +1923,12 @@ export default function ProductsPage() {
                     </form>
 
                     {/* Save Button */}
-                    <div className="pt-2 flex justify-end items-center gap-2 border-t border-stone-200">
+                    <div className="pt-2 flex justify-end items-center gap-2 border-t border-[#E2E8F0]">
                       <button
                         type="button"
                         onClick={handleSaveTiers}
                         disabled={isSavingTiers}
-                        className="min-h-[40px] px-4 py-2 bg-teal-700 text-white rounded-lg text-xs font-bold hover:bg-teal-800 transition cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                        className="min-h-[40px] px-4 py-2 bg-[#1D4ED8] text-white rounded-lg text-xs font-bold hover:bg-[#1E40AF] transition cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
                       >
                         {isSavingTiers ? (
                           <>
@@ -1949,40 +1949,40 @@ export default function ProductsPage() {
                 {/* TAB 3: READ-ONLY SPECIFICATIONS & DETAILS */}
                 {modalTab === 'VIEW' && (
                   <div className="space-y-3.5">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-stone-50 p-3 rounded-lg border border-stone-200 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#F8FAFC] p-3 rounded-lg border border-[#E2E8F0] text-xs">
                       <div>
-                        <span className="text-stone-400 text-[10px] block">Category</span>
-                        <span className="font-medium text-stone-800 break-words">{formatCategoryLabel(editingProduct.productType)}</span>
+                        <span className="text-slate-400 text-[10px] block">Category</span>
+                        <span className="font-semibold text-[#0B1220] break-words">{formatCategoryLabel(editingProduct.productType)}</span>
                       </div>
                       <div>
-                        <span className="text-stone-400 text-[10px] block">Retail Price</span>
-                        <span className="font-mono font-bold text-stone-900">
+                        <span className="text-slate-400 text-[10px] block">Retail Price</span>
+                        <span className="font-mono font-bold text-[#0B1220]">
                           {formatQar(editingProduct.salePriceQar ?? editingProduct.basePriceQar)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-stone-400 text-[10px] block">Stock on Hand</span>
-                        <span className="font-mono font-medium text-stone-800">{editingProduct.stockQuantity} units</span>
+                        <span className="text-slate-400 text-[10px] block">Stock on Hand</span>
+                        <span className="font-mono font-medium text-[#0B1220]">{editingProduct.stockQuantity} units</span>
                       </div>
                       <div>
-                        <span className="text-stone-400 text-[10px] block">Barcode</span>
-                        <span className="font-mono text-stone-800 break-all">{editingProduct.barcode || 'N/A'}</span>
+                        <span className="text-slate-400 text-[10px] block">Barcode</span>
+                        <span className="font-mono text-[#0B1220] break-all">{editingProduct.barcode || 'N/A'}</span>
                       </div>
                     </div>
 
                     {(editingProduct.baseCurve || editingProduct.diameter || editingProduct.waterContent) && (
-                      <div className="p-3 bg-white rounded-lg border border-stone-200 grid grid-cols-3 gap-2 text-center text-xs font-mono">
+                      <div className="p-3 bg-white rounded-lg border border-[#E2E8F0] grid grid-cols-3 gap-2 text-center text-xs font-mono">
                         <div>
-                          <span className="text-[10px] text-stone-400 uppercase block">Base Curve</span>
-                          <span className="font-semibold text-stone-800">{editingProduct.baseCurve || '—'}</span>
+                          <span className="text-[10px] text-slate-400 uppercase block">Base Curve</span>
+                          <span className="font-semibold text-[#0B1220]">{editingProduct.baseCurve || '—'}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-stone-400 uppercase block">Diameter</span>
-                          <span className="font-semibold text-stone-800">{editingProduct.diameter || '—'}</span>
+                          <span className="text-[10px] text-slate-400 uppercase block">Diameter</span>
+                          <span className="font-semibold text-[#0B1220]">{editingProduct.diameter || '—'}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-stone-400 uppercase block">Water Content</span>
-                          <span className="font-semibold text-stone-800">{editingProduct.waterContent || '—'}</span>
+                          <span className="text-[10px] text-slate-400 uppercase block">Water Content</span>
+                          <span className="font-semibold text-[#0B1220]">{editingProduct.waterContent || '—'}</span>
                         </div>
                       </div>
                     )}
@@ -1991,7 +1991,7 @@ export default function ProductsPage() {
                       <button
                         type="button"
                         onClick={() => setModalTab('EDIT')}
-                        className="min-h-[40px] px-4 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+                        className="min-h-[40px] px-4 py-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
                       >
                         <Pencil size={12} />
                         <span>Edit Product Info</span>
@@ -2011,7 +2011,7 @@ export default function ProductsPage() {
           open={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
           maxWidthClass="sm:max-w-lg"
-          icon={<Package size={16} className="text-teal-700" />}
+          icon={<Package size={16} className="text-[#1D4ED8]" />}
           title="Add New Product to Catalog"
           subtitle="Register new optical frames, contact lenses or solutions"
           bodyClassName="p-4 sm:p-5"
@@ -2026,7 +2026,7 @@ export default function ProductsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Product Title (English) *
                     </label>
                     <input
@@ -2035,14 +2035,14 @@ export default function ProductsPage() {
                       placeholder="e.g. Acuvue Oasys with HydraLuxe"
                       value={newTitleEn}
                       onChange={(e) => setNewTitleEn(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Product Title (Arabic)
-                      <span className="text-[10px] text-stone-400 font-normal ml-1">(Optional)</span>
+                      <span className="text-[10px] text-slate-400 font-normal ml-1">(Optional)</span>
                     </label>
                     <input
                       type="text"
@@ -2050,14 +2050,14 @@ export default function ProductsPage() {
                       placeholder="الاسم بالعربية (اختياري)"
                       value={newTitleAr}
                       onChange={(e) => setNewTitleAr(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Brand / Manufacturer</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Brand / Manufacturer</label>
                     <SearchableSelect
                       value={newBrandName}
                       onChange={setNewBrandName}
@@ -2069,7 +2069,7 @@ export default function ProductsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Category</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
                     <SearchableSelect
                       value={newProductType}
                       onChange={setNewProductType}
@@ -2082,7 +2082,7 @@ export default function ProductsPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Retail Price (QAR) *</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Retail Price (QAR) *</label>
                     <input
                       type="number"
                       step="0.25"
@@ -2091,12 +2091,12 @@ export default function ProductsPage() {
                       placeholder="0.00"
                       value={newSalePrice}
                       onChange={(e) => setNewSalePrice(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono font-medium focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs font-mono font-medium focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Unit Cost (QAR)</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Unit Cost (QAR)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -2104,69 +2104,69 @@ export default function ProductsPage() {
                       placeholder="0.00"
                       value={newCostPrice}
                       onChange={(e) => setNewCostPrice(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs font-mono focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Opening Stock</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Opening Stock</label>
                     <input
                       type="number"
                       min="0"
                       value={newStockQty}
                       onChange={(e) => setNewStockQty(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs font-mono focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Min Stock Alert</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Min Stock Alert</label>
                     <input
                       type="number"
                       min="1"
                       value={newMinStockAlert}
                       onChange={(e) => setNewMinStockAlert(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs font-mono focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">SKU (Optional)</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">SKU (Optional)</label>
                     <input
                       type="text"
                       placeholder="Leave blank to auto-generate"
                       value={newSku}
                       onChange={(e) => setNewSku(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs font-mono focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Barcode / EAN</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Barcode / EAN</label>
                     <input
                       type="text"
                       placeholder="Scan or enter barcode"
                       value={newBarcode}
                       onChange={(e) => setNewBarcode(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-stone-300 text-[16px] sm:text-xs font-mono focus:border-teal-600 focus:outline-none"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[16px] sm:text-xs font-mono focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="pt-3 flex items-center justify-end gap-2 border-t border-stone-200">
+                <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#E2E8F0]">
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="min-h-[42px] px-4 border border-stone-300 text-stone-700 hover:bg-stone-100 rounded-lg text-xs font-medium cursor-pointer transition"
+                    className="min-h-[42px] px-4 border border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] rounded-lg text-xs font-medium cursor-pointer transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isCreating}
-                    className="min-h-[42px] px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition disabled:opacity-50 shadow-xs"
+                    className="min-h-[42px] px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition disabled:opacity-50 shadow-xs"
                   >
                     {isCreating ? (
                       <>
@@ -2238,64 +2238,64 @@ export default function ProductsPage() {
                 setBrandSaving(false);
               }
             }}
-            className="p-3 bg-stone-50 border border-stone-200 rounded-xl grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"
+            className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"
           >
             <div>
-              <label className="block text-[10px] font-semibold text-stone-600 mb-1">Brand Name (EN) *</label>
+              <label className="block text-[10px] font-semibold text-slate-600 mb-1">Brand Name (EN) *</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Bella"
                 value={newBrandDirectoryEn}
                 onChange={(e) => setNewBrandDirectoryEn(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-stone-600 mb-1">Arabic Name</label>
+              <label className="block text-[10px] font-semibold text-slate-600 mb-1">Arabic Name</label>
               <input
                 type="text"
                 dir="auto"
                 placeholder="بيلا"
                 value={newBrandDirectoryAr}
                 onChange={(e) => setNewBrandDirectoryAr(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-stone-600 mb-1">Origin Country</label>
+              <label className="block text-[10px] font-semibold text-slate-600 mb-1">Origin Country</label>
               <input
                 type="text"
                 placeholder="e.g. Korea"
                 value={newBrandOrigin}
                 onChange={(e) => setNewBrandOrigin(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-xs bg-white focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={brandSaving}
-              className="min-h-[34px] px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+              className="min-h-[34px] px-3 py-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
             >
               {brandSaving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
               <span>Add / Save Brand</span>
             </button>
           </form>
 
-          <div className="border border-stone-200 rounded-xl divide-y divide-stone-100 max-h-72 overflow-y-auto">
+          <div className="border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] max-h-72 overflow-y-auto">
             {brandDirectory.length === 0 ? (
-              <div className="p-6 text-center text-xs text-stone-400">
+              <div className="p-6 text-center text-xs text-slate-400">
                 No brands registered in directory yet.
               </div>
             ) : (
               brandDirectory.map((b) => (
-                <div key={b.id} className="p-2.5 flex items-center justify-between gap-2 text-xs hover:bg-stone-50">
+                <div key={b.id} className="p-2.5 flex items-center justify-between gap-2 text-xs hover:bg-[#F8FAFC]">
                   <div className="min-w-0">
-                    <div className="font-semibold text-stone-900 flex items-center gap-2">
+                    <div className="font-semibold text-[#0B1220] flex items-center gap-2">
                       <span>{b.nameEn}</span>
-                      {b.nameAr && <span className="text-stone-400 font-normal">({b.nameAr})</span>}
+                      {b.nameAr && <span className="text-slate-400 font-normal">({b.nameAr})</span>}
                     </div>
-                    <div className="text-[11px] text-stone-500">
+                    <div className="text-[11px] text-slate-500">
                       {b.countryOfOrigin ? `${b.countryOfOrigin} · ` : ''}
                       {b.productCount} active product{b.productCount === 1 ? '' : 's'}
                     </div>

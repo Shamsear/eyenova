@@ -238,7 +238,7 @@ export function SearchableSelect({
       case 'blue':
         return 'bg-sky-50 text-sky-800 border-sky-200';
       default:
-        return 'bg-stone-100 text-stone-700 border-stone-200';
+        return 'bg-slate-100 text-slate-700 border-[#E2E8F0]';
     }
   };
 
@@ -278,23 +278,23 @@ export function SearchableSelect({
               )}
             </>
           ) : (
-            <span className="text-stone-400 truncate">{placeholder}</span>
+            <span className="text-slate-400 truncate">{placeholder}</span>
           )}
         </span>
 
-        <span className="shrink-0 flex items-center gap-0.5 text-stone-400">
+        <span className="shrink-0 flex items-center gap-0.5 text-slate-400">
           {allowClear && selectedOption && !disabled && (
             <span
               onClick={(e) => {
                 e.stopPropagation();
                 onChange('');
               }}
-              className="p-0.5 hover:text-stone-700 transition cursor-pointer"
+              className="p-0.5 hover:text-[#0B1220] transition cursor-pointer"
             >
               <X size={11} />
             </span>
           )}
-          <ChevronDown size={compact ? 11 : 13} className={`transition-transform duration-150 ${isOpen ? 'rotate-180 text-stone-700' : ''}`} />
+          <ChevronDown size={compact ? 11 : 13} className={`transition-transform duration-150 ${isOpen ? 'rotate-180 text-[#0B1220]' : ''}`} />
         </span>
       </button>
 
@@ -306,7 +306,7 @@ export function SearchableSelect({
             {coords.isMobile && (
               <div
                 onClick={handleClose}
-                className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs"
+                className="fixed inset-0 bg-[#0B1220]/45 backdrop-blur-xs"
                 style={{ zIndex: 99998 }}
                 aria-hidden="true"
               />
@@ -337,19 +337,19 @@ export function SearchableSelect({
               }
               className={
                 coords.isMobile
-                  ? 'bg-white border-t border-stone-200 rounded-t-2xl shadow-2xl overflow-hidden flex flex-col max-h-[68dvh] pb-[env(safe-area-inset-bottom)] text-sm animate-in fade-in slide-in-from-bottom-4 duration-150'
-                  : 'bg-white border border-stone-300 rounded-xl shadow-xl overflow-hidden flex flex-col text-xs animate-in fade-in zoom-in-95 duration-100'
+                  ? 'bg-white border-t border-[#E2E8F0] rounded-t-2xl shadow-2xl overflow-hidden flex flex-col max-h-[68dvh] pb-[env(safe-area-inset-bottom)] text-sm animate-in fade-in slide-in-from-bottom-4 duration-150'
+                  : 'bg-white border border-[#E2E8F0] rounded-xl shadow-xl overflow-hidden flex flex-col text-xs animate-in fade-in zoom-in-95 duration-100'
               }
             >
               {coords.isMobile && (
                 <div className="flex justify-center pt-2 pb-1 shrink-0">
-                  <span className="w-9 h-1 rounded-full bg-stone-300" aria-hidden="true" />
+                  <span className="w-9 h-1 rounded-full bg-slate-300" aria-hidden="true" />
                 </div>
               )}
 
               {/* Search Input Filter (16px on mobile prevents iOS auto-zoom) */}
-              <div className="p-2 sm:p-1.5 border-b border-stone-200 bg-stone-50/80 flex items-center gap-1.5 shrink-0">
-                <Search size={14} className="text-stone-400 shrink-0 ml-1" />
+              <div className="p-2 sm:p-1.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center gap-1.5 shrink-0">
+                <Search size={14} className="text-slate-400 shrink-0 ml-1" />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -371,7 +371,7 @@ export function SearchableSelect({
                   }}
                   onKeyDown={handleKeyDown}
                   placeholder={searchPlaceholder}
-                  className="w-full bg-transparent text-[16px] sm:text-xs text-stone-900 placeholder:text-stone-400 outline-none pr-1"
+                  className="w-full bg-transparent text-[16px] sm:text-xs text-[#0B1220] placeholder:text-slate-400 outline-none pr-1"
                 />
                 {search && (
                   <button
@@ -382,7 +382,7 @@ export function SearchableSelect({
                       setHighlightedIndex(firstEnabled >= 0 ? firstEnabled : 0);
                       searchInputRef.current?.focus();
                     }}
-                    className="p-1 text-stone-400 hover:text-stone-700 cursor-pointer"
+                    className="p-1 text-slate-400 hover:text-[#0B1220] cursor-pointer"
                   >
                     <X size={13} />
                   </button>
@@ -394,10 +394,10 @@ export function SearchableSelect({
                 ref={listRef}
                 role="listbox"
                 tabIndex={-1}
-                className="max-h-[48dvh] sm:max-h-56 overflow-y-auto divide-y divide-stone-100 p-1 sm:p-0.5"
+                className="max-h-[48dvh] sm:max-h-56 overflow-y-auto divide-y divide-slate-100 p-1 sm:p-0.5"
               >
                 {filteredOptions.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-stone-400 font-mono">
+                  <div className="p-4 text-center text-xs text-slate-400 font-mono">
                     No matching options
                   </div>
                 ) : (
@@ -421,7 +421,7 @@ export function SearchableSelect({
                         }}
                         className={`min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 flex items-center justify-between gap-2 transition rounded-lg sm:rounded select-none ${
                           opt.disabled
-                            ? 'opacity-40 cursor-not-allowed bg-stone-50/50'
+                            ? 'opacity-40 cursor-not-allowed bg-slate-50/50'
                             : 'cursor-pointer'
                         } ${
                           isHighlighted && !opt.disabled
@@ -446,7 +446,7 @@ export function SearchableSelect({
                             )}
                           </div>
                           {opt.subtext && (
-                            <span className="text-[10px] text-stone-400 font-mono block truncate">
+                            <span className="text-[10px] text-slate-400 font-mono block truncate">
                               {opt.subtext}
                             </span>
                           )}
@@ -454,7 +454,7 @@ export function SearchableSelect({
                       )}
 
                       {isSelected && (
-                        <Check size={12} className="text-stone-900 shrink-0 ml-1.5" />
+                        <Check size={12} className="text-[#1D4ED8] shrink-0 ml-1.5" />
                       )}
                     </div>
                   );

@@ -108,7 +108,7 @@ export function PosExpenseModal() {
           <button
             type="button"
             onClick={() => setExpenseModalOpen(false)}
-            className="min-h-[42px] px-4 rounded-xl border border-stone-300 bg-white text-stone-700 font-medium cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 font-semibold cursor-pointer"
           >
             Cancel
           </button>
@@ -116,7 +116,7 @@ export function PosExpenseModal() {
             type="button"
             disabled={submitting}
             onClick={handleSubmit}
-            className="flex-1 min-h-[42px] px-4 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="flex-1 min-h-[42px] px-4 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
             {submitting ? <Loader2 size={14} className="animate-spin" /> : 'Record Expense Voucher'}
           </button>
@@ -131,17 +131,17 @@ export function PosExpenseModal() {
       )}
 
       <div>
-        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+        <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
           Payment Source
         </label>
         <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={() => setSource('CASH_DRAWER')}
-            className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+            className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
               source === 'CASH_DRAWER'
-                ? 'bg-stone-900 text-white border-stone-900'
-                : 'bg-white text-stone-700 border-stone-200'
+                ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
             }`}
           >
             Cash Drawer
@@ -149,10 +149,10 @@ export function PosExpenseModal() {
           <button
             type="button"
             onClick={() => setSource('COMPANY_TREASURY')}
-            className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+            className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
               source === 'COMPANY_TREASURY'
-                ? 'bg-stone-900 text-white border-stone-900'
-                : 'bg-white text-stone-700 border-stone-200'
+                ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
             }`}
           >
             Safe Vault
@@ -161,10 +161,10 @@ export function PosExpenseModal() {
             <button
               type="button"
               onClick={() => setSource('CORPORATE_CARD')}
-              className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+              className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                 source === 'CORPORATE_CARD'
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-700 border-stone-200'
+                  ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                  : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               Bank / Card
@@ -175,11 +175,11 @@ export function PosExpenseModal() {
 
       <div className="grid grid-cols-2 gap-2.5">
         <div>
-          <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">Category</label>
+          <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">Category</label>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2 text-xs"
+            className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2 text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
           >
             {EXPENSE_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -189,7 +189,7 @@ export function PosExpenseModal() {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+          <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
             Amount (QAR) *
           </label>
           <input
@@ -198,13 +198,13 @@ export function PosExpenseModal() {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="0.00"
-            className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 font-mono font-semibold"
+            className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono font-bold text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+        <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
           Description / Purpose *
         </label>
         <input
@@ -212,7 +212,7 @@ export function PosExpenseModal() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="e.g. Pantry supplies, courier tip, bags..."
-          className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5"
+          className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
         />
       </div>
 
@@ -222,14 +222,14 @@ export function PosExpenseModal() {
           value={paidTo}
           onChange={(e) => setPaidTo(e.target.value)}
           placeholder="Paid to / Vendor (opt.)"
-          className="h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5"
+          className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
         />
         <input
           type="text"
           value={receiptNo}
           onChange={(e) => setReceiptNo(e.target.value)}
           placeholder="Receipt # (opt.)"
-          className="h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 font-mono"
+          className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
         />
       </div>
     </ResponsiveDialog>

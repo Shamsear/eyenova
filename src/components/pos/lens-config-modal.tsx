@@ -432,31 +432,31 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
       title={product.titleEn}
       subtitle="Configure Dual-Eye Optical Prescription (OD / OS)"
       icon={
-        <div className="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center">
+        <div className="w-8 h-8 rounded-lg bg-[#1D4ED8] text-white flex items-center justify-center">
           <Eye size={16} />
         </div>
       }
       headerExtra={
-        <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200 text-stone-700 hidden sm:inline">
+        <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1220] hidden sm:inline">
           <AnimatedQar value={product.salePriceQar ?? product.basePriceQar} /> / box
         </span>
       }
       maxWidthClass="sm:max-w-2xl"
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="text-xs text-stone-600 font-mono flex items-center gap-2">
+          <div className="text-xs text-slate-600 font-mono flex items-center gap-2">
             <span>
               Total Boxes:{' '}
-              <strong className="text-stone-900">
+              <strong className="text-[#0B1220]">
                 <AnimatedCount
                   value={mode === 'BOTH' ? odBoxes + osBoxes : mode === 'OD_ONLY' ? odBoxes : osBoxes}
                 />
               </strong>
             </span>
-            <span className="text-stone-300">·</span>
+            <span className="text-slate-300">·</span>
             <span>
               Est.{' '}
-              <strong className="text-teal-700">
+              <strong className="text-[#1D4ED8]">
                 <AnimatedQar value={estTotal} />
               </strong>
             </span>
@@ -465,14 +465,14 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
             <button
               type="button"
               onClick={() => setLensConfigModalOpen(false)}
-              className="min-h-[42px] px-4 rounded-xl border border-stone-300 bg-white text-stone-700 text-xs font-medium hover:bg-stone-100 transition cursor-pointer"
+              className="min-h-[42px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-slate-700 text-xs font-semibold hover:bg-[#F8FAFC] transition cursor-pointer"
             >
               Cancel (Esc)
             </button>
             <button
               type="button"
               onClick={handleConfirm}
-              className="flex-1 sm:flex-initial min-h-[42px] px-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="flex-1 sm:flex-initial min-h-[42px] px-5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <Check size={14} />
               <span>Add Prescription</span>
@@ -482,7 +482,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
       }
     >
       {/* Eye Selection Mode */}
-      <div className="bg-stone-50 p-2 border-b border-stone-200 grid grid-cols-3 gap-1.5">
+      <div className="bg-[#F8FAFC] p-2 border-b border-[#E2E8F0] grid grid-cols-3 gap-1.5">
         {(
           [
             { id: 'BOTH', label: 'Both Eyes (OD+OS)' },
@@ -494,10 +494,10 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
             key={m.id}
             type="button"
             onClick={() => setMode(m.id)}
-            className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+            className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
               mode === m.id
-                ? 'bg-stone-900 text-white shadow-xs'
-                : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-100'
+                ? 'bg-[#0B1220] text-white shadow-xs'
+                : 'bg-white border border-[#E2E8F0] text-slate-700 hover:bg-slate-100'
             }`}
           >
             {m.label}
@@ -507,18 +507,18 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
 
       {/* Dual Eye Configuration Body */}
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {/* Right Eye (OD) - Precision Teal */}
+        {/* Right Eye (OD) - Precision Cobalt */}
         {(mode === 'BOTH' || mode === 'OD_ONLY') && (
-          <div className="border border-teal-200 bg-teal-50/35 rounded-xl p-3.5 space-y-3">
-            <div className="flex items-center justify-between border-b border-teal-200/70 pb-2">
-              <span className="font-semibold text-xs text-teal-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-teal-700 text-white font-mono flex items-center justify-center text-[10px]">
+          <div className="border border-[#BFDBFE] bg-[#EFF6FF]/65 rounded-xl p-3.5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#BFDBFE] pb-2">
+              <span className="font-bold text-xs text-[#0B1220] flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[#1D4ED8] text-white font-mono flex items-center justify-center text-[10px]">
                   OD
                 </span>
                 Right Eye
               </span>
               {isPlanoInStock && (
-                <label className="flex items-center gap-1.5 text-[11px] font-medium text-stone-700 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={odIsPlano}
@@ -532,7 +532,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
                             ) || '-0.50'
                       );
                     }}
-                    className="rounded border-stone-300 text-teal-700 cursor-pointer"
+                    className="rounded border-[#E2E8F0] accent-[#1D4ED8] cursor-pointer"
                   />
                   Plano (0.00)
                 </label>
@@ -541,7 +541,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
 
             {!odIsPlano && (
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Sphere Power (SPH)
                 </label>
                 <SearchableSelect
@@ -557,7 +557,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
             {isToric && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     Cylinder (CYL)
                   </label>
                   <SearchableSelect
@@ -570,7 +570,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     Axis (°)
                   </label>
                   <SearchableSelect
@@ -587,7 +587,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
 
             {isMultifocal && (
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Addition (ADD)
                 </label>
                 <SearchableSelect
@@ -601,7 +601,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
             )}
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] font-medium text-stone-700">Boxes (OD)</span>
+              <span className="text-[11px] font-semibold text-slate-700">Boxes (OD)</span>
               <TouchStepper
                 value={odBoxes}
                 size="touch"
@@ -613,18 +613,18 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
           </div>
         )}
 
-        {/* Left Eye (OS) - Warm Stone */}
+        {/* Left Eye (OS) - Obsidian Slate */}
         {(mode === 'BOTH' || mode === 'OS_ONLY') && (
-          <div className="border border-stone-200 bg-stone-50/70 rounded-xl p-3.5 space-y-3">
-            <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-              <span className="font-semibold text-xs text-stone-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-stone-900 text-white font-mono flex items-center justify-center text-[10px]">
+          <div className="border border-[#E2E8F0] bg-[#F8FAFC] rounded-xl p-3.5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+              <span className="font-bold text-xs text-[#0B1220] flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[#0B1220] text-white font-mono flex items-center justify-center text-[10px]">
                   OS
                 </span>
                 Left Eye
               </span>
               {isPlanoInStock && (
-                <label className="flex items-center gap-1.5 text-[11px] font-medium text-stone-700 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={osIsPlano}
@@ -638,7 +638,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
                             ) || '-0.50'
                       );
                     }}
-                    className="rounded border-stone-300 text-stone-900 cursor-pointer"
+                    className="rounded border-[#E2E8F0] accent-[#0B1220] cursor-pointer"
                   />
                   Plano (0.00)
                 </label>
@@ -647,7 +647,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
 
             {!osIsPlano && (
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Sphere Power (SPH)
                 </label>
                 <SearchableSelect
@@ -663,7 +663,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
             {isToric && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     Cylinder (CYL)
                   </label>
                   <SearchableSelect
@@ -676,7 +676,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     Axis (°)
                   </label>
                   <SearchableSelect
@@ -693,7 +693,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
 
             {isMultifocal && (
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Addition (ADD)
                 </label>
                 <SearchableSelect
@@ -707,7 +707,7 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
             )}
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] font-medium text-stone-700">Boxes (OS)</span>
+              <span className="text-[11px] font-semibold text-slate-700">Boxes (OS)</span>
               <TouchStepper
                 value={osBoxes}
                 size="touch"
@@ -721,14 +721,14 @@ function LensConfigModalBody({ product }: { product: ProductItem }) {
       </div>
 
       {lensOptions.length > 0 && (
-        <div className="mt-3 p-3 rounded-xl border border-stone-200 bg-stone-50/70 space-y-1.5">
-          <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500">
+        <div className="mt-3 p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-1.5">
+          <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500">
             Optional Optical Lens Coating / Add-on Tier
           </label>
           <select
             value={selectedLensOptionId}
             onChange={(e) => setSelectedLensOptionId(e.target.value)}
-            className="w-full h-9 bg-white border border-stone-200 rounded-lg px-2.5 text-xs"
+            className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
           >
             <option value="">Standard Lens Included (0.00 QAR)</option>
             {lensOptions.map((opt) => (

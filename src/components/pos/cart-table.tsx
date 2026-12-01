@@ -399,28 +399,28 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
   const isAggregatorChannel = ['TALABAT', 'SNOONU', 'RAFEEQ'].includes(orderChannel);
 
   return (
-    <div className="w-full h-full min-h-0 flex flex-col bg-white select-none lg:border-l border-stone-200 overflow-hidden">
+    <div className="w-full h-full min-h-0 flex flex-col bg-white select-none lg:border-l border-[#E2E8F0] overflow-hidden">
       {/* 1. Customer Header, Sales Channel & Compact RX Summary */}
-      <div className="shrink-0 bg-stone-50 border-b border-stone-200 p-2.5 space-y-2">
+      <div className="shrink-0 bg-[#F8FAFC] border-b border-[#E2E8F0] p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setCustomerModalOpen(true)}
-            className="flex items-center gap-2 hover:bg-stone-100 p-1 rounded-lg transition text-left flex-1 min-w-0 cursor-pointer"
+            className="flex items-center gap-2 hover:bg-[#EFF6FF]/60 p-1 rounded-lg transition text-left flex-1 min-w-0 cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-stone-200 text-stone-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] flex items-center justify-center shrink-0">
               <User size={14} />
             </div>
             <div className="truncate flex-1 min-w-0">
               <div className="flex items-center gap-1.5 truncate">
-                <span className="font-semibold text-xs text-stone-900 truncate">
+                <span className="font-semibold text-xs text-[#0B1220] truncate">
                   {customerName}
                 </span>
-                <span className="text-[9px] bg-stone-200 text-stone-600 px-1 rounded font-mono shrink-0">
+                <span className="text-[9px] bg-slate-200 text-slate-700 px-1 rounded font-mono shrink-0">
                   F2
                 </span>
               </div>
-              <span className="text-[11px] text-stone-500 font-mono block truncate">
+              <span className="text-[11px] text-slate-500 font-mono block truncate">
                 {customerPhone ? customerPhone : 'Attach client'}
               </span>
             </div>
@@ -432,7 +432,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               onClick={() => setCustomer({ name: 'Walk-in Customer', phone: '' })}
               title="Reset client"
               aria-label="Reset client"
-              className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100 transition cursor-pointer shrink-0"
+              className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-[#0B1220] rounded-lg hover:bg-slate-200/70 transition cursor-pointer shrink-0"
             >
               <X size={14} />
             </button>
@@ -455,7 +455,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               onClick={() => clearCart()}
               title="Clear Cart"
               aria-label="Clear Cart"
-              className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer shrink-0"
+              className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer shrink-0"
             >
               <RotateCcw size={14} />
             </button>
@@ -465,7 +465,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
             <button
               type="button"
               onClick={onCloseSheet}
-              className="h-8 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-800 cursor-pointer shrink-0"
+              className="h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-100 text-xs font-semibold text-[#0B1220] cursor-pointer shrink-0"
             >
               Catalog
             </button>
@@ -491,10 +491,10 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 key={ch.id}
                 type="button"
                 onClick={() => setOrderChannel(ch.id)}
-                className={`min-h-[30px] px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition cursor-pointer flex items-center gap-1 shrink-0 ${
+                className={`min-h-[30px] px-2.5 py-1 rounded-lg font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1 shrink-0 ${
                   isSelected
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-100'
+                    ? 'bg-[#0B1220] text-white'
+                    : 'bg-white border border-[#E2E8F0] text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <Icon size={11} />
@@ -524,14 +524,14 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
           </div>
         )}
 
-        {/* Compact 1-Line Precision Teal RX Bar (replaces 110px inline block so cart list stays tall!) */}
+        {/* Compact 1-Line Precision Cobalt RX Bar */}
         {selectedLine && isSelectedLineOptical && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-xs">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="px-1.5 py-0.5 rounded bg-teal-700 text-white text-[9px] font-mono uppercase tracking-wider shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8] text-white text-[9px] font-mono uppercase tracking-wider shrink-0">
                 RX
               </span>
-              <span className="font-mono text-[11px] font-semibold text-teal-950 truncate">
+              <span className="font-mono text-[11px] font-semibold text-[#0B1220] truncate">
                 {formatOpticalSpecs(selectedLine)}
               </span>
             </div>
@@ -546,7 +546,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                     ? 'No additional stock available for this product'
                     : 'Add another box for other eye (OD/OS)'
                 }
-                className="h-7 px-2 rounded-lg bg-white hover:bg-teal-100/60 disabled:opacity-40 disabled:cursor-not-allowed text-teal-900 border border-teal-200 text-[10px] font-medium flex items-center gap-1 transition cursor-pointer"
+                className="h-7 px-2 rounded-lg bg-white hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed text-[#1D4ED8] border border-[#BFDBFE] text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer"
               >
                 <Plus size={11} />
                 <span>2nd Eye</span>
@@ -554,7 +554,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               <button
                 type="button"
                 onClick={() => setIsRxDialogOpen(true)}
-                className="h-7 px-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer"
+                className="h-7 px-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer"
               >
                 <SlidersHorizontal size={11} />
                 <span>Edit RX</span>
@@ -565,11 +565,11 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
       </div>
 
       {/* 2. Cart Line Items List (Touch-safe TouchStepper + separated delete) */}
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-stone-100">
+      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
         {lines.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-stone-400">
-            <span className="text-xs font-semibold text-stone-700 block">Cart is empty</span>
-            <span className="text-[11px] text-stone-400 font-mono mt-1">
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
+            <span className="text-xs font-semibold text-slate-700 block">Cart is empty</span>
+            <span className="text-[11px] text-slate-400 font-mono mt-1">
               Scan barcode or tap products to begin
             </span>
           </div>
@@ -598,13 +598,13 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                   onClick={() => setSelectedLineId(line.lineId)}
                   className={`p-2.5 flex items-center justify-between gap-2 transition cursor-pointer min-w-0 ${
                     isSelected
-                      ? 'bg-teal-50/35 border-l-2 border-teal-700'
-                      : 'hover:bg-stone-50/80'
+                      ? 'bg-[#EFF6FF]/75 ring-1 ring-inset ring-[#BFDBFE]'
+                      : 'hover:bg-[#F8FAFC]'
                   }`}
                 >
                   {/* Title & Optical Spec Badge */}
                   <div className="flex-1 min-w-0">
-                    <span className="font-medium text-xs text-stone-900 truncate block">
+                    <span className="font-semibold text-xs text-[#0B1220] truncate block">
                       {line.titleEn}
                     </span>
                     <div className="flex items-center gap-1.5 mt-1 min-w-0 flex-wrap">
@@ -616,17 +616,17 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                             setSelectedLineId(line.lineId);
                             setIsRxDialogOpen(true);
                           }}
-                          className="text-[10px] font-mono px-1.5 py-0.5 bg-teal-50 border border-teal-200 text-teal-800 rounded-md hover:bg-teal-100 shrink-0 truncate max-w-[140px] cursor-pointer"
+                          className="text-[10px] font-mono px-1.5 py-0.5 bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] rounded-md hover:bg-blue-100 shrink-0 truncate max-w-[140px] cursor-pointer font-semibold"
                           title="Tap to edit optical RX"
                         >
                           {opticalSummary}
                         </button>
                       ) : null}
-                      <span className="text-[11px] text-stone-400 font-mono truncate flex items-center gap-1">
+                      <span className="text-[11px] text-slate-400 font-mono truncate flex items-center gap-1">
                         <span>{line.brandName || 'Optical'} ·</span>
-                        <AnimatedQar value={line.unitPrice} className="text-stone-500" />
+                        <AnimatedQar value={line.unitPrice} className="text-slate-500" />
                         {(line.lensPrice || 0) > 0 && (
-                          <span className="text-teal-700">+{(line.lensPrice || 0).toFixed(0)}</span>
+                          <span className="text-[#1D4ED8]">+{(line.lensPrice || 0).toFixed(0)}</span>
                         )}
                       </span>
                     </div>
@@ -653,7 +653,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
 
                     <AnimatedQar
                       value={lineTotal}
-                      className="font-mono font-semibold text-xs text-stone-900 tabular-nums min-w-[60px] justify-end text-right"
+                      className="font-mono font-bold text-xs text-[#0B1220] tabular-nums min-w-[60px] justify-end text-right"
                     />
 
                     <button
@@ -664,7 +664,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                       }}
                       title="Remove item"
                       aria-label={`Remove ${line.titleEn}`}
-                      className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                      className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -677,14 +677,14 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
       </div>
 
       {/* 3. Fixed Bottom Totals & 2-Row Ergonomic Tender Bar */}
-      <div className="shrink-0 border-t border-stone-200 bg-stone-50 p-2.5 space-y-2">
+      <div className="shrink-0 border-t border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-2">
         <div className="space-y-1 text-xs">
-          <div className="flex justify-between items-center text-stone-600 text-[11px]">
-            <span className="font-mono text-stone-500">Subtotal ({itemCount} pcs)</span>
-            <AnimatedQar value={subtotal} className="font-mono text-stone-900 tabular-nums" />
+          <div className="flex justify-between items-center text-slate-600 text-[11px]">
+            <span className="font-mono text-slate-500">Subtotal ({itemCount} pcs)</span>
+            <AnimatedQar value={subtotal} className="font-mono text-[#0B1220] tabular-nums" />
           </div>
 
-          <div className="flex justify-between items-center text-stone-600 text-[11px]">
+          <div className="flex justify-between items-center text-slate-600 text-[11px]">
             <div className="flex items-center gap-2">
               {showDiscountInput ? (
                 <div className="flex items-center gap-1">
@@ -697,20 +697,20 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                       if (e.key === 'Enter') applyDiscountInput();
                       if (e.key === 'Escape') setShowDiscountInput(false);
                     }}
-                    className="w-20 h-7 px-2 text-[16px] sm:text-[11px] bg-white border border-stone-300 rounded-md font-mono"
+                    className="w-20 h-7 px-2 text-[16px] sm:text-[11px] bg-white border border-[#E2E8F0] rounded-md font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
                     autoFocus
                   />
                   <button
                     type="button"
                     onClick={applyDiscountInput}
-                    className="h-7 px-2 text-[10px] bg-teal-700 text-white rounded-md font-mono cursor-pointer"
+                    className="h-7 px-2 text-[10px] bg-[#1D4ED8] text-white rounded-md font-mono cursor-pointer font-semibold"
                   >
                     OK
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowDiscountInput(false)}
-                    className="h-7 px-1.5 text-[10px] text-stone-500 hover:text-stone-800 cursor-pointer"
+                    className="h-7 px-1.5 text-[10px] text-slate-500 hover:text-[#0B1220] cursor-pointer"
                   >
                     ✕
                   </button>
@@ -719,7 +719,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 <button
                   type="button"
                   onClick={() => setShowDiscountInput(true)}
-                  className="flex items-center gap-1 text-stone-600 hover:text-stone-900 cursor-pointer font-mono text-[11px]"
+                  className="flex items-center gap-1 text-slate-600 hover:text-[#0B1220] cursor-pointer font-mono text-[11px]"
                 >
                   <Tag size={11} />
                   <span>
@@ -736,8 +736,8 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 onClick={handleToggleDeliveryFee}
                 className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition cursor-pointer flex items-center gap-1 ${
                   deliveryFee > 0
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-stone-200/80 text-stone-600 hover:bg-stone-300'
+                    ? 'bg-[#0B1220] text-white'
+                    : 'bg-slate-200/80 text-slate-600 hover:bg-slate-300'
                 }`}
               >
                 <Truck size={10} />
@@ -750,29 +750,29 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 <AnimatedQar value={discountTotal} prefix="-" className="text-emerald-700" />
               )}
               {deliveryFee > 0 && (
-                <AnimatedQar value={deliveryFee} prefix="+" className="text-stone-700" />
+                <AnimatedQar value={deliveryFee} prefix="+" className="text-slate-700" />
               )}
             </div>
           </div>
         </div>
 
-        <div className="pt-1.5 border-t border-stone-200 flex items-baseline justify-between">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">
+        <div className="pt-1.5 border-t border-[#E2E8F0] flex items-baseline justify-between">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-semibold">
             Total Due
           </span>
           <AnimatedQar
             value={grandTotal}
-            className="text-lg font-bold text-stone-900 font-mono tabular-nums"
+            className="text-lg font-extrabold text-[#0B1220] font-mono tabular-nums"
           />
         </div>
 
         {/* Row 1: Hold / Recall / Pre-selected Tender Methods */}
-        <div className="grid grid-cols-5 gap-1.5 text-[11px] font-medium font-mono">
+        <div className="grid grid-cols-5 gap-1.5 text-[11px] font-semibold font-mono">
           <button
             type="button"
             onClick={handleHoldSale}
             disabled={lines.length === 0}
-            className="min-h-[36px] flex items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-40 transition cursor-pointer px-1"
+            className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition cursor-pointer px-1"
             title="Park current cart (F3)"
           >
             Hold
@@ -780,7 +780,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
           <button
             type="button"
             onClick={() => setHeldSalesModalOpen(true)}
-            className="min-h-[36px] flex items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 transition cursor-pointer px-1 gap-0.5"
+            className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer px-1 gap-0.5"
             title="Recall parked cart (F4)"
           >
             <span>Recall</span>
@@ -799,7 +799,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 type="button"
                 onClick={() => setPaymentModalOpen(true, 'CASH')}
                 disabled={lines.length === 0}
-                className="min-h-[36px] flex items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-900 hover:border-teal-700 hover:bg-teal-50/40 transition disabled:opacity-40 cursor-pointer px-1"
+                className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition disabled:opacity-40 cursor-pointer px-1"
                 title="Tender Cash (F6)"
               >
                 Cash
@@ -808,7 +808,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 type="button"
                 onClick={() => setPaymentModalOpen(true, 'CARD')}
                 disabled={lines.length === 0}
-                className="min-h-[36px] flex items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-900 hover:border-teal-700 hover:bg-teal-50/40 transition disabled:opacity-40 cursor-pointer px-1"
+                className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition disabled:opacity-40 cursor-pointer px-1"
                 title="Tender Card (F7)"
               >
                 Card
@@ -817,7 +817,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 type="button"
                 onClick={() => setPaymentModalOpen(true, 'SPLIT')}
                 disabled={lines.length === 0}
-                className="min-h-[36px] flex items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-900 hover:border-teal-700 hover:bg-teal-50/40 transition disabled:opacity-40 cursor-pointer px-1"
+                className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition disabled:opacity-40 cursor-pointer px-1"
                 title="Split Payment (F8)"
               >
                 Split
@@ -826,16 +826,16 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
           )}
         </div>
 
-        {/* Row 2: Primary Precision Teal Checkout CTA */}
+        {/* Row 2: Primary Precision Cobalt Checkout CTA */}
         <button
           type="button"
           onClick={() => setPaymentModalOpen(true)}
           disabled={lines.length === 0}
-          className="w-full min-h-[44px] py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+          className="w-full min-h-[44px] py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs"
         >
           {isAggregatorChannel ? (
             <>
-              <Truck size={14} className="text-teal-100" />
+              <Truck size={14} className="text-blue-100" />
               <span>BILL TO {orderChannel} (PENDING) (F12)</span>
             </>
           ) : (
@@ -863,7 +863,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               onClick={() => {
                 if (selectedLine) addAnotherEyeLine(selectedLine.lineId);
               }}
-              className="min-h-[40px] px-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-100 disabled:opacity-40 text-xs font-medium text-stone-800 flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] disabled:opacity-40 text-xs font-semibold text-[#0B1220] flex items-center gap-1.5 cursor-pointer"
             >
               <Plus size={13} />
               <span>Add Other Eye</span>
@@ -871,7 +871,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
             <button
               type="button"
               onClick={() => setIsRxDialogOpen(false)}
-              className="min-h-[40px] px-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[40px] px-5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
             >
               Done
             </button>
@@ -881,7 +881,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
         {selectedLine && isSelectedLineOptical && (
           <>
             <div className="space-y-1.5">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 block">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 block">
                 Eye Side
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -890,8 +890,8 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                   onClick={() => setLineEye(selectedLine.lineId, 'OD')}
                   className={`h-11 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                     selectedLine.eye === 'OD'
-                      ? 'bg-teal-700 border-teal-700 text-white'
-                      : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'
+                      ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                      : 'bg-[#F8FAFC] border-[#E2E8F0] text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   OD (Right Eye)
@@ -901,8 +901,8 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                   onClick={() => setLineEye(selectedLine.lineId, 'OS')}
                   className={`h-11 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                     selectedLine.eye === 'OS'
-                      ? 'bg-stone-900 border-stone-900 text-white'
-                      : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'
+                      ? 'bg-[#0B1220] border-[#0B1220] text-white'
+                      : 'bg-[#F8FAFC] border-[#E2E8F0] text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   OS (Left Eye)
@@ -912,7 +912,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
                   Sphere (PWR)
                 </label>
                 <SearchableSelect
@@ -925,7 +925,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
                   Cylinder (CYL)
                 </label>
                 <SearchableSelect
@@ -940,7 +940,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
                   Axis (°)
                 </label>
                 <SearchableSelect
@@ -960,7 +960,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
             </div>
 
             {isPlanoInStock && (
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer select-none text-xs font-medium text-stone-800">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] cursor-pointer select-none text-xs font-medium text-[#0B1220]">
                 <input
                   type="checkbox"
                   checked={selectedLine.isPlano}
@@ -974,7 +974,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                           ) || '-0.50'
                     );
                   }}
-                  className="w-4 h-4 rounded border-stone-300 text-teal-700 focus:ring-0 cursor-pointer"
+                  className="w-4 h-4 rounded border-[#E2E8F0] accent-[#1D4ED8] focus:ring-0 cursor-pointer"
                 />
                 <span>Plano (0.00 Cosmetic / Non-Prescription)</span>
               </label>

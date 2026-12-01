@@ -38,7 +38,7 @@ export function TouchStepper({
   return (
     <div
       className={cn(
-        'inline-flex items-center border border-stone-200 rounded-lg bg-white overflow-hidden shrink-0',
+        'inline-flex items-center border border-[#E2E8F0] rounded-lg bg-white overflow-hidden shrink-0',
         className
       )}
     >
@@ -50,12 +50,12 @@ export function TouchStepper({
         aria-label={decrementTitle}
         className={cn(
           btnSize,
-          'flex items-center justify-center text-stone-600 hover:bg-stone-100 active:bg-stone-200 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer'
+          'flex items-center justify-center text-slate-600 hover:bg-[#F8FAFC] active:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer'
         )}
       >
         <Minus size={13} />
       </button>
-      <span className="min-w-[28px] px-1 text-center font-mono text-xs font-semibold text-stone-900 tabular-nums select-none">
+      <span className="min-w-[28px] px-1 text-center font-mono text-xs font-semibold text-[#0B1220] tabular-nums select-none">
         {value}
       </span>
       <button
@@ -66,7 +66,7 @@ export function TouchStepper({
         aria-label={incrementTitle}
         className={cn(
           btnSize,
-          'flex items-center justify-center text-stone-600 hover:bg-stone-100 active:bg-stone-200 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer'
+          'flex items-center justify-center text-slate-600 hover:bg-[#F8FAFC] active:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer'
         )}
       >
         <Plus size={13} />

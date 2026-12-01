@@ -110,7 +110,7 @@ export function QuotationModal() {
       onClose={() => setQuotationModalOpen(false)}
       title="Price Quotation (Pro-Forma)"
       subtitle="Export official quote without deducting inventory or ledger"
-      icon={<FileText size={15} className="text-teal-700" />}
+      icon={<FileText size={15} className="text-[#1D4ED8]" />}
       maxWidthClass="sm:max-w-md"
       bodyClassName="p-4 space-y-3 text-xs"
       footer={
@@ -118,7 +118,7 @@ export function QuotationModal() {
           <button
             type="button"
             onClick={() => setQuotationModalOpen(false)}
-            className="min-h-[40px] px-3 rounded-xl border border-stone-300 bg-white text-stone-700 font-medium cursor-pointer"
+            className="min-h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-700 font-semibold cursor-pointer hover:bg-[#F8FAFC]"
           >
             Cancel
           </button>
@@ -126,7 +126,7 @@ export function QuotationModal() {
             type="button"
             disabled={printing || lines.length === 0}
             onClick={() => handleGenerate('80MM')}
-            className="min-h-[40px] px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="min-h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
             <Printer size={13} /> 80mm Quote
           </button>
@@ -134,37 +134,37 @@ export function QuotationModal() {
             type="button"
             disabled={printing || lines.length === 0}
             onClick={() => handleGenerate('A4')}
-            className="flex-1 min-h-[40px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="flex-1 min-h-[40px] px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
             <Download size={13} /> Export A4 Quotation PDF
           </button>
         </div>
       }
     >
-      <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl space-y-1.5">
+      <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-1.5">
         <div className="flex justify-between">
-          <span className="text-stone-500">Customer:</span>
-          <span className="font-semibold text-stone-900">{customerName || 'Prospective Customer'}</span>
+          <span className="text-slate-500">Customer:</span>
+          <span className="font-semibold text-[#0B1220]">{customerName || 'Prospective Customer'}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-stone-500">Items Quoted:</span>
-          <span className="font-mono font-medium text-stone-800">{lines.length} line(s)</span>
+          <span className="text-slate-500">Items Quoted:</span>
+          <span className="font-mono font-medium text-slate-800">{lines.length} line(s)</span>
         </div>
-        <div className="flex justify-between border-t border-stone-200 pt-1.5">
-          <span className="text-stone-600 font-medium">Quote Total:</span>
-          <AnimatedQar value={grandTotal} className="font-mono font-bold text-teal-800 text-sm" />
+        <div className="flex justify-between border-t border-[#E2E8F0] pt-1.5">
+          <span className="text-slate-600 font-medium">Quote Total:</span>
+          <AnimatedQar value={grandTotal} className="font-mono font-bold text-[#1D4ED8] text-sm" />
         </div>
       </div>
 
       <div>
-        <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
           Quotation Terms &amp; Validity Notes
         </label>
         <textarea
           rows={3}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          className="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-xs focus:bg-white focus:outline-hidden focus:border-teal-700"
+          className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-xs text-[#0B1220] focus:bg-white focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
         />
       </div>
     </ResponsiveDialog>

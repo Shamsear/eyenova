@@ -59,13 +59,13 @@ export function PosOnlineOrdersModal() {
       onClose={() => setOnlineOrdersModalOpen(false)}
       title="Incoming Online & Platform Orders"
       subtitle="Pending Shopify, Website, WhatsApp & Aggregator dispatches"
-      icon={<Globe size={15} className="text-teal-700" />}
+      icon={<Globe size={15} className="text-[#1D4ED8]" />}
       headerExtra={
         <button
           type="button"
           onClick={loadOrders}
           disabled={loading}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#0B1220] hover:bg-slate-100 cursor-pointer"
         >
           <RotateCw size={14} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -77,14 +77,14 @@ export function PosOnlineOrdersModal() {
           <button
             type="button"
             onClick={() => setOnlineOrdersModalOpen(false)}
-            className="min-h-[40px] px-4 rounded-xl border border-stone-300 bg-white text-stone-700 font-medium cursor-pointer"
+            className="min-h-[40px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-slate-700 font-semibold cursor-pointer hover:bg-[#F8FAFC]"
           >
             Close
           </button>
           <Link
             href="/online-orders"
             onClick={() => setOnlineOrdersModalOpen(false)}
-            className="flex-1 min-h-[40px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center justify-center gap-1.5"
+            className="flex-1 min-h-[40px] px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold flex items-center justify-center gap-1.5"
           >
             <ExternalLink size={14} /> Open Full Online Dispatch Queue
           </Link>
@@ -92,14 +92,14 @@ export function PosOnlineOrdersModal() {
       }
     >
       {loading && orders.length === 0 ? (
-        <div className="py-10 flex items-center justify-center gap-2 text-stone-400">
-          <Loader2 size={16} className="animate-spin text-teal-700" />
+        <div className="py-10 flex items-center justify-center gap-2 text-slate-400">
+          <Loader2 size={16} className="animate-spin text-[#1D4ED8]" />
           <span>Checking online queue...</span>
         </div>
       ) : orders.length === 0 ? (
-        <div className="py-10 text-center text-stone-400 space-y-1">
-          <Truck size={24} className="mx-auto text-stone-300" />
-          <p className="font-medium text-stone-600">No pending online dispatches</p>
+        <div className="py-10 text-center text-slate-400 space-y-1">
+          <Truck size={24} className="mx-auto text-slate-300" />
+          <p className="font-semibold text-slate-600">No pending online dispatches</p>
           <p className="text-[11px]">All web &amp; platform orders are fulfilled or delivered.</p>
         </div>
       ) : (
@@ -107,12 +107,12 @@ export function PosOnlineOrdersModal() {
           {orders.map((o) => (
             <div
               key={o.id}
-              className="p-3 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-3"
+              className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-3 hover:border-[#BFDBFE] transition-colors"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold text-stone-900">{o.orderNumber}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
+                  <span className="font-mono font-bold text-[#0B1220]">{o.orderNumber}</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-slate-600">
                     {o.orderSource}
                   </span>
                   {o.hasInventoryDeficit && (
@@ -121,15 +121,15 @@ export function PosOnlineOrdersModal() {
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-stone-600 truncate mt-0.5">
+                <div className="text-[11px] text-slate-600 truncate mt-0.5">
                   {o.customerName} {o.customerPhone ? `· ${o.customerPhone}` : ''}
                 </div>
-                <div className="text-[10px] text-stone-400 font-mono">
+                <div className="text-[10px] text-slate-400 font-mono">
                   {formatQatarDateTime(o.createdAt)} · Status: {o.orderStatus}
                 </div>
               </div>
               <div className="text-right font-mono shrink-0">
-                <div className="font-bold text-stone-900">{formatQar(o.totalQar)}</div>
+                <div className="font-bold text-[#0B1220] tabular-nums">{formatQar(o.totalQar)}</div>
               </div>
             </div>
           ))}

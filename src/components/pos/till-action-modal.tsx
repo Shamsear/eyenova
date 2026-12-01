@@ -81,7 +81,7 @@ export function TillActionModal() {
       onClose={() => setTillActionModalOpen(false)}
       title={isAddFloat ? 'Add Cash Float (Till In)' : 'Cash Drop to Safe (Till Out)'}
       subtitle="Audited register drawer cash movement log"
-      icon={<Coins size={15} className="text-teal-700" />}
+      icon={<Coins size={15} className="text-[#1D4ED8]" />}
       maxWidthClass="sm:max-w-md"
       bodyClassName="p-4 space-y-3 text-xs"
       footer={
@@ -89,7 +89,7 @@ export function TillActionModal() {
           <button
             type="button"
             onClick={() => setTillActionModalOpen(false)}
-            className="min-h-[42px] px-4 rounded-xl border border-stone-300 bg-white text-stone-700 font-medium cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 font-semibold cursor-pointer"
           >
             Cancel
           </button>
@@ -97,7 +97,7 @@ export function TillActionModal() {
             type="button"
             disabled={submitting || !shift}
             onClick={handleConfirm}
-            className="flex-1 min-h-[42px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="flex-1 min-h-[42px] px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
             {submitting ? (
               <Loader2 size={14} className="animate-spin" />
@@ -135,17 +135,17 @@ export function TillActionModal() {
 
       {isAddFloat && (
         <div>
-          <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+          <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
             Cash Source
           </label>
           <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={() => setSource('COMPANY_SAFE')}
-              className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+              className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                 source === 'COMPANY_SAFE'
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-700 border-stone-200'
+                  ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                  : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               Safe Cash
@@ -154,10 +154,10 @@ export function TillActionModal() {
               <button
                 type="button"
                 onClick={() => setSource('BANK')}
-                className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                   source === 'BANK'
-                    ? 'bg-stone-900 text-white border-stone-900'
-                    : 'bg-white text-stone-700 border-stone-200'
+                    ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                    : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                 }`}
               >
                 Bank Account
@@ -166,10 +166,10 @@ export function TillActionModal() {
             <button
               type="button"
               onClick={() => setSource('CAPITAL_TOPUP')}
-              className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+              className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                 source === 'CAPITAL_TOPUP'
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-700 border-stone-200'
+                  ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                  : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               Owner Injection
@@ -179,7 +179,7 @@ export function TillActionModal() {
       )}
 
       <div>
-        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+        <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
           Amount (QAR) *
         </label>
         <input
@@ -188,12 +188,12 @@ export function TillActionModal() {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="0.00"
-          className="w-full h-11 bg-stone-50 border border-stone-300 rounded-xl px-3 text-base font-mono font-bold"
+          className="w-full h-11 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 text-base font-mono font-bold text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
         />
       </div>
 
       <div>
-        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+        <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
           Reason / Notes *
         </label>
         <input
@@ -201,7 +201,7 @@ export function TillActionModal() {
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder={isAddFloat ? 'e.g. Change bills from safe...' : 'e.g. Mid-day vault drop...'}
-          className="w-full h-10 bg-stone-50 border border-stone-200 rounded-xl px-3"
+          className="w-full h-10 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
         />
       </div>
     </ResponsiveDialog>

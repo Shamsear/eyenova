@@ -181,8 +181,8 @@ export default function PosPage() {
   });
 
   return (
-    <Shell title="POS Counter Register" subtitle="Fast Optical Checkout">
-      <div className="flex-1 min-h-0 w-full h-full flex flex-col lg:flex-row overflow-hidden relative">
+    <Shell title="POS Counter Register" subtitle="Fast Optical Checkout" lockViewport>
+      <div className="flex-1 min-h-0 w-full h-full flex flex-col lg:flex-row overflow-hidden relative bg-[#F5F7FA]">
         {/* Left / Main: Toolbar + Product Catalog */}
         <div className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
           {/* Edit-in-POS Banner */}
@@ -202,28 +202,28 @@ export default function PosPage() {
           )}
 
           {/* POS Operational Utility Bar */}
-          <div className="bg-white border-b border-stone-200 px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 text-[11px] font-medium">
+          <div className="bg-white border-b border-[#E2E8F0] px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 text-[11px] font-semibold">
             <button
               type="button"
               disabled={lines.length === 0}
               onClick={() => setQuotationModalOpen(true)}
-              className="h-7 px-2.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 disabled:opacity-40 text-stone-700 flex items-center gap-1 shrink-0 cursor-pointer"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#1D4ED8] disabled:opacity-40 text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
             >
-              <FileText size={12} className="text-teal-700" /> Quotation
+              <FileText size={12} className="text-[#1D4ED8]" /> Quotation
             </button>
 
             <button
               type="button"
               onClick={() => setExchangeModalOpen(true)}
-              className="h-7 px-2.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 flex items-center gap-1 shrink-0 cursor-pointer"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#1D4ED8] text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
             >
-              <ArrowLeftRight size={12} className="text-teal-700" /> Exchange
+              <ArrowLeftRight size={12} className="text-[#1D4ED8]" /> Exchange
             </button>
 
             <button
               type="button"
               onClick={() => setExpenseModalOpen(true)}
-              className="h-7 px-2.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 flex items-center gap-1 shrink-0 cursor-pointer"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-amber-50 hover:border-amber-200 text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
             >
               <Wallet size={12} className="text-amber-700" /> +Expense
             </button>
@@ -233,14 +233,14 @@ export default function PosPage() {
                 <button
                   type="button"
                   onClick={() => setTillActionModalOpen(true, 'ADD_FLOAT')}
-                  className="h-7 px-2.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 flex items-center gap-1 shrink-0 cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                 >
                   <ArrowDownCircle size={12} className="text-emerald-700" /> Float In
                 </button>
                 <button
                   type="button"
                   onClick={() => setTillActionModalOpen(true, 'SAFE_DROP')}
-                  className="h-7 px-2.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 flex items-center gap-1 shrink-0 cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-rose-50 hover:border-rose-200 text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                 >
                   <ArrowUpCircle size={12} className="text-rose-700" /> Safe Drop
                 </button>
@@ -250,13 +250,13 @@ export default function PosPage() {
             <button
               type="button"
               onClick={() => setOnlineOrdersModalOpen(true)}
-              className={`h-7 px-2.5 rounded-lg border flex items-center gap-1.5 shrink-0 cursor-pointer ${
+              className={`h-7 px-2.5 rounded-lg border flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
                 pendingOnlineCount > 0
                   ? 'border-amber-300 bg-amber-50 text-amber-900'
-                  : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-slate-700 hover:bg-[#EFF6FF] hover:border-[#BFDBFE]'
               }`}
             >
-              <Globe size={12} className={pendingOnlineCount > 0 ? 'text-amber-700 animate-pulse' : 'text-stone-500'} />
+              <Globe size={12} className={pendingOnlineCount > 0 ? 'text-amber-700 animate-pulse' : 'text-slate-500'} />
               <span>Online Queue</span>
               {pendingOnlineCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-amber-700 text-white text-[10px] font-mono font-bold">
@@ -271,10 +271,10 @@ export default function PosPage() {
               type="button"
               onClick={toggleTestMode}
               title="Toggle Training / Test Simulation Mode (No DB/Stock mutation)"
-              className={`h-7 px-2.5 rounded-lg border flex items-center gap-1 shrink-0 cursor-pointer font-mono ${
+              className={`h-7 px-2.5 rounded-lg border flex items-center gap-1 shrink-0 cursor-pointer font-mono transition-colors ${
                 isTestMode
-                  ? 'bg-indigo-700 text-white border-indigo-700'
-                  : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
+                  ? 'bg-[#0B1220] text-[#60A5FA] border-[#1D4ED8]'
+                  : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0] hover:bg-slate-100 hover:text-[#0B1220]'
               }`}
             >
               <FlaskConical size={12} />
@@ -287,9 +287,9 @@ export default function PosPage() {
                 window.open('/customer-display', 'eyenova_customer_display', 'width=1100,height=720')
               }
               title="Open Live Second Screen Customer Display"
-              className="h-7 px-2.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 flex items-center gap-1 shrink-0 cursor-pointer"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#1D4ED8] text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
             >
-              <Tv size={12} className="text-teal-700" /> Display
+              <Tv size={12} className="text-[#1D4ED8]" /> Display
             </button>
           </div>
 
@@ -298,13 +298,13 @@ export default function PosPage() {
 
         {/* Phone & Tablet Portrait (< lg): Persistent Docked Bottom Cart Bar */}
         <div className="lg:hidden absolute bottom-3 inset-x-3 z-20 pointer-events-none">
-          <div className="pointer-events-auto bg-stone-900 text-stone-50 rounded-2xl p-2 shadow-xl border border-stone-800 flex items-center justify-between gap-2">
+          <div className="pointer-events-auto bg-[#0B1220] text-slate-50 rounded-2xl p-2 shadow-xl border border-[#1E293B] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setCompactCartOpen(true)}
-              className="flex items-center gap-2.5 flex-1 min-w-0 text-left px-1.5 py-1 rounded-xl hover:bg-stone-800/80 transition cursor-pointer"
+              className="flex items-center gap-2.5 flex-1 min-w-0 text-left px-1.5 py-1 rounded-xl hover:bg-[#131C2E] transition cursor-pointer"
             >
-              <span className="w-9 h-9 rounded-xl bg-teal-600 text-white text-xs font-mono font-bold flex items-center justify-center tabular-nums shrink-0">
+              <span className="w-9 h-9 rounded-xl bg-[#1D4ED8] text-white text-xs font-mono font-bold flex items-center justify-center tabular-nums shrink-0">
                 {itemCount}
               </span>
               <div className="min-w-0 flex-1">
@@ -312,9 +312,9 @@ export default function PosPage() {
                   <span className="font-mono text-xs sm:text-sm font-semibold tabular-nums text-white">
                     {formatQar(grandTotal)}
                   </span>
-                  <ChevronUp size={13} className="text-stone-400 shrink-0" />
+                  <ChevronUp size={13} className="text-slate-400 shrink-0" />
                 </div>
-                <div className="text-[11px] text-stone-400 truncate">
+                <div className="text-[11px] text-slate-400 truncate">
                   {lastLine
                     ? `${lastLine.titleEn}${lines.length > 1 ? ` +${lines.length - 1} more` : ''}`
                     : 'Tap to open cart · Scan or tap product'}
@@ -326,7 +326,7 @@ export default function PosPage() {
               <button
                 type="button"
                 onClick={() => setCompactCartOpen(true)}
-                className="h-10 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+                className="h-10 px-3 rounded-xl bg-[#131C2E] hover:bg-[#1E293B] text-slate-100 border border-[#1E293B] text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
               >
                 <ShoppingCart size={14} />
                 <span className="hidden sm:inline">Cart</span>
@@ -336,7 +336,7 @@ export default function PosPage() {
                 type="button"
                 disabled={lines.length === 0}
                 onClick={() => setPaymentModalOpen(true)}
-                className="h-10 px-3.5 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                className="h-10 px-3.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
               >
                 <CreditCard size={14} />
                 <span>Pay</span>
@@ -349,7 +349,7 @@ export default function PosPage() {
         <AnimatePresence>
           {compactCartOpen && (
             <div
-              className="lg:hidden fixed inset-0 z-40 bg-stone-900/45 backdrop-blur-xs flex items-end"
+              className="lg:hidden fixed inset-0 z-40 bg-[#0B1220]/55 backdrop-blur-xs flex items-end"
               onClick={() => setCompactCartOpen(false)}
             >
               <motion.div
@@ -358,10 +358,10 @@ export default function PosPage() {
                 exit={{ y: '100%' }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full h-[86dvh] sm:h-[68dvh] bg-white rounded-t-2xl border-t border-stone-200 shadow-2xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
+                className="w-full h-[86dvh] sm:h-[68dvh] bg-white rounded-t-2xl border-t border-[#E2E8F0] shadow-2xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
               >
-                <div className="flex justify-center pt-2 pb-1 bg-stone-50 shrink-0">
-                  <span className="w-9 h-1 rounded-full bg-stone-300" aria-hidden="true" />
+                <div className="flex justify-center pt-2 pb-1 bg-[#F8FAFC] shrink-0">
+                  <span className="w-9 h-1 rounded-full bg-slate-300" aria-hidden="true" />
                 </div>
                 <CartTable onCloseSheet={() => setCompactCartOpen(false)} />
               </motion.div>

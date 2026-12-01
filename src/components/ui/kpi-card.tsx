@@ -12,13 +12,13 @@ export interface KpiCardProps {
   className?: string;
 }
 
-const toneTopRuleMap: Record<NonNullable<KpiCardProps['tone']>, string> = {
-  default: 'border-t-[#CBD5E1]',
-  cobalt: 'border-t-[#1D4ED8]',
-  teal: 'border-t-[#1D4ED8]',
-  emerald: 'border-t-[#059669]',
-  amber: 'border-t-[#D97706]',
-  rose: 'border-t-[#DC2626]',
+const toneBorderMap: Record<NonNullable<KpiCardProps['tone']>, string> = {
+  default: 'border-[#E2E8F0]',
+  cobalt: 'border-[#BFDBFE]',
+  teal: 'border-[#BFDBFE]',
+  emerald: 'border-emerald-200',
+  amber: 'border-amber-200',
+  rose: 'border-rose-200',
 };
 
 const toneValueMap: Record<NonNullable<KpiCardProps['tone']>, string> = {
@@ -50,8 +50,8 @@ export function KpiCard({
   return (
     <div
       className={cn(
-        'bg-white px-3.5 py-3 rounded-xl border border-[#E2E8F0] border-t-2 flex flex-col justify-between min-w-0 shadow-[0_1px_2px_rgba(11,18,32,0.03)]',
-        toneTopRuleMap[tone],
+        'bg-white px-3.5 py-3 rounded-xl border flex flex-col justify-between min-w-0 shadow-[0_1px_2px_rgba(11,18,32,0.03)]',
+        toneBorderMap[tone],
         className
       )}
     >

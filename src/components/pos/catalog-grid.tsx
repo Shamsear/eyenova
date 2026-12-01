@@ -200,13 +200,13 @@ export function CatalogGrid() {
   const hasActiveFilters = selectedCategory !== 'ALL' || selectedBrand !== 'ALL';
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full bg-stone-50 lg:border-r border-stone-200 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-[#F5F7FA] lg:border-r border-[#E2E8F0] overflow-hidden">
       {/* Top Search & Filter Bar */}
-      <div className="shrink-0 p-2.5 bg-white border-b border-stone-200 space-y-2">
+      <div className="shrink-0 p-2.5 bg-white border-b border-[#E2E8F0] space-y-2">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               size={14}
             />
             <input
@@ -219,7 +219,7 @@ export function CatalogGrid() {
                 setCurrentPage(1);
               }}
               placeholder="Search Barcode, SKU, Title, or Power (-1.50, Plano) · F1"
-              className="w-full h-10 sm:h-9 pl-8 pr-8 bg-stone-50 border border-stone-200 rounded-lg text-[16px] sm:text-xs font-normal focus:bg-white focus:outline-hidden focus:border-teal-700 transition placeholder:text-stone-400 text-stone-900"
+              className="w-full h-10 sm:h-9 pl-8 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[16px] sm:text-xs font-normal focus:bg-white focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition placeholder:text-slate-400 text-[#0B1220]"
             />
             {searchQuery && (
               <button
@@ -229,7 +229,7 @@ export function CatalogGrid() {
                   setCurrentPage(1);
                 }}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-stone-400 hover:text-stone-700 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X size={13} />
               </button>
@@ -241,15 +241,15 @@ export function CatalogGrid() {
             type="button"
             onClick={() => setMobileFiltersOpen((v) => !v)}
             aria-expanded={mobileFiltersOpen}
-            className={`sm:hidden h-10 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+            className={`sm:hidden h-10 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
               hasActiveFilters || mobileFiltersOpen
-                ? 'bg-teal-50 border-teal-300 text-teal-800'
-                : 'bg-white border-stone-200 text-stone-700'
+                ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
+                : 'bg-white border-[#E2E8F0] text-slate-700'
             }`}
           >
             <SlidersHorizontal size={14} />
             <span>Filter</span>
-            {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-teal-600" />}
+            {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]" />}
           </button>
         </div>
 
@@ -268,14 +268,14 @@ export function CatalogGrid() {
                   }}
                   className={`min-h-[32px] sm:min-h-[28px] px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
                     isSelected
-                      ? 'bg-stone-900 text-white font-medium'
-                      : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200/80'
+                      ? 'bg-[#0B1220] text-white font-semibold'
+                      : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
                   }`}
                 >
                   <span>{cat.label}</span>
                   <span
                     className={`text-[10px] tabular-nums ${
-                      isSelected ? 'text-stone-300' : 'text-stone-400'
+                      isSelected ? 'text-slate-300' : 'text-slate-400'
                     }`}
                   >
                     (<AnimatedCount value={cat.count} />)
@@ -286,8 +286,8 @@ export function CatalogGrid() {
           </div>
 
           {availableBrands.length > 2 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs min-w-0 pt-1 border-t border-stone-100">
-              <span className="text-[10px] font-mono text-stone-400 uppercase tracking-wider shrink-0 mr-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs min-w-0 pt-1 border-t border-slate-100">
+              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider shrink-0 mr-0.5">
                 Brand:
               </span>
               {availableBrands.map((b) => {
@@ -302,14 +302,14 @@ export function CatalogGrid() {
                     }}
                     className={`min-h-[28px] sm:min-h-[24px] px-2 py-0.5 rounded-md text-[10px] whitespace-nowrap transition cursor-pointer shrink-0 flex items-center gap-1 ${
                       isSelected
-                        ? 'bg-teal-700 text-white font-medium'
-                        : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
+                        ? 'bg-[#1D4ED8] text-white font-semibold'
+                        : 'bg-white text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] border border-[#E2E8F0]'
                     }`}
                   >
                     <span>{b.label}</span>
                     <span
                       className={`text-[9px] tabular-nums ${
-                        isSelected ? 'text-teal-100' : 'text-stone-400'
+                        isSelected ? 'text-blue-100' : 'text-slate-400'
                       }`}
                     >
                       (<AnimatedCount value={b.count} />)
@@ -327,12 +327,12 @@ export function CatalogGrid() {
         {loading && allProducts.length === 0 ? (
           <CardGridSkeleton count={12} />
         ) : totalItems === 0 ? (
-          <div className="h-52 flex flex-col items-center justify-center text-stone-400 gap-2 text-center px-4">
-            <Filter size={24} className="text-stone-300" />
-            <span className="text-xs font-semibold text-stone-700">
+          <div className="h-52 flex flex-col items-center justify-center text-slate-400 gap-2 text-center px-4">
+            <Filter size={24} className="text-slate-300" />
+            <span className="text-xs font-semibold text-slate-700">
               No matching optical products found.
             </span>
-            <span className="text-[11px] text-stone-500">
+            <span className="text-[11px] text-slate-500">
               Try adjusting your brand, search terms, or category filter.
             </span>
             {(hasActiveFilters || searchQuery) && (
@@ -344,7 +344,7 @@ export function CatalogGrid() {
                   setSelectedBrand('ALL');
                   setCurrentPage(1);
                 }}
-                className="mt-1 h-9 px-3 rounded-lg border border-stone-200 bg-white text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                className="mt-1 h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 hover:bg-[#F8FAFC] cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -378,7 +378,7 @@ export function CatalogGrid() {
                   aria-label={product.titleEn}
                   whileHover={{ y: -1 }}
                   transition={{ duration: 0.15 }}
-                  className="bg-white border border-stone-200 hover:border-teal-700/60 rounded-xl p-2 text-left transition-colors flex flex-col justify-between group min-h-[156px]"
+                  className="bg-white border border-[#E2E8F0] hover:border-[#1D4ED8]/60 hover:shadow-xs rounded-xl p-2 text-left transition-all flex flex-col justify-between group min-h-[156px]"
                 >
                   {/* Primary Product Tap Zone (no nested buttons inside!) */}
                   <button
@@ -387,7 +387,7 @@ export function CatalogGrid() {
                     className="w-full text-left flex-1 flex flex-col cursor-pointer focus:outline-hidden"
                   >
                     {/* Top Image Frame */}
-                    <div className="relative w-full h-14 bg-stone-50 rounded-lg overflow-hidden flex items-center justify-center border border-stone-100 shrink-0">
+                    <div className="relative w-full h-14 bg-[#F8FAFC] rounded-lg overflow-hidden flex items-center justify-center border border-slate-100 shrink-0">
                       {product.imageUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -399,12 +399,12 @@ export function CatalogGrid() {
                           }}
                         />
                       ) : (
-                        <span className="text-xs font-medium text-stone-400 font-mono tracking-wider">
+                        <span className="text-xs font-semibold text-slate-400 font-mono tracking-wider">
                           {initials}
                         </span>
                       )}
 
-                      <div className="absolute top-1 right-1 flex items-center gap-1 bg-white/95 px-1.5 py-0.5 rounded-md border border-stone-200/80">
+                      <div className="absolute top-1 right-1 flex items-center gap-1 bg-white/95 px-1.5 py-0.5 rounded-md border border-[#E2E8F0]">
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                             isOutStock
@@ -416,17 +416,17 @@ export function CatalogGrid() {
                         />
                         <AnimatedCount
                           value={product.stockQuantity}
-                          className="text-[9px] font-mono text-stone-700 tabular-nums"
+                          className="text-[9px] font-mono font-semibold text-slate-700 tabular-nums"
                         />
                       </div>
                     </div>
 
                     <div className="mt-1.5 min-w-0 w-full">
-                      <span className="text-[9px] text-stone-400 font-mono uppercase tracking-wider block truncate">
+                      <span className="text-[9px] text-slate-400 font-mono uppercase tracking-wider block truncate">
                         {product.brandName || 'EyeNova'}
                       </span>
                       <span
-                        className="font-medium text-xs text-stone-900 line-clamp-2 leading-snug block"
+                        className="font-semibold text-xs text-[#0B1220] line-clamp-2 leading-snug block"
                         title={product.titleEn}
                       >
                         {product.titleEn}
@@ -451,8 +451,8 @@ export function CatalogGrid() {
                             title={`Click to add ${pwr} (${qty} in stock)`}
                             className={`inline-flex items-center px-1.5 py-1 sm:py-0.5 text-[10px] font-mono rounded-md transition cursor-pointer ${
                               isSearchMatch
-                                ? 'bg-teal-50 text-teal-900 border border-teal-400 font-semibold'
-                                : 'bg-stone-100 text-stone-700 hover:bg-teal-700 hover:text-white border border-stone-200/80'
+                                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#1D4ED8] font-bold'
+                                : 'bg-[#F8FAFC] text-slate-700 hover:bg-[#1D4ED8] hover:text-white border border-[#E2E8F0]'
                             }`}
                           >
                             <span>{pwr}</span>
@@ -464,7 +464,7 @@ export function CatalogGrid() {
                         <button
                           type="button"
                           onClick={() => setPowerPickerProduct(product)}
-                          className="inline-flex items-center px-1.5 py-1 sm:py-0.5 text-[10px] font-mono rounded-md bg-stone-50 hover:bg-stone-200 text-stone-600 border border-stone-200 cursor-pointer"
+                          className="inline-flex items-center px-1.5 py-1 sm:py-0.5 text-[10px] font-mono rounded-md bg-[#F8FAFC] hover:bg-slate-200 text-slate-600 border border-[#E2E8F0] cursor-pointer"
                           title="View all in-stock powers"
                         >
                           +{pwrEntries.length - 3}
@@ -477,13 +477,13 @@ export function CatalogGrid() {
                   <button
                     type="button"
                     onClick={() => handleProductClick(product)}
-                    className="mt-1.5 pt-1.5 border-t border-stone-100 w-full flex items-center justify-between cursor-pointer"
+                    className="mt-1.5 pt-1.5 border-t border-slate-100 w-full flex items-center justify-between cursor-pointer"
                   >
                     <AnimatedQar
                       value={price}
-                      className="font-semibold text-xs text-stone-900 font-mono tabular-nums"
+                      className="font-bold text-xs text-[#0B1220] font-mono tabular-nums"
                     />
-                    <span className="w-7 h-7 sm:w-6 sm:h-6 rounded-md bg-stone-100 group-hover:bg-teal-700 group-hover:text-white text-stone-700 flex items-center justify-center transition">
+                    <span className="w-7 h-7 sm:w-6 sm:h-6 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] group-hover:bg-[#1D4ED8] group-hover:border-[#1D4ED8] group-hover:text-white text-slate-700 flex items-center justify-center transition">
                       <Plus size={13} />
                     </span>
                   </button>
@@ -528,7 +528,7 @@ export function CatalogGrid() {
                   handlePowerChipClick(powerPickerProduct, pwr);
                   setPowerPickerProduct(null);
                 }}
-                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-teal-700 hover:text-white hover:border-teal-700 text-stone-900 font-mono text-xs flex flex-col items-center justify-center gap-0.5 transition cursor-pointer"
+                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#1D4ED8] hover:text-white hover:border-[#1D4ED8] text-[#0B1220] font-mono text-xs flex flex-col items-center justify-center gap-0.5 transition cursor-pointer"
               >
                 <span className="font-semibold">{pwr}</span>
                 <span className="text-[10px] opacity-75 font-sans">{qty} left</span>

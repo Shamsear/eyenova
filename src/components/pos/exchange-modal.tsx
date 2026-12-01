@@ -159,7 +159,7 @@ export function ExchangeModal() {
       disableDismiss={submitting}
       title="Optical Power Exchange"
       subtitle="Unopened sealed box swap with zero cash impact & batch rebalance"
-      icon={<ArrowLeftRight size={15} className="text-teal-700" />}
+      icon={<ArrowLeftRight size={15} className="text-[#1D4ED8]" />}
       maxWidthClass="sm:max-w-xl"
       bodyClassName="p-4 space-y-3.5 text-xs"
       footer={
@@ -167,7 +167,7 @@ export function ExchangeModal() {
           <button
             type="button"
             onClick={handleClose}
-            className="w-full min-h-[42px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs cursor-pointer"
+            className="w-full min-h-[42px] rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs cursor-pointer"
           >
             Done
           </button>
@@ -177,7 +177,7 @@ export function ExchangeModal() {
               type="button"
               onClick={handleClose}
               disabled={submitting}
-              className="min-h-[42px] px-4 rounded-xl border border-stone-300 bg-white text-stone-700 text-xs font-medium cursor-pointer"
+              className="min-h-[42px] px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
@@ -185,7 +185,7 @@ export function ExchangeModal() {
               type="button"
               onClick={handleConfirmExchange}
               disabled={submitting || !selectedProduct}
-              className="flex-1 min-h-[42px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+              className="flex-1 min-h-[42px] px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
             >
               {submitting ? (
                 <>
@@ -217,7 +217,7 @@ export function ExchangeModal() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 font-mono text-[11px] space-y-1.5">
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[11px] space-y-1.5 text-[#0B1220]">
             <div>Slip Number: <strong>{completedSlip.exchangeId}</strong></div>
             <div>Product: <strong>{completedSlip.productTitle}</strong> ({completedSlip.quantity}x)</div>
             <div>Returned to Stock: <strong>{completedSlip.returnedPower}</strong></div>
@@ -238,7 +238,7 @@ export function ExchangeModal() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
                 Original Invoice / Order # (Optional)
               </label>
               <input
@@ -246,11 +246,11 @@ export function ExchangeModal() {
                 value={originalRef}
                 onChange={(e) => setOriginalRef(e.target.value)}
                 placeholder="e.g. EN-2026-00142 or INV-2026-00142"
-                className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 font-mono"
+                className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
                 Exchange Qty *
               </label>
               <input
@@ -258,20 +258,20 @@ export function ExchangeModal() {
                 min={1}
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 text-center font-mono font-bold"
+                className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-center font-mono font-bold text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
           </div>
 
-          <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl space-y-2">
+          <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
             <div className="relative">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Search lens product by title or SKU..."
-                className="w-full h-8 pl-8 pr-3 bg-white border border-stone-200 rounded-lg text-xs"
+                className="w-full h-8 pl-8 pr-3 bg-white border border-[#E2E8F0] rounded-lg text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
             <SearchableSelect
@@ -296,16 +296,16 @@ export function ExchangeModal() {
                 Returned Box (Into Stock)
               </span>
               <div>
-                <label className="block text-[10px] text-stone-600 mb-0.5">SPH Power</label>
+                <label className="block text-[10px] text-slate-600 mb-0.5">SPH Power</label>
                 <SearchableSelect options={powerOptions} value={retPower} onChange={setRetPower} />
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
-                  <label className="block text-[10px] text-stone-600 mb-0.5">CYL</label>
+                  <label className="block text-[10px] text-slate-600 mb-0.5">CYL</label>
                   <SearchableSelect options={cylOptions} value={retCyl} onChange={setRetCyl} />
                 </div>
                 <div>
-                  <label className="block text-[10px] text-stone-600 mb-0.5">Axis</label>
+                  <label className="block text-[10px] text-slate-600 mb-0.5">Axis</label>
                   <SearchableSelect options={axisOptions} value={retAxis} onChange={setRetAxis} />
                 </div>
               </div>
@@ -317,16 +317,16 @@ export function ExchangeModal() {
                 Replacement Box (Issue)
               </span>
               <div>
-                <label className="block text-[10px] text-stone-600 mb-0.5">SPH Power</label>
+                <label className="block text-[10px] text-slate-600 mb-0.5">SPH Power</label>
                 <SearchableSelect options={powerOptions} value={repPower} onChange={setRepPower} />
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
-                  <label className="block text-[10px] text-stone-600 mb-0.5">CYL</label>
+                  <label className="block text-[10px] text-slate-600 mb-0.5">CYL</label>
                   <SearchableSelect options={cylOptions} value={repCyl} onChange={setRepCyl} />
                 </div>
                 <div>
-                  <label className="block text-[10px] text-stone-600 mb-0.5">Axis</label>
+                  <label className="block text-[10px] text-slate-600 mb-0.5">Axis</label>
                   <SearchableSelect options={axisOptions} value={repAxis} onChange={setRepAxis} />
                 </div>
               </div>
@@ -334,14 +334,14 @@ export function ExchangeModal() {
           </div>
 
           <div>
-            <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+            <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
               Exchange Notes / Sealed Box Verification
             </label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full h-9 bg-stone-50 border border-stone-200 rounded-lg px-2.5 text-xs"
+              className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
             />
           </div>
         </>

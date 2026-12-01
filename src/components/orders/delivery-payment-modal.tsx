@@ -86,7 +86,7 @@ export function DeliveryPaymentModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="min-h-[42px] px-4 rounded-xl border border-stone-300 bg-white text-stone-700 font-medium cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-slate-700 font-semibold cursor-pointer"
           >
             Cancel
           </button>

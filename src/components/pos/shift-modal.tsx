@@ -344,7 +344,7 @@ export function ShiftModal() {
       icon={
         <span
           className={`w-2.5 h-2.5 rounded-full block ${
-            activeShift ? 'bg-teal-600 animate-pulse' : 'bg-stone-400'
+            activeShift ? 'bg-[#1D4ED8] animate-pulse' : 'bg-slate-400'
           }`}
         />
       }
@@ -355,7 +355,7 @@ export function ShiftModal() {
           disabled={loading}
           title="Refresh shift data"
           aria-label="Refresh shift data"
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#0B1220] hover:bg-slate-100 transition cursor-pointer"
         >
           <RotateCw size={14} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -368,7 +368,7 @@ export function ShiftModal() {
             type="button"
             onClick={() => setShiftModalOpen(false)}
             disabled={submitting}
-            className="min-h-[44px] px-4 rounded-xl border border-stone-300 bg-white text-xs font-medium text-stone-700 hover:bg-stone-100 transition cursor-pointer"
+            className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 hover:bg-[#F8FAFC] transition cursor-pointer"
           >
             Cancel
           </button>
@@ -378,11 +378,11 @@ export function ShiftModal() {
               type="button"
               onClick={handleCloseShift}
               disabled={submitting}
-              className="flex-1 min-h-[44px] px-4 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shadow-xs"
+              className="flex-1 min-h-[44px] px-4 bg-[#0B1220] hover:bg-[#1E293B] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shadow-xs"
             >
               {submitting ? (
                 <>
-                  <Loader2 size={14} className="animate-spin text-stone-400" />
+                  <Loader2 size={14} className="animate-spin text-slate-400" />
                   <span>Closing Shift...</span>
                 </>
               ) : (
@@ -397,11 +397,11 @@ export function ShiftModal() {
               type="button"
               onClick={handleOpenShift}
               disabled={submitting}
-              className="flex-1 min-h-[44px] px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shadow-xs"
+              className="flex-1 min-h-[44px] px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shadow-xs"
             >
               {submitting ? (
                 <>
-                  <Loader2 size={14} className="animate-spin text-teal-100" />
+                  <Loader2 size={14} className="animate-spin text-blue-100" />
                   <span>Starting Register...</span>
                 </>
               ) : (
@@ -423,13 +423,13 @@ export function ShiftModal() {
       )}
 
       {/* Safe / Bank Context Strip */}
-      <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-[11px] font-mono">
-        <span className="text-stone-600">
+      <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-mono">
+        <span className="text-slate-600">
           Company Safe: <strong className="text-emerald-700">{formatQar(safeCashQar)}</strong>
         </span>
-        <span className="text-stone-600">
+        <span className="text-slate-600">
           Corporate Bank:{' '}
-          <strong className="text-blue-700">
+          <strong className="text-[#1D4ED8]">
             {viewBank && bankBalanceQar !== null ? formatQar(bankBalanceQar) : '•••••• QAR'}
           </strong>
         </span>
@@ -437,48 +437,48 @@ export function ShiftModal() {
 
       {activeShift ? (
         <div className="space-y-3.5">
-          <div className="bg-stone-50 border border-stone-200 p-3 rounded-xl flex items-center justify-between">
+          <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-3 rounded-xl flex items-center justify-between">
             <div>
-              <span className="text-[10px] text-stone-400 font-mono uppercase block">Status</span>
-              <span className="font-semibold text-teal-700 font-mono flex items-center gap-1.5 text-xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-teal-600" />
+              <span className="text-[10px] text-slate-400 font-mono uppercase block">Status</span>
+              <span className="font-bold text-[#1D4ED8] font-mono flex items-center gap-1.5 text-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]" />
                 OPEN &amp; RECORDING
               </span>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-stone-400 font-mono uppercase block">Operator</span>
-              <span className="font-semibold text-stone-900">
+              <span className="text-[10px] text-slate-400 font-mono uppercase block">Operator</span>
+              <span className="font-semibold text-[#0B1220]">
                 {activeShift.cashierName || user?.fullName}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono">
-            <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Opening Float</span>
-              <AnimatedQar value={openFloatNum} className="font-semibold text-xs text-stone-800" />
+            <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
+              <span className="text-[10px] text-slate-400 uppercase block">Opening Float</span>
+              <AnimatedQar value={openFloatNum} className="font-semibold text-xs text-[#0B1220]" />
             </div>
-            <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Cash + Split Cash</span>
-              <AnimatedQar value={cashSalesNum + splitCashNum} className="font-semibold text-xs text-stone-800" />
+            <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
+              <span className="text-[10px] text-slate-400 uppercase block">Cash + Split Cash</span>
+              <AnimatedQar value={cashSalesNum + splitCashNum} className="font-semibold text-xs text-[#0B1220]" />
             </div>
-            <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Card / Credit</span>
-              <AnimatedQar value={cardSalesNum + otherSalesNum} className="font-semibold text-xs text-stone-800" />
+            <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
+              <span className="text-[10px] text-slate-400 uppercase block">Card / Credit</span>
+              <AnimatedQar value={cardSalesNum + otherSalesNum} className="font-semibold text-xs text-[#0B1220]" />
             </div>
-            <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Mid-Shift Cash-In</span>
+            <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
+              <span className="text-[10px] text-slate-400 uppercase block">Mid-Shift Cash-In</span>
               <AnimatedQar value={cashInNum} prefix="+" className="font-semibold text-xs text-emerald-700" />
             </div>
-            <div className="p-2.5 bg-white border border-stone-200 rounded-xl">
-              <span className="text-[10px] text-stone-400 uppercase block">Petty Out / Drops</span>
+            <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
+              <span className="text-[10px] text-slate-400 uppercase block">Petty Out / Drops</span>
               <AnimatedQar value={pettyCashNum} prefix="-" className="font-semibold text-xs text-rose-700" />
             </div>
-            <div className="p-2.5 bg-teal-50 border border-teal-200 rounded-xl">
-              <span className="text-[10px] text-teal-800 uppercase block font-semibold">
+            <div className="p-2.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl">
+              <span className="text-[10px] text-[#1E40AF] uppercase block font-bold">
                 Expected Cash
               </span>
-              <AnimatedQar value={expectedCash} className="font-bold text-xs text-teal-950" />
+              <AnimatedQar value={expectedCash} className="font-bold text-xs text-[#0B1220]" />
             </div>
           </div>
 
@@ -487,10 +487,10 @@ export function ShiftModal() {
             <button
               type="button"
               onClick={() => setActivePanel('CLOSE')}
-              className={`flex-1 h-8 rounded-lg text-[11px] font-medium border cursor-pointer transition ${
+              className={`flex-1 h-8 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
                 activePanel === 'CLOSE'
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                  ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                  : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               Close &amp; Z-Report
@@ -498,10 +498,10 @@ export function ShiftModal() {
             <button
               type="button"
               onClick={() => setActivePanel('CASH_IN')}
-              className={`flex-1 h-8 rounded-lg text-[11px] font-medium border cursor-pointer transition flex items-center justify-center gap-1 ${
+              className={`flex-1 h-8 rounded-lg text-[11px] font-semibold border cursor-pointer transition flex items-center justify-center gap-1 ${
                 activePanel === 'CASH_IN'
                   ? 'bg-emerald-700 text-white border-emerald-700'
-                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                  : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               <ArrowDownCircle size={12} /> Cash-In / Float
@@ -509,10 +509,10 @@ export function ShiftModal() {
             <button
               type="button"
               onClick={() => setActivePanel('PETTY_CASH')}
-              className={`flex-1 h-8 rounded-lg text-[11px] font-medium border cursor-pointer transition flex items-center justify-center gap-1 ${
+              className={`flex-1 h-8 rounded-lg text-[11px] font-semibold border cursor-pointer transition flex items-center justify-center gap-1 ${
                 activePanel === 'PETTY_CASH'
                   ? 'bg-amber-700 text-white border-amber-700'
-                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                  : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
             >
               <ArrowUpCircle size={12} /> Petty / Drop
@@ -533,10 +533,10 @@ export function ShiftModal() {
                     key={val}
                     type="button"
                     onClick={() => setCashInSrc(val as 'COMPANY_SAFE' | 'BANK' | 'CAPITAL_TOPUP')}
-                    className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                    className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                       cashInSrc === val
                         ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-white text-stone-700 border-stone-200'
+                        : 'bg-white text-slate-700 border-[#E2E8F0]'
                     }`}
                   >
                     {lbl}
@@ -550,21 +550,21 @@ export function ShiftModal() {
                   value={cashInAmt}
                   onChange={(e) => setCashInAmt(e.target.value)}
                   placeholder="Amount (QAR)"
-                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 font-mono text-xs"
+                  className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-xs text-[#0B1220] focus:outline-none focus:border-emerald-700"
                 />
                 <input
                   type="text"
                   value={cashInReason}
                   onChange={(e) => setCashInReason(e.target.value)}
                   placeholder="Reason (e.g. Change bills)"
-                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 text-xs"
+                  className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-xs text-[#0B1220] focus:outline-none focus:border-emerald-700"
                 />
               </div>
               <button
                 type="button"
                 disabled={submitting}
                 onClick={handleCashIn}
-                className="w-full h-9 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs cursor-pointer"
+                className="w-full h-9 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer"
               >
                 Confirm Drawer Cash-In
               </button>
@@ -577,10 +577,10 @@ export function ShiftModal() {
                 <button
                   type="button"
                   onClick={() => setPettyType('PETTY_CASH')}
-                  className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                  className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                     pettyType === 'PETTY_CASH'
                       ? 'bg-amber-700 text-white border-amber-700'
-                      : 'bg-white text-stone-700 border-stone-200'
+                      : 'bg-white text-slate-700 border-[#E2E8F0]'
                   }`}
                 >
                   Petty Expense (Till)
@@ -588,10 +588,10 @@ export function ShiftModal() {
                 <button
                   type="button"
                   onClick={() => setPettyType('SAFE_DROP')}
-                  className={`h-8 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                  className={`h-8 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                     pettyType === 'SAFE_DROP'
                       ? 'bg-amber-700 text-white border-amber-700'
-                      : 'bg-white text-stone-700 border-stone-200'
+                      : 'bg-white text-slate-700 border-[#E2E8F0]'
                   }`}
                 >
                   Safe Drop to Vault
@@ -604,21 +604,21 @@ export function ShiftModal() {
                   value={pettyAmt}
                   onChange={(e) => setPettyAmt(e.target.value)}
                   placeholder="Amount (QAR)"
-                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 font-mono text-xs"
+                  className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-xs text-[#0B1220] focus:outline-none focus:border-amber-700"
                 />
                 <input
                   type="text"
                   value={pettyReason}
                   onChange={(e) => setPettyReason(e.target.value)}
                   placeholder="Reason / Description *"
-                  className="h-9 bg-white border border-stone-300 rounded-lg px-2.5 text-xs"
+                  className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-xs text-[#0B1220] focus:outline-none focus:border-amber-700"
                 />
               </div>
               <button
                 type="button"
                 disabled={submitting}
                 onClick={handlePettyOrDrop}
-                className="w-full h-9 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs cursor-pointer"
+                className="w-full h-9 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs cursor-pointer"
               >
                 {pettyType === 'SAFE_DROP' ? 'Confirm Safe Drop' : 'Record Drawer Expense'}
               </button>
@@ -626,18 +626,18 @@ export function ShiftModal() {
           )}
 
           {activePanel === 'CLOSE' && (
-            <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl space-y-3">
+            <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-stone-900 text-xs">
+                <span className="font-bold text-[#0B1220] text-xs">
                   Close Shift Reconciliation
                 </span>
-                <span className="text-[10px] text-stone-500 font-mono">
+                <span className="text-[10px] text-slate-500 font-mono">
                   Count physical bills in drawer
                 </span>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Counted Cash in Drawer (QAR) <span className="text-rose-600">*</span>
                 </label>
                 <input
@@ -646,18 +646,18 @@ export function ShiftModal() {
                   value={countedCash}
                   onChange={(e) => setCountedCash(e.target.value)}
                   placeholder="0.00"
-                  className="w-full h-11 text-[16px] font-mono font-semibold text-stone-900 bg-white border border-stone-300 rounded-xl px-3 focus:outline-hidden focus:border-teal-700"
+                  className="w-full h-11 text-[16px] font-mono font-bold text-[#0B1220] bg-white border border-[#E2E8F0] rounded-xl px-3 focus:outline-hidden focus:border-[#1D4ED8]"
                 />
               </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-stone-200 text-xs font-mono">
-                <span className="text-stone-600">Reconciliation Variance:</span>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-mono">
+                <span className="text-slate-600">Reconciliation Variance:</span>
                 <span
                   className={`font-bold ${
                     variance === 0
                       ? 'text-emerald-700'
                       : variance > 0
-                      ? 'text-teal-700'
+                      ? 'text-[#1D4ED8]'
                       : 'text-rose-700'
                   }`}
                 >
@@ -670,7 +670,7 @@ export function ShiftModal() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Closing Notes
                 </label>
                 <input
@@ -678,7 +678,7 @@ export function ShiftModal() {
                   value={closeNotes}
                   onChange={(e) => setCloseNotes(e.target.value)}
                   placeholder="e.g. Evening shift handoff..."
-                  className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-white border border-stone-200 rounded-xl px-3 focus:outline-hidden focus:border-teal-700"
+                  className="w-full h-10 text-[16px] sm:text-xs text-[#0B1220] bg-white border border-[#E2E8F0] rounded-xl px-3 focus:outline-hidden focus:border-[#1D4ED8]"
                 />
               </div>
             </div>
@@ -686,25 +686,25 @@ export function ShiftModal() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs space-y-1">
-            <span className="font-semibold text-stone-900 block">Open Cash Drawer</span>
-            <p className="text-stone-500 text-[11px]">
+          <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs space-y-1">
+            <span className="font-bold text-[#0B1220] block">Open Cash Drawer</span>
+            <p className="text-slate-500 text-[11px]">
               Declare the physical cash float and its funding source to track drawer balance and Z-Report closeout.
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Float Funding Source
             </label>
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
                 onClick={() => setFloatSource('COMPANY_SAFE')}
-                className={`h-9 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                className={`h-9 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                   floatSource === 'COMPANY_SAFE'
-                    ? 'bg-stone-900 text-white border-stone-900'
-                    : 'bg-white text-stone-700 border-stone-200'
+                    ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                    : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                 }`}
               >
                 Company Safe
@@ -713,10 +713,10 @@ export function ShiftModal() {
                 <button
                   type="button"
                   onClick={() => setFloatSource('BANK')}
-                  className={`h-9 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                  className={`h-9 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                     floatSource === 'BANK'
-                      ? 'bg-stone-900 text-white border-stone-900'
-                      : 'bg-white text-stone-700 border-stone-200'
+                      ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                      : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                   }`}
                 >
                   Corporate Bank
@@ -725,10 +725,10 @@ export function ShiftModal() {
               <button
                 type="button"
                 onClick={() => setFloatSource('CAPITAL_TOPUP')}
-                className={`h-9 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                className={`h-9 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                   floatSource === 'CAPITAL_TOPUP'
-                    ? 'bg-stone-900 text-white border-stone-900'
-                    : 'bg-white text-stone-700 border-stone-200'
+                    ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                    : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
                 }`}
               >
                 Owner Injection
@@ -737,7 +737,7 @@ export function ShiftModal() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Opening Float (QAR) <span className="text-rose-600">*</span>
             </label>
             <input
@@ -746,7 +746,7 @@ export function ShiftModal() {
               value={openingFloat}
               onChange={(e) => setOpeningFloat(e.target.value)}
               placeholder="500.00"
-              className="w-full h-11 text-[16px] font-mono font-semibold text-stone-900 bg-stone-50 border border-stone-300 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+              className="w-full h-11 text-[16px] font-mono font-bold text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
             />
           </div>
 
@@ -758,8 +758,8 @@ export function ShiftModal() {
                 onClick={() => setOpeningFloat(chip.toString())}
                 className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
                   openingFloat === chip.toString()
-                    ? 'bg-teal-700 text-white font-semibold'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                    ? 'bg-[#1D4ED8] text-white font-bold'
+                    : 'bg-[#F8FAFC] border border-[#E2E8F0] hover:bg-slate-200 text-slate-700'
                 }`}
               >
                 {chip} QAR
@@ -768,7 +768,7 @@ export function ShiftModal() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Notes (Optional)
             </label>
             <input
@@ -776,7 +776,7 @@ export function ShiftModal() {
               value={openNotes}
               onChange={(e) => setOpenNotes(e.target.value)}
               placeholder="e.g. Standard morning float from safe..."
-              className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-stone-50 border border-stone-200 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+              className="w-full h-10 text-[16px] sm:text-xs text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
             />
           </div>
         </div>

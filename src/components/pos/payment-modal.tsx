@@ -318,7 +318,7 @@ function PaymentModalBody({
       subtitle={
         <span className="flex items-center gap-1">
           <span>{isAggregatorPayment ? 'Receivable Total:' : 'Total Due:'}</span>
-          <AnimatedQar value={grandTotal} className="text-stone-900 font-semibold" />
+          <AnimatedQar value={grandTotal} className="text-[#0B1220] font-semibold" />
         </span>
       }
       maxWidthClass="sm:max-w-lg"
@@ -328,7 +328,7 @@ function PaymentModalBody({
             type="button"
             onClick={() => setPaymentModalOpen(false)}
             disabled={submitting}
-            className="min-h-[44px] px-4 rounded-xl border border-stone-300 bg-white text-xs font-medium text-stone-700 hover:bg-stone-100 transition cursor-pointer"
+            className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 hover:bg-[#F8FAFC] transition cursor-pointer"
           >
             Cancel
           </button>
@@ -337,16 +337,16 @@ function PaymentModalBody({
             type="button"
             onClick={handleCheckout}
             disabled={isDisabled}
-            className="flex-1 min-h-[44px] px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+            className="flex-1 min-h-[44px] px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs"
           >
             {submitting ? (
               <>
-                <Loader2 size={14} className="animate-spin text-teal-100" />
+                <Loader2 size={14} className="animate-spin text-blue-100" />
                 <span>Processing Payment...</span>
               </>
             ) : isAggregatorPayment ? (
               <>
-                <Truck size={14} className="text-teal-100" />
+                <Truck size={14} className="text-blue-100" />
                 <span>Confirm Bill to {paymentMethod} (F12)</span>
               </>
             ) : (
@@ -370,16 +370,16 @@ function PaymentModalBody({
       )}
 
       {/* Payment Method Selector Tabs (2x2 on Phone, 4-col on sm+) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 bg-stone-50 p-2 border-b border-stone-200 gap-1.5 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-4 bg-[#F8FAFC] p-2 border-b border-[#E2E8F0] gap-1.5 text-xs">
         {isAggregatorChannel ? (
           <>
             <button
               type="button"
               onClick={() => setPaymentMethod(orderChannel as PaymentMethodType)}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 isAggregatorPayment
                   ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Truck size={13} />
@@ -388,10 +388,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('CASH')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'CASH'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Banknote size={13} />
@@ -400,10 +400,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('CARD')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'CARD'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <CreditCard size={13} />
@@ -412,10 +412,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('SPLIT')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'SPLIT'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Split size={13} />
@@ -427,10 +427,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('CASH')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'CASH'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Banknote size={13} />
@@ -439,10 +439,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('CARD')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'CARD'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <CreditCard size={13} />
@@ -451,10 +451,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('SPLIT')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'SPLIT'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Split size={13} />
@@ -463,10 +463,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('STORE_CREDIT')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'STORE_CREDIT'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  ? 'bg-[#0B1220] text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Wallet size={13} />
@@ -475,10 +475,10 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('CASH_ON_DELIVERY')}
-              className={`col-span-2 sm:col-span-4 min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`col-span-2 sm:col-span-4 min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'CASH_ON_DELIVERY'
                   ? 'bg-amber-700 text-white'
-                  : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Truck size={13} />
@@ -496,47 +496,47 @@ function PaymentModalBody({
           </div>
         )}
         {isTestMode && (
-          <div className="p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-[11px] font-medium text-indigo-900">
+          <div className="p-2.5 bg-[#0B1220] border border-[#1E293B] rounded-xl text-[11px] font-medium text-[#60A5FA]">
             Training Mode Active — zero stock deduction, zero ledger impact.
           </div>
         )}
         {/* Payable Summary Card */}
-        <div className="bg-stone-50 border border-stone-200 p-3 rounded-xl flex items-center justify-between gap-3">
+        <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-3 rounded-xl flex items-center justify-between gap-3">
           <div>
-            <span className="text-[10px] text-stone-500 block font-mono uppercase tracking-wider">
+            <span className="text-[10px] text-slate-500 block font-mono uppercase tracking-wider">
               {isAggregatorPayment ? 'Receivable Amount' : 'Total Payable'}
             </span>
             <AnimatedQar
               value={grandTotal}
-              className="text-xl font-bold text-stone-900 font-mono tabular-nums"
+              className="text-xl font-extrabold text-[#0B1220] font-mono tabular-nums"
             />
           </div>
           <div className="text-right text-xs min-w-0">
-            <span className="text-stone-500">Client: </span>
-            <span className="font-semibold text-stone-900 truncate">{customerName}</span>
+            <span className="text-slate-500">Client: </span>
+            <span className="font-semibold text-[#0B1220] truncate">{customerName}</span>
             {customerPhone && (
-              <div className="text-[10px] text-stone-500 font-mono tabular-nums">{customerPhone}</div>
+              <div className="text-[10px] text-slate-500 font-mono tabular-nums">{customerPhone}</div>
             )}
           </div>
         </div>
 
         {/* Optical Prescription & Items Summary */}
-        <div className="border border-stone-200 rounded-xl p-2.5 bg-stone-50/70 max-h-28 overflow-y-auto space-y-1 text-xs">
-          <span className="text-[9px] font-mono uppercase tracking-wider text-stone-500 block mb-0.5">
+        <div className="border border-[#E2E8F0] rounded-xl p-2.5 bg-[#F8FAFC] max-h-28 overflow-y-auto space-y-1 text-xs">
+          <span className="text-[9px] font-mono uppercase tracking-wider text-slate-500 block mb-0.5">
             Items &amp; Optical Prescription (<AnimatedCount value={lines.length} />)
           </span>
           {lines.map((l) => (
             <div
               key={l.lineId}
-              className="flex items-center justify-between text-[11px] gap-2 py-1 border-b border-stone-100 last:border-0"
+              className="flex items-center justify-between text-[11px] gap-2 py-1 border-b border-slate-100 last:border-0"
             >
               <div className="truncate flex-1 min-w-0">
-                <span className="font-medium text-stone-900 truncate block">{l.titleEn}</span>
-                <span className="text-[10px] font-mono text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.2 rounded inline-block mt-0.5 truncate max-w-full">
+                <span className="font-medium text-[#0B1220] truncate block">{l.titleEn}</span>
+                <span className="text-[10px] font-mono text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.2 rounded inline-block mt-0.5 truncate max-w-full">
                   {formatOpticalSpecs(l)}
                 </span>
               </div>
-              <div className="font-mono text-stone-700 shrink-0 text-right flex items-center gap-1 justify-end">
+              <div className="font-mono text-slate-700 shrink-0 text-right flex items-center gap-1 justify-end">
                 <AnimatedCount value={l.quantity} suffix="×" />
                 <AnimatedQar value={l.unitPrice} />
               </div>
@@ -576,12 +576,12 @@ function PaymentModalBody({
               </div>
               <div className="flex items-center justify-between border-t border-amber-200/60 pt-2">
                 <span className="text-amber-900">Counter Cash Collected:</span>
-                <span className="font-mono text-stone-600">0.00 QAR (Paid via {paymentMethod})</span>
+                <span className="font-mono text-slate-600">0.00 QAR (Paid via {paymentMethod})</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-stone-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 {paymentMethod} Order / Waybill ID (Optional)
               </label>
               <input
@@ -589,16 +589,16 @@ function PaymentModalBody({
                 value={cardApprovalCode}
                 onChange={(e) => setCardApprovalCode(e.target.value)}
                 placeholder={`e.g. ${paymentMethod}-10842`}
-                className="w-full h-10 text-[16px] sm:text-xs font-mono font-medium text-stone-900 bg-stone-50 border border-stone-300 rounded-lg px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+                className="w-full h-10 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
               />
             </div>
 
-            <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-700 space-y-1">
-              <div className="font-semibold flex items-center gap-1.5 text-stone-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] text-slate-700 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5 text-[#0B1220]">
                 <AlertTriangle size={12} className="text-amber-600 shrink-0" />
                 <span>No commission is entered during billing</span>
               </div>
-              <p className="text-stone-600 text-[10px] leading-relaxed">
+              <p className="text-slate-600 text-[10px] leading-relaxed">
                 Marked <strong>PENDING_SETTLEMENT</strong> without inflating cashier cash. Reconcile
                 payouts in <strong>Invoices &gt; Aggregator Settlement</strong>.
               </p>
@@ -610,7 +610,7 @@ function PaymentModalBody({
         {paymentMethod === 'CASH' && (
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Cash Tendered (QAR)
               </label>
               <input
@@ -619,7 +619,7 @@ function PaymentModalBody({
                 value={cashTendered}
                 onChange={(e) => setCashTendered(e.target.value)}
                 placeholder="0.00"
-                className="w-full h-11 text-[16px] font-mono font-semibold text-stone-900 bg-stone-50 border border-stone-300 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+                className="w-full h-11 text-[16px] font-mono font-bold text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
               />
             </div>
 
@@ -627,7 +627,7 @@ function PaymentModalBody({
               <button
                 type="button"
                 onClick={() => setCashTendered(grandTotal.toFixed(2))}
-                className="min-h-[36px] px-3 py-1 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg text-xs font-mono font-semibold text-teal-900 transition cursor-pointer flex items-center gap-1"
+                className="min-h-[36px] px-3 py-1 bg-[#EFF6FF] hover:bg-blue-100 border border-[#BFDBFE] rounded-lg text-xs font-mono font-bold text-[#1D4ED8] transition cursor-pointer flex items-center gap-1"
               >
                 <span>Exact (</span>
                 <AnimatedQar value={grandTotal} />
@@ -638,25 +638,25 @@ function PaymentModalBody({
                   key={amt}
                   type="button"
                   onClick={() => setCashTendered(amt.toString())}
-                  className="min-h-[36px] px-3 py-1 bg-stone-100 hover:bg-stone-200 rounded-lg text-xs font-mono text-stone-800 transition cursor-pointer"
+                  className="min-h-[36px] px-3 py-1 bg-[#F8FAFC] hover:bg-slate-200 border border-[#E2E8F0] rounded-lg text-xs font-mono text-[#0B1220] transition cursor-pointer"
                 >
                   <AnimatedQar value={amt} />
                 </button>
               ))}
             </div>
 
-            <div className="p-3 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-between text-xs">
+            <div className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between text-xs">
               {cashVal >= grandTotal ? (
                 <>
-                  <span className="text-stone-600 font-medium">Change Due:</span>
+                  <span className="text-slate-600 font-semibold">Change Due:</span>
                   <AnimatedQar
                     value={changeDue}
-                    className="font-mono font-bold text-sm text-teal-700 tabular-nums"
+                    className="font-mono font-bold text-sm text-[#1D4ED8] tabular-nums"
                   />
                 </>
               ) : (
                 <>
-                  <span className="text-stone-600 font-medium">Shortage:</span>
+                  <span className="text-slate-600 font-semibold">Shortage:</span>
                   <AnimatedQar
                     value={cashShortage}
                     prefix="-"
@@ -672,7 +672,7 @@ function PaymentModalBody({
         {paymentMethod === 'CARD' && (
           <div className="space-y-2.5">
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 POS Terminal Authorization Code
               </label>
               <input
@@ -680,12 +680,12 @@ function PaymentModalBody({
                 value={cardApprovalCode}
                 onChange={(e) => setCardApprovalCode(e.target.value)}
                 placeholder="AUTH-XXXXXX"
-                className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-stone-900 bg-stone-50 border border-stone-300 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+                className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
               />
             </div>
 
-            <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 text-xs text-teal-900 flex items-center gap-2">
-              <Check size={14} className="text-teal-700 shrink-0" />
+            <div className="p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E40AF] flex items-center gap-2">
+              <Check size={14} className="text-[#1D4ED8] shrink-0" />
               <span>Swipe or tap client bank card on Qatar QPay / NAPS POS terminal.</span>
             </div>
           </div>
@@ -696,7 +696,7 @@ function PaymentModalBody({
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-end">
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Cash Portion (QAR)
                 </label>
                 <input
@@ -705,20 +705,20 @@ function PaymentModalBody({
                   value={splitCash}
                   onChange={(e) => setSplitCash(e.target.value)}
                   placeholder="0.00"
-                  className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-stone-900 bg-stone-50 border border-stone-300 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+                  className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleSwapSplit}
                 title="Swap Cash and Card portions"
-                className="h-11 px-3 bg-stone-100 hover:bg-stone-200 border border-stone-300 rounded-xl text-xs font-semibold text-stone-800 cursor-pointer transition flex items-center justify-center gap-1.5 shrink-0"
+                className="h-11 px-3 bg-[#F8FAFC] hover:bg-slate-200 border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0B1220] cursor-pointer transition flex items-center justify-center gap-1.5 shrink-0"
               >
                 <ArrowLeftRight size={13} />
                 <span>Swap</span>
               </button>
               <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Card Portion (QAR)
                 </label>
                 <input
@@ -727,13 +727,13 @@ function PaymentModalBody({
                   value={splitCardVal.toFixed(2)}
                   onChange={(e) => handleSplitCardChange(e.target.value)}
                   placeholder="0.00"
-                  className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-stone-900 bg-stone-50 border border-stone-300 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+                  className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-stone-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 Card Auth Code
               </label>
               <input
@@ -741,7 +741,7 @@ function PaymentModalBody({
                 value={cardApprovalCode}
                 onChange={(e) => setCardApprovalCode(e.target.value)}
                 placeholder="AUTH-XXXXXX"
-                className="w-full h-10 text-[16px] sm:text-xs font-mono text-stone-900 bg-stone-50 border border-stone-300 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+                className="w-full h-10 text-[16px] sm:text-xs font-mono text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
               />
             </div>
           </div>
@@ -750,27 +750,27 @@ function PaymentModalBody({
         {/* Store Credit Payment Details */}
         {paymentMethod === 'STORE_CREDIT' && (
           <div className="space-y-3">
-            <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl space-y-2">
+            <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-stone-600">Client Store Credit:</span>
+                <span className="text-slate-600">Client Store Credit:</span>
                 <AnimatedQar
                   value={customerStoreCredit}
-                  className="font-mono font-semibold text-xs text-stone-900"
+                  className="font-mono font-semibold text-xs text-[#0B1220]"
                 />
               </div>
-              <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-xs">
-                <span className="text-stone-600">Total Deducted:</span>
+              <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2 text-xs">
+                <span className="text-slate-600">Total Deducted:</span>
                 <AnimatedQar
                   value={grandTotal}
-                  className="font-mono font-semibold text-xs text-stone-900"
+                  className="font-mono font-semibold text-xs text-[#0B1220]"
                 />
               </div>
-              <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-xs">
-                <span className="text-stone-600">Remaining Credit Balance:</span>
+              <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2 text-xs">
+                <span className="text-slate-600">Remaining Credit Balance:</span>
                 <AnimatedQar
                   value={Math.max(0, customerStoreCredit - grandTotal)}
                   className={`font-mono font-semibold text-xs ${
-                    customerStoreCredit >= grandTotal ? 'text-teal-700' : 'text-rose-700'
+                    customerStoreCredit >= grandTotal ? 'text-[#1D4ED8]' : 'text-rose-700'
                   }`}
                 />
               </div>
@@ -795,8 +795,8 @@ function PaymentModalBody({
                 Insufficient credit balance. Short by {formatQar(grandTotal - customerStoreCredit)}.
               </div>
             ) : (
-              <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs flex items-center gap-1.5">
-                <Check size={14} className="text-teal-700 shrink-0" />
+              <div className="p-2.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs flex items-center gap-1.5">
+                <Check size={14} className="text-[#1D4ED8] shrink-0" />
                 <span>Sufficient credit available and ready to redeem.</span>
               </div>
             )}
@@ -806,13 +806,13 @@ function PaymentModalBody({
         {/* Optional Transaction Notes & Salesperson */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] text-stone-500 mb-1 flex items-center gap-1">
+            <label className="block text-[11px] text-slate-600 font-medium mb-1 flex items-center gap-1">
               <UserCheck size={11} /> Salesperson Attribution
             </label>
             <select
               value={salespersonName}
               onChange={(e) => setSalespersonName(e.target.value)}
-              className="w-full h-10 text-xs text-stone-900 bg-stone-50 border border-stone-200 rounded-xl px-2.5 focus:bg-white focus:outline-hidden focus:border-teal-700"
+              className="w-full h-10 text-xs text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2.5 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
             >
               {staffOptions.map((name) => (
                 <option key={name} value={name}>
@@ -822,13 +822,13 @@ function PaymentModalBody({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] text-stone-500 mb-1">Order Notes (Optional)</label>
+            <label className="block text-[11px] text-slate-600 font-medium mb-1">Order Notes (Optional)</label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Prescription details, customer request..."
-              className="w-full h-10 text-[16px] sm:text-xs text-stone-900 bg-stone-50 border border-stone-200 rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-700"
+              className="w-full h-10 text-[16px] sm:text-xs text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
             />
           </div>
         </div>

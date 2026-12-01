@@ -83,14 +83,12 @@ export function LoginOverlay() {
     );
   }, [users, selectedStore]);
 
-  useEffect(() => {
-    if (filteredUsers.length === 0) return;
-    if (!selectedUser || !filteredUsers.some((u) => u.id === selectedUser.id)) {
-      const preferred =
-        filteredUsers.find((u) => u.username === 'staff') || filteredUsers[0];
-      setSelectedUser(preferred);
-      setErrorMessage('');
+  const activeUser = useMemo(() => {
+    if (filteredUsers.length === 0) return selectedUser;
+    if (selectedUser && filteredUsers.some((u) => u.id === selectedUser.id)) {
+      return selectedUser;
     }
+    return filteredUsers.find((u) => u.username === 'staff') || filteredUsers[0];
   }, [filteredUsers, selectedUser]);
 
   const handleDigit = useCallback((digit: string) => {
@@ -111,7 +109,7 @@ export function LoginOverlay() {
   const handleLoginSubmit = useCallback(
     async (e?: React.FormEvent) => {
       if (e) e.preventDefault();
-      if (!selectedUser) {
+      if (!activeUser) {
         setErrorMessage('Please select an operator profile.');
         return;
       }
@@ -128,7 +126,7 @@ export function LoginOverlay() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            userId: selectedUser.id,
+            userId: activeUser.id,
             pinCode: pinInput,
             storeId: selectedStore?.id || 'STORE-MAIN',
           }),
@@ -149,7 +147,7 @@ export function LoginOverlay() {
         setSubmitting(false);
       }
     },
-    [selectedUser, selectedStore, pinInput, login]
+    [activeUser, selectedStore, pinInput, login]
   );
 
   // Physical Keyboard Listener
@@ -179,7 +177,7 @@ export function LoginOverlay() {
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0B1220]/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] w-full max-w-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl my-auto max-h-[96dvh] md:max-h-none overflow-y-auto md:overflow-visible">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] w-full max-w-4xl flex flex-col md:flex-row shadow-2xl my-auto max-h-[94dvh] md:max-h-none overflow-y-auto md:overflow-hidden">
         {/* Mobile Header Banner (< md) */}
         <div className="md:hidden bg-[#0B1220] px-4 py-3 border-b border-[#1E293B] flex items-center justify-between shrink-0 text-white">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -196,19 +194,19 @@ export function LoginOverlay() {
               <h2 className="font-semibold text-xs tracking-tight text-white truncate">
                 EyeNova Optics
               </h2>
-              <p className="text-[10px] text-slate-400 font-mono truncate">
+              <p className="text-[11px] text-slate-400 font-mono truncate">
                 {selectedStore?.name || 'Retail Register'}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#131C2E] border border-[#1E293B] text-emerald-300 text-[10px] font-mono shrink-0">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#131C2E] border border-[#1E293B] text-emerald-300 text-[11px] font-mono shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>Online</span>
           </div>
         </div>
 
         {/* Desktop Obsidian Command Brand Column (>= md) */}
-        <div className="hidden md:flex md:w-64 bg-[#0B1220] text-slate-200 p-5 flex-col justify-between border-r border-[#1E293B] shrink-0">
+        <div className="hidden md:flex md:w-60 bg-[#0B1220] text-slate-200 p-5 flex-col justify-between border-r border-[#1E293B] shrink-0">
           <div className="space-y-5">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs">
@@ -224,21 +222,21 @@ export function LoginOverlay() {
                 <h2 className="font-semibold text-sm tracking-tight text-white truncate">
                   EyeNova Optics
                 </h2>
-                <p className="text-[10px] text-sky-400 font-mono tracking-wide truncate">
+                <p className="text-[11px] text-sky-400 font-mono tracking-wide truncate">
                   Precision Retail ERP
                 </p>
               </div>
             </div>
 
             <div className="p-3 bg-[#131C2E] rounded-xl border border-[#1E293B] space-y-1">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] font-mono uppercase tracking-wider">
-                <Store size={11} className="text-sky-400" />
-                <span className="truncate">Active Branch</span>
+              <div className="flex items-center gap-1.5 text-slate-400 text-[11px] font-mono uppercase tracking-wider">
+                <Store size={11} className="text-sky-400 shrink-0" />
+                <span>Active Branch</span>
               </div>
-              <div className="font-semibold text-xs text-white truncate">
+              <div className="font-semibold text-xs text-white leading-snug line-clamp-2">
                 {selectedStore?.name || 'EyeNova Optical'}
               </div>
-              <div className="text-[10px] text-slate-400 font-mono truncate">
+              <div className="text-[11px] text-slate-400 font-mono truncate">
                 {selectedStore?.code || 'ST-01'}
               </div>
             </div>
@@ -255,7 +253,7 @@ export function LoginOverlay() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#1E293B] text-[10px] text-slate-500 font-mono flex items-center justify-between">
+          <div className="pt-4 border-t border-[#1E293B] text-[11px] text-slate-500 font-mono flex items-center justify-between">
             <span>EyeNova POS</span>
             <span>Qatar (QAR)</span>
           </div>
@@ -265,7 +263,7 @@ export function LoginOverlay() {
         <div className="flex-1 p-4 sm:p-5 md:p-6 flex flex-col justify-between bg-white text-[#0B1220] min-w-0">
           <div>
             {/* Header with Store Selector */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[#E2E8F0]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
               <div className="min-w-0">
                 <h1 className="text-sm font-semibold text-[#0B1220]">Cashier Sign In</h1>
                 <p className="text-[11px] text-slate-500">
@@ -274,12 +272,15 @@ export function LoginOverlay() {
               </div>
 
               {stores.length > 0 && (
-                <div className="w-full sm:w-[200px]">
+                <div className="w-full sm:w-[275px] md:w-[290px] shrink-0">
                   <SearchableSelect
                     value={selectedStore?.id || ''}
                     onChange={(val) => {
                       const s = stores.find((st) => st.id === val);
-                      if (s) setSelectedStore(s);
+                      if (s) {
+                        setSelectedStore(s);
+                        setErrorMessage('');
+                      }
                     }}
                     options={stores.map((s) => ({
                       value: s.id,
@@ -294,16 +295,16 @@ export function LoginOverlay() {
             </div>
 
             {/* Two Column Grid: Operators & PIN */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 pt-3.5 sm:pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 pt-4">
               {/* Operator Profiles */}
-              <div className="md:col-span-6 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-500 block">
+              <div className="md:col-span-7 space-y-2">
+                <div className="flex items-center justify-between min-h-[20px]">
+                  <span className="text-[11px] font-medium text-slate-500">
                     Operator Profile
                   </span>
-                  {selectedUser && (
-                    <span className="text-[10px] font-mono text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded-md border border-[#BFDBFE]">
-                      {selectedUser.fullName.split(' ')[0]}
+                  {!loading && filteredUsers.length > 0 && (
+                    <span className="text-[11px] font-mono text-slate-400">
+                      {filteredUsers.length} {filteredUsers.length === 1 ? 'profile' : 'profiles'}
                     </span>
                   )}
                 </div>
@@ -314,9 +315,9 @@ export function LoginOverlay() {
                     <span>Loading profiles...</span>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-1.5 max-h-[168px] sm:max-h-[200px] md:max-h-[250px] overflow-y-auto pr-0.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-1.5 max-h-[168px] sm:max-h-[200px] md:max-h-[264px] overflow-y-auto p-1 -m-1">
                     {filteredUsers.map((u) => {
-                      const isSelected = selectedUser?.id === u.id;
+                      const isSelected = activeUser?.id === u.id;
                       return (
                         <button
                           key={u.id}
@@ -325,15 +326,15 @@ export function LoginOverlay() {
                             setSelectedUser(u);
                             setErrorMessage('');
                           }}
-                          className={`w-full min-h-[44px] px-2.5 py-2 rounded-xl border transition-all text-left flex items-center justify-between gap-2 min-w-0 cursor-pointer ${
+                          className={`w-full min-h-[46px] px-3 py-2 rounded-xl border transition-colors text-left flex items-center justify-between gap-2.5 min-w-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/45 focus-visible:ring-offset-1 ${
                             isSelected
                               ? 'bg-[#0B1220] border-[#0B1220] text-white font-medium shadow-xs'
-                              : 'bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] text-slate-700'
+                              : 'bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] hover:border-slate-300 text-slate-700'
                           }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <div
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-mono font-semibold shrink-0 ${
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 ${
                                 isSelected
                                   ? 'bg-[#1D4ED8] text-white'
                                   : 'bg-slate-100 text-slate-700'
@@ -345,7 +346,7 @@ export function LoginOverlay() {
                           </div>
 
                           <span
-                            className={`text-[9px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
+                            className={`text-[11px] font-mono px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap ${
                               isSelected
                                 ? 'bg-[#131C2E] text-sky-300 border-[#1E293B]'
                                 : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0]'
@@ -361,13 +362,15 @@ export function LoginOverlay() {
               </div>
 
               {/* Tactile PIN Keypad */}
-              <div className="md:col-span-6 space-y-2">
-                <span className="text-[11px] font-medium text-slate-500 block">
-                  Security PIN
-                </span>
+              <div className="md:col-span-5 space-y-2">
+                <div className="flex items-center min-h-[20px]">
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Security PIN
+                  </span>
+                </div>
 
                 {/* Masked PIN Dots */}
-                <div className="relative h-11 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-center px-3">
+                <div className="h-11 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-center px-3">
                   {pinInput ? (
                     <div className="flex items-center gap-2.5">
                       {Array.from({ length: pinInput.length }).map((_, i) => (
@@ -379,20 +382,10 @@ export function LoginOverlay() {
                     </div>
                   ) : (
                     <span className="text-xs text-slate-400 font-mono text-center truncate px-2">
-                      {selectedUser
-                        ? `Enter ${selectedUser.fullName.split(' ')[0]}'s PIN`
+                      {activeUser
+                        ? `Enter ${activeUser.fullName.split(' ')[0]}'s PIN`
                         : 'Select a profile first'}
                     </span>
-                  )}
-
-                  {pinInput && (
-                    <button
-                      type="button"
-                      onClick={handleClear}
-                      className="absolute right-2 px-2 py-1 text-[10px] font-mono text-slate-500 hover:text-[#0B1220] cursor-pointer"
-                    >
-                      Clear
-                    </button>
                   )}
                 </div>
 
@@ -403,7 +396,7 @@ export function LoginOverlay() {
                       key={digit}
                       type="button"
                       onClick={() => handleDigit(digit)}
-                      className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-[0.97] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-xl text-base sm:text-sm font-mono font-semibold text-[#0B1220] transition cursor-pointer flex items-center justify-center touch-manipulation"
+                      className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-[0.97] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-xl text-base sm:text-sm font-mono font-semibold text-[#0B1220] transition cursor-pointer flex items-center justify-center touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
                     >
                       {digit}
                     </button>
@@ -412,7 +405,7 @@ export function LoginOverlay() {
                   <button
                     type="button"
                     onClick={handleClear}
-                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-slate-100 active:scale-[0.97] border border-[#E2E8F0] rounded-xl text-xs font-mono font-medium text-slate-600 transition cursor-pointer flex items-center justify-center touch-manipulation"
+                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-slate-100 active:scale-[0.97] border border-[#E2E8F0] rounded-xl text-xs font-mono font-medium text-slate-600 transition cursor-pointer flex items-center justify-center touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
                   >
                     Clear
                   </button>
@@ -420,7 +413,7 @@ export function LoginOverlay() {
                   <button
                     type="button"
                     onClick={() => handleDigit('0')}
-                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-[0.97] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-xl text-base sm:text-sm font-mono font-semibold text-[#0B1220] transition cursor-pointer flex items-center justify-center touch-manipulation"
+                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-[#EFF6FF] active:scale-[0.97] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-xl text-base sm:text-sm font-mono font-semibold text-[#0B1220] transition cursor-pointer flex items-center justify-center touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
                   >
                     0
                   </button>
@@ -429,7 +422,7 @@ export function LoginOverlay() {
                     type="button"
                     onClick={handleBackspace}
                     aria-label="Backspace"
-                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-slate-100 active:scale-[0.97] border border-[#E2E8F0] rounded-xl flex items-center justify-center text-slate-600 transition cursor-pointer touch-manipulation"
+                    className="h-13 sm:h-11 bg-[#F8FAFC] hover:bg-slate-100 active:scale-[0.97] border border-[#E2E8F0] rounded-xl flex items-center justify-center text-slate-600 transition cursor-pointer touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
                   >
                     <Delete size={17} />
                   </button>
@@ -439,7 +432,7 @@ export function LoginOverlay() {
           </div>
 
           {/* Bottom Actions & Error */}
-          <div className="pt-3.5 sm:pt-4 border-t border-[#E2E8F0] space-y-2.5 mt-3">
+          <div className="pt-3.5 sm:pt-4 border-t border-[#E2E8F0] space-y-2.5 mt-4">
             {errorMessage && (
               <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
                 <AlertCircle size={14} className="shrink-0 text-rose-600" />
@@ -450,17 +443,23 @@ export function LoginOverlay() {
             <button
               type="button"
               onClick={() => handleLoginSubmit()}
-              disabled={submitting || !selectedUser || !pinInput}
-              className="w-full h-12 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-40 cursor-pointer shadow-xs"
+              disabled={submitting || !activeUser || !pinInput}
+              className={`w-full h-12 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/50 focus-visible:ring-offset-1 ${
+                submitting
+                  ? 'bg-[#1E40AF] text-white cursor-wait shadow-xs'
+                  : !activeUser || !pinInput
+                    ? 'bg-slate-100 text-slate-500 border border-[#E2E8F0] cursor-not-allowed'
+                    : 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white active:scale-[0.99] cursor-pointer shadow-xs'
+              }`}
             >
               {submitting ? (
                 <>
-                  <Loader2 size={15} className="animate-spin text-sky-100" />
+                  <Loader2 size={15} className="animate-spin text-sky-200" />
                   <span>Verifying PIN...</span>
                 </>
               ) : (
                 <>
-                  <KeyRound size={15} className="text-sky-100" />
+                  <KeyRound size={15} className={!activeUser || !pinInput ? 'text-slate-400' : 'text-sky-100'} />
                   <span>Unlock POS Register</span>
                 </>
               )}

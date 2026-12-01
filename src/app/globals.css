@@ -165,6 +165,26 @@ pre,
   background: #94a3b8;
 }
 
+/* Subtle obsidian-rail scrollbar */
+.rail-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.2) transparent;
+}
+.rail-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.rail-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.rail-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 9999px;
+}
+.rail-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.34);
+}
+
 ::selection {
   background-color: #dbeafe;
   color: #1e3a8a;

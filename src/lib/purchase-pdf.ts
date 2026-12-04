@@ -576,6 +576,8 @@ export function downloadRtvPdf(
       ? 'AP Reduction (Unpaid PO Deduction)'
       : rtv.refundDestination === 'CASH_SAFE'
       ? 'Cash Refund to Company Safe'
+      : rtv.refundDestination === 'NO_REFUND'
+      ? 'Without Refund (No Credit / Full Loss)'
       : 'Bank Transfer Refund';
   doc.text(`Settlement: ${destLabel}`, rightX, 34, { align: 'right' });
   doc.text(`Prepared By: ${rtv.operatorName}`, rightX, 39, { align: 'right' });

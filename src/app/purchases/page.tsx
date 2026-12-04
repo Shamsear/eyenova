@@ -992,14 +992,23 @@ export default function PurchasesPage() {
                               ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
                               : ret.refundDestination === 'CASH_SAFE'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : ret.refundDestination === 'NO_REFUND'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : 'bg-sky-50 text-sky-700 border-sky-200'
                           }`}
                         >
-                          {ret.refundDestination.replace(/_/g, ' ')}
+                          {ret.refundDestination === 'NO_REFUND'
+                            ? 'WITHOUT REFUND'
+                            : ret.refundDestination.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-rose-700 tabular-nums">
-                        {formatQar(ret.totalAmountQar)}
+                        <div>{formatQar(ret.totalAmountQar)}</div>
+                        {Number(ret.lossAmountQar || 0) > 0.005 && (
+                          <div className="text-[10px] font-semibold text-rose-600">
+                            Loss: -{formatQar(Number(ret.lossAmountQar || 0))}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">

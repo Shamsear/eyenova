@@ -250,7 +250,12 @@ export async function POST(req: NextRequest) {
         matchedOrder.id
       );
       const hasExistingReturn = Number(existingRetRows[0]?.cnt ?? 0) > 0;
+      const isPosOriginRefundEcho =
+        topic === 'refunds/create' &&
+        hasExistingReturn &&
+        /EyeNova POS/i.test(String(payload.note || ''));
       if (
+        isPosOriginRefundEcho ||
         (hasExistingReturn &&
           (['CANCELLED', 'REFUNDED', 'RTO'].includes((matchedOrder.orderStatus || '').toUpperCase()) ||
             (inv && ['CANCELLED', 'REFUNDED'].includes(inv.status)))) ||
@@ -470,7 +475,7 @@ export async function POST(req: NextRequest) {
               note: `Shopify Webhook Return ${creditNoteNo} (${matchedOrder.orderNumber}) +${rl.qty}`,
             },
           });
-        } else if (!rl.restock && !oi.isBackorder && unitCost > 0) {
+        } else if (!rl.restock && !oi.isBackorder) {
           const loss = Math.round(unitCost * rl.qty * 100) / 100;
           writeOffLossTotal += loss;
           await tx.inventoryWriteOff.create({
@@ -567,6 +572,7 @@ export async function POST(req: NextRequest) {
               ? 'REFUNDED'
               : 'CANCELLED'
             : 'PARTIALLY_REFUNDED',
+          ...(isFullRefund ? { hasInventoryDeficit: false } : {}),
           updatedAt: now,
         },
       });

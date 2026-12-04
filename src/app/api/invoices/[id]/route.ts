@@ -7,7 +7,8 @@ import {
   applyTreasuryMutationInTx,
   BusinessValidationError,
   cleanOptStr,
-  isPendingCashMethod,
+  isDeferredCodMethod,
+  isPendingBankMethod,
   resolveActiveStoreId,
   restoreStockInTx,
 } from '@/lib/pos-helpers';
@@ -138,11 +139,17 @@ export async function PATCH(
       const isOnline =
         ['WHATSAPP', 'WEBSITE', 'SHOPIFY_ONLINE'].includes(effectiveSource) ||
         ['WHATSAPP', 'WEBSITE'].includes(effectivePayment);
-      const isPendingCash = !isAggregator && isPendingCashMethod(effectivePayment, effectivePayRef);
-      const methodChangedToPendingCash =
-        isPendingCash && oldOrder && effectivePayment !== (oldOrder.paymentMethod || '').toUpperCase();
-      const wasHistoricallySettledCash =
-        isPendingCash &&
+      const isPendingBank = !isAggregator && isPendingBankMethod(effectivePayment, effectivePayRef);
+      const isDeferredCod = !isAggregator && isDeferredCodMethod(effectivePayment);
+      const methodChangedToPendingBank =
+        isPendingBank && oldOrder && effectivePayment !== (oldOrder.paymentMethod || '').toUpperCase();
+      const wasHistoricallySettledBank =
+        isPendingBank &&
+        oldOrder?.paymentStatus === 'PAID' &&
+        inv.status === 'PAID' &&
+        inv.paidAt !== null;
+      const wasHistoricallySettledCod =
+        isDeferredCod &&
         oldOrder?.paymentStatus === 'PAID' &&
         inv.status === 'PAID' &&
         inv.paidAt !== null;
@@ -174,14 +181,21 @@ export async function PATCH(
       }
 
       const requestedStatus = status ? String(status).toUpperCase() : null;
-      if (isPendingCash && !wasHistoricallySettledCash && requestedStatus === 'PAID') {
+      if (isPendingBank && !wasHistoricallySettledBank && requestedStatus === 'PAID') {
         throw new BusinessValidationError(
-          'Pending Cash / COD invoices cannot be marked PAID directly in Edit. Use Bank Settlement or Collect COD Delivery.'
+          'Pending Card / Bank invoices settle via Bank Settlement (cannot flip directly to PAID here).'
+        );
+      }
+      if (isDeferredCod && !wasHistoricallySettledCod && requestedStatus === 'PAID') {
+        throw new BusinessValidationError(
+          'Pending COD invoices must be collected via Collect COD Delivery (cannot flip directly to PAID here).'
         );
       }
       const targetInvStatus =
-        isAggregator || methodChangedToPendingCash || (isPendingCash && !wasHistoricallySettledCash && requestedStatus !== 'PAID')
+        isAggregator || methodChangedToPendingBank || (isPendingBank && !wasHistoricallySettledBank && requestedStatus !== 'PAID')
           ? 'PENDING_SETTLEMENT'
+          : isDeferredCod && !wasHistoricallySettledCod
+          ? 'ISSUED'
           : requestedStatus || inv.status;
       invoiceData.status = targetInvStatus;
       if (targetInvStatus === 'PENDING_SETTLEMENT') {
@@ -298,9 +312,9 @@ export async function PATCH(
         // Reconcile Treasury Cash/Bank distribution if paid status or payment method or total changed
         const wasPaid = oldOrder.paymentStatus === 'PAID' || inv.status === 'PAID';
         const isNowPaid = targetInvStatus === 'PAID';
-        const hasSplitCardPending = targetInvStatus === 'PENDING_SETTLEMENT' && effectivePayment === 'SPLIT';
+        const hasSplitCashCollected = targetInvStatus === 'PENDING_SETTLEMENT' && effectivePayment === 'SPLIT';
 
-        if (wasPaid || isNowPaid || hasSplitCardPending) {
+        if (wasPaid || isNowPaid || hasSplitCashCollected) {
           let oldCash = 0;
           let oldBank = 0;
           if (wasPaid || oldOrder.paymentMethod === 'SPLIT') {
@@ -339,7 +353,7 @@ export async function PATCH(
               splitCashAmount !== undefined ? Number(splitCashAmount) : undefined,
               splitCardAmount !== undefined ? Number(splitCardAmount) : undefined
             );
-          } else if (hasSplitCardPending) {
+          } else if (hasSplitCashCollected) {
             const splitDist = computeTargetDistribution(
               'SPLIT',
               newTotal,
@@ -347,7 +361,7 @@ export async function PATCH(
               splitCashAmount !== undefined ? Number(splitCashAmount) : undefined,
               splitCardAmount !== undefined ? Number(splitCardAmount) : undefined
             );
-            targetDist = { channel: 'BANK', cash: 0, bank: splitDist.bank };
+            targetDist = { channel: 'SPLIT', cash: splitDist.cash, bank: 0 };
           } else {
             targetDist = { channel: 'PENDING', cash: 0, bank: 0 };
           }

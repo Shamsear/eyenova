@@ -694,15 +694,27 @@ export function isDeferredCodMethod(paymentMethod?: string | null): boolean {
   return pm === 'CASH_ON_DELIVERY' || pm === 'COD' || pm === 'PAY_ON_DELIVERY';
 }
 
-export function isPendingCashMethod(
+export function isPendingBankMethod(
   paymentMethod?: string | null,
   paymentReference?: string | null
 ): boolean {
   const pm = (paymentMethod || '').trim().toUpperCase();
   const ref = (paymentReference || '').trim().toUpperCase();
   if (pm === 'SPLIT' || ref.includes('SPLIT:')) return false;
-  if (isDeferredCodMethod(pm)) return true;
-  return pm === 'CASH' || pm === 'IN_STORE_PAYMENT' || pm === 'IN_STORE_CASH';
+  return [
+    'CARD',
+    'CREDIT_CARD',
+    'DEBIT_CARD',
+    'DEBIT_CARD_QPAY',
+    'POS_CARD',
+    'APPLE_PAY',
+    'FAWRAN',
+    'ONLINE',
+    'ONLINE_CARD',
+    'BANK',
+    'BANK_TRANSFER',
+    'TRANSFER',
+  ].includes(pm);
 }
 
 export function extractSplitAmounts(
@@ -736,6 +748,7 @@ export function mapDbPaymentMethod(
   }
   if (pm === 'STORE_CREDIT') return 'STORE_CREDIT';
   if (pm === 'FAWRAN') return 'FAWRAN';
+  if (pm === 'BANK' || pm === 'BANK_TRANSFER' || pm === 'TRANSFER') return 'BANK';
   if (pm === 'CARD' || pm === 'CREDIT_CARD') return 'CREDIT_CARD';
   if (pm === 'QPAY' || pm === 'DEBIT_CARD_QPAY') return 'DEBIT_CARD_QPAY';
   if (pm === 'APPLE_PAY') return 'APPLE_PAY';

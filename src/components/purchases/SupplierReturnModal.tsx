@@ -21,6 +21,7 @@ interface RtvDraftLine {
   sourceBadge?: 'DAMAGED' | 'EXPIRED' | 'IN_STOCK';
   quantity: number;
   unitCostQar: number;
+  originalUnitCostQar: number;
   reason: string;
 }
 
@@ -61,8 +62,12 @@ export function SupplierReturnModal({
   const [poNumber, setPoNumber] = useState('');
   const [reason, setReason] = useState('DAMAGED_OR_DEFECTIVE');
   const [refundDestination, setRefundDestination] = useState<
+    'SUPPLIER_CREDIT' | 'AP_REDUCTION' | 'CASH_SAFE' | 'BANK' | 'NO_REFUND'
+  >('SUPPLIER_CREDIT');
+  const [lastRefundDestination, setLastRefundDestination] = useState<
     'SUPPLIER_CREDIT' | 'AP_REDUCTION' | 'CASH_SAFE' | 'BANK'
   >('SUPPLIER_CREDIT');
+  const isNoRefund = refundDestination === 'NO_REFUND';
   const [notes, setNotes] = useState('');
 
   // Item builder
@@ -212,6 +217,7 @@ export function SupplierReturnModal({
           isFoc: Boolean(it.isFoc),
           quantity: Math.max(1, it.receivedQuantity || it.orderedQuantity),
           unitCostQar: Number(it.unitCostQar || 0),
+          originalUnitCostQar: Number(it.unitCostQar || 0),
           reason: '',
         }))
       );
@@ -250,6 +256,10 @@ export function SupplierReturnModal({
       selectedBatch?.expiryDate && new Date(selectedBatch.expiryDate).getTime() < todayMidnight.getTime()
     );
 
+    const boughtCost = selectedBatch?.isFoc
+      ? 0
+      : Math.max(0, Number(selectedBatch?.costPriceQar || selectedProduct.costPriceQar || 0));
+
     setLines((prev) => [
       ...prev,
       {
@@ -266,6 +276,7 @@ export function SupplierReturnModal({
         sourceBadge: isExpBatch ? 'EXPIRED' : 'IN_STOCK',
         quantity: q,
         unitCostQar: cost,
+        originalUnitCostQar: boughtCost,
         reason: lineReason.trim(),
       },
     ]);
@@ -298,6 +309,7 @@ export function SupplierReturnModal({
         sourceBadge: 'EXPIRED',
         quantity: 1,
         unitCostQar: lot.unitCostQar,
+        originalUnitCostQar: lot.isFoc ? 0 : lot.unitCostQar,
         reason: 'EXPIRED_OR_NEAR_EXPIRY',
       },
     ]);
@@ -327,14 +339,46 @@ export function SupplierReturnModal({
         sourceBadge: 'DAMAGED',
         quantity: 1,
         unitCostQar: wo.isFoc ? 0 : wo.unitCostQar,
+        originalUnitCostQar: wo.isFoc ? 0 : wo.unitCostQar,
         reason: 'DAMAGED_OR_DEFECTIVE',
       },
     ]);
   };
 
+  const handleSelectRefundDestination = (
+    dest: 'SUPPLIER_CREDIT' | 'AP_REDUCTION' | 'CASH_SAFE' | 'BANK' | 'NO_REFUND'
+  ) => {
+    setRefundDestination(dest);
+    if (dest !== 'NO_REFUND') {
+      setLastRefundDestination(dest);
+      setLines((prev) =>
+        prev.map((l) =>
+          !l.isFoc && l.unitCostQar === 0 && l.originalUnitCostQar > 0
+            ? { ...l, unitCostQar: l.originalUnitCostQar }
+            : l
+        )
+      );
+    } else {
+      setLines((prev) => prev.map((l) => ({ ...l, unitCostQar: 0 })));
+    }
+  };
+
   const totalAmountQar = useMemo(
-    () => lines.reduce((s, l) => s + l.quantity * l.unitCostQar, 0),
+    () =>
+      isNoRefund
+        ? 0
+        : Math.round(lines.reduce((s, l) => s + (l.isFoc ? 0 : l.quantity * l.unitCostQar), 0) * 100) / 100,
+    [lines, isNoRefund]
+  );
+
+  const originalCostTotalQar = useMemo(
+    () => Math.round(lines.reduce((s, l) => s + (l.isFoc ? 0 : l.quantity * l.originalUnitCostQar), 0) * 100) / 100,
     [lines]
+  );
+
+  const totalLossQar = useMemo(
+    () => Math.round((originalCostTotalQar - totalAmountQar) * 100) / 100,
+    [originalCostTotalQar, totalAmountQar]
   );
 
   const handleSubmit = async () => {
@@ -375,7 +419,8 @@ export function SupplierReturnModal({
             axis: l.axis ?? null,
             isFoc: Boolean(l.isFoc),
             quantity: l.quantity,
-            unitCostQar: l.unitCostQar,
+            unitCostQar: isNoRefund || l.isFoc ? 0 : l.unitCostQar,
+            originalUnitCostQar: l.isFoc ? 0 : l.originalUnitCostQar,
             reason: l.reason || null,
           })),
         }),
@@ -481,10 +526,32 @@ export function SupplierReturnModal({
             </div>
 
             <div className="md:col-span-3">
-              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">
-                Refund Settlement Destination *
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-[10px] font-bold uppercase text-slate-500">
+                  Refund Settlement Destination *
+                </label>
+                <div className="inline-flex items-center gap-1 p-0.5 bg-white border border-slate-200 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectRefundDestination(lastRefundDestination)}
+                    className={`px-2.5 py-1 rounded-md text-[10px] font-bold cursor-pointer transition ${
+                      !isNoRefund ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    With Refund
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectRefundDestination('NO_REFUND')}
+                    className={`px-2.5 py-1 rounded-md text-[10px] font-bold cursor-pointer transition ${
+                      isNoRefund ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Without Refund
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                 {(
                   [
                     {
@@ -517,13 +584,20 @@ export function SupplierReturnModal({
                       Icon: Banknote,
                       disabled: false,
                     },
+                    {
+                      id: 'NO_REFUND',
+                      title: 'Without Refund',
+                      desc: 'Returns stock with 0.00 credit (full loss)',
+                      Icon: PackageMinus,
+                      disabled: false,
+                    },
                   ] as const
                 ).map((d) => (
                   <button
                     key={d.id}
                     type="button"
                     disabled={d.disabled}
-                    onClick={() => setRefundDestination(d.id)}
+                    onClick={() => handleSelectRefundDestination(d.id)}
                     className={`text-left p-2.5 rounded-xl border transition flex items-start gap-2.5 ${
                       d.disabled
                         ? 'opacity-45 bg-slate-100 border-slate-200 cursor-not-allowed'
@@ -808,13 +882,13 @@ export function SupplierReturnModal({
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1">Unit Cost (QAR)</label>
+                <label className="block text-[10px] font-semibold text-slate-600 mb-1">Return Price (QAR)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
-                  disabled={Boolean(selectedBatch?.isFoc)}
-                  value={unitCostQar}
+                  disabled={Boolean(selectedBatch?.isFoc) || isNoRefund}
+                  value={isNoRefund ? '0' : unitCostQar}
                   onChange={(e) => setUnitCostQar(e.target.value)}
                   className="w-full px-2 py-2 text-xs font-mono border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
                 />
@@ -840,73 +914,153 @@ export function SupplierReturnModal({
                 <tr>
                   <th className="px-3 py-2 text-left">Product / Power</th>
                   <th className="px-3 py-2 text-center">Qty</th>
-                  <th className="px-3 py-2 text-right">Unit Cost</th>
+                  <th className="px-3 py-2 text-right">Bought Cost</th>
+                  <th className="px-3 py-2 text-right">Return Price</th>
                   <th className="px-3 py-2 text-right">Debit Total</th>
+                  <th className="px-3 py-2 text-right">Loss / Var</th>
                   <th className="px-3 py-2 text-right">Remove</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {lines.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                    <td colSpan={7} className="px-4 py-6 text-center text-slate-400">
                       No items in return manifest yet. Select a PO above or add items manually.
                     </td>
                   </tr>
                 ) : (
-                  lines.map((l) => (
-                    <tr key={l.localKey} className="hover:bg-slate-50">
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                              l.sourceBadge === 'DAMAGED'
-                                ? 'bg-rose-100 text-rose-800'
+                  lines.map((l) => {
+                    const lineOrigTotal = l.isFoc ? 0 : l.quantity * l.originalUnitCostQar;
+                    const lineDebitTotal = isNoRefund || l.isFoc ? 0 : l.quantity * l.unitCostQar;
+                    const lineLoss = Math.round((lineOrigTotal - lineDebitTotal) * 100) / 100;
+                    return (
+                      <tr key={l.localKey} className="hover:bg-slate-50">
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                l.sourceBadge === 'DAMAGED'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : l.sourceBadge === 'EXPIRED'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {l.sourceBadge === 'DAMAGED'
+                                ? 'DAMAGED'
                                 : l.sourceBadge === 'EXPIRED'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            {l.sourceBadge === 'DAMAGED'
-                              ? 'DAMAGED'
-                              : l.sourceBadge === 'EXPIRED'
-                                ? 'EXPIRED'
-                                : 'IN STOCK'}
-                          </span>
-                          <span className="font-semibold text-slate-900">{l.productTitle}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                          {l.batchNumber ? `Lot ${l.batchNumber}` : l.sku || '—'}
-                          {l.power ? ` · ${formatOpticalSpecs({ power: l.power })}` : ''}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 text-center font-mono font-bold text-rose-700">
-                        -{l.quantity}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono">{formatQar(l.unitCostQar)}</td>
-                      <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
-                        {formatQar(l.quantity * l.unitCostQar)}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setLines((prev) => prev.filter((x) => x.localKey !== l.localKey))}
-                          className="p-1 text-rose-500 hover:bg-rose-50 rounded"
+                                  ? 'EXPIRED'
+                                  : 'IN STOCK'}
+                            </span>
+                            <span className="font-semibold text-slate-900">{l.productTitle}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                            {l.batchNumber ? `Lot ${l.batchNumber}` : l.sku || '—'}
+                            {l.power ? ` · ${formatOpticalSpecs({ power: l.power })}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-center font-mono font-bold text-rose-700">
+                          -{l.quantity}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-500">
+                          {l.isFoc ? 'FOC' : formatQar(l.originalUnitCostQar)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            disabled={Boolean(l.isFoc) || isNoRefund}
+                            value={isNoRefund || l.isFoc ? 0 : l.unitCostQar}
+                            onChange={(e) => {
+                              const nextVal = Math.max(0, Number(e.target.value) || 0);
+                              setLines((prev) =>
+                                prev.map((x) => (x.localKey === l.localKey ? { ...x, unitCostQar: nextVal } : x))
+                              );
+                            }}
+                            className="w-24 px-2 py-1 text-right font-mono text-xs font-semibold border border-slate-300 rounded-md bg-white disabled:bg-slate-100"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                          {formatQar(lineDebitTotal)}
+                        </td>
+                        <td
+                          className={`px-3 py-2 text-right font-mono font-bold ${
+                            lineLoss > 0.005
+                              ? 'text-rose-600'
+                              : lineLoss < -0.005
+                                ? 'text-emerald-600'
+                                : 'text-slate-400'
+                          }`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                          {lineLoss > 0.005
+                            ? `-${formatQar(lineLoss)}`
+                            : lineLoss < -0.005
+                              ? `+${formatQar(-lineLoss)}`
+                              : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setLines((prev) => prev.filter((x) => x.localKey !== l.localKey))}
+                            className="p-1 text-rose-500 hover:bg-rose-50 rounded"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
+
+          {isNoRefund && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>
+                Returning <b>WITHOUT refund</b>: Stock will be deducted with <b>0.00 QAR</b> vendor credit/refund. Full
+                bought cost (<b>-{formatQar(originalCostTotalQar)}</b>) will be recorded as a loss in Financial Audit
+                &amp; P&amp;L.
+              </span>
+            </div>
+          )}
+
+          {!isNoRefund && totalLossQar > 0.005 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>
+                Returning below bought cost: Original Cost <b>{formatQar(originalCostTotalQar)}</b> vs Vendor Credit{' '}
+                <b>{formatQar(totalAmountQar)}</b> — Return Loss of <b>-{formatQar(totalLossQar)}</b> will be recorded in
+                Financial Audit &amp; P&amp;L.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs font-mono">
-            <span className="text-slate-500">Total Debit Value: </span>
-            <span className="text-base font-black text-rose-700">{formatQar(totalAmountQar)}</span>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+            <div>
+              <span className="text-slate-500">Total Debit Value: </span>
+              <span className="text-base font-black text-rose-700">{formatQar(totalAmountQar)}</span>
+            </div>
+            {isNoRefund && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>
+                Returning <b>WITHOUT refund</b>: Stock will be deducted with <b>0.00 QAR</b> vendor credit/refund. Full
+                bought cost (<b>-{formatQar(originalCostTotalQar)}</b>) will be recorded as a loss in Financial Audit
+                &amp; P&amp;L.
+              </span>
+            </div>
+          )}
+
+          {!isNoRefund && totalLossQar > 0.005 && (
+              <span className="px-2 py-0.5 rounded-md bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px]">
+                Loss: -{formatQar(totalLossQar)}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button

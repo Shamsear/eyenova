@@ -74,6 +74,8 @@ interface ReportResponse {
     totalDiscount: number;
     totalTax: number;
     totalOpex: number;
+    totalRtvLoss?: number;
+    rtvLossCount?: number;
     netProfit: number;
     netMargin: number;
     posRevenue: number;
@@ -633,6 +635,12 @@ export default function ReportsPage() {
                     4. Less: Operating Expenses ({report.periodExpenses.length} OPEX vouchers)
                   </span>
                   <span className="font-semibold">-{formatQar(sum.totalOpex)}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0] text-rose-700">
+                  <span className="font-sans">
+                    5. Less: Supplier Return Losses ({sum.rtvLossCount || 0} below-cost RTVs)
+                  </span>
+                  <span className="font-semibold">-{formatQar(sum.totalRtvLoss || 0)}</span>
                 </div>
                 <div
                   className={`flex justify-between py-2.5 px-3 rounded-lg border font-bold text-sm ${

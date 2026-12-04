@@ -236,7 +236,7 @@ export default function InvoicesPage() {
 
   // Settlement modal state (supports batch OR single-bill focus)
   const [isSettlementModalOpen, setIsSettlementModalOpen] = useState(false);
-  const [settlementPlatform, setSettlementPlatform] = useState<SettlementPlatform>('CASH');
+  const [settlementPlatform, setSettlementPlatform] = useState<SettlementPlatform>('BANK');
   const [settlementFocusId, setSettlementFocusId] = useState<string | null>(null);
 
   // Delivery COD Collection modal
@@ -264,8 +264,8 @@ export default function InvoicesPage() {
     ['SNOONU', 'TALABAT', 'RAFEEQ'].includes((inv.orderSource || inv.channel || '').toUpperCase()) ||
     ['SNOONU', 'TALABAT', 'RAFEEQ', 'AGGREGATOR'].includes((inv.paymentMethod || '').toUpperCase());
 
-  const isPendingCashPaymentMethod = (pm?: string | null) =>
-    ['CASH', 'IN_STORE_PAYMENT', 'IN_STORE_CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY'].includes(
+  const isPendingBankPaymentMethod = (pm?: string | null) =>
+    ['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'FAWRAN', 'ONLINE', 'ONLINE_CARD', 'BANK', 'BANK_TRANSFER', 'TRANSFER'].includes(
       (pm || '').trim().toUpperCase()
     );
 
@@ -302,8 +302,8 @@ export default function InvoicesPage() {
       .filter((r) => (r.refundDestination || '').toUpperCase() === 'PENDING_VOID')
       .reduce((s, r) => s + Number(r.refundAmount || 0), 0);
     return {
-      cardPaidRem: Math.max(0, Math.round((split.card - paidRefunded) * 100) / 100),
-      cashPendingRem: Math.max(0, Math.round((split.cash - voidRefunded) * 100) / 100),
+      cashPaidRem: Math.max(0, Math.round((split.cash - paidRefunded) * 100) / 100),
+      cardPendingRem: Math.max(0, Math.round((split.card - voidRefunded) * 100) / 100),
     };
   };
 
@@ -312,12 +312,12 @@ export default function InvoicesPage() {
     if (agg) {
       return Boolean(inv.paidAt || inv.paymentStatus === 'PAID' || /payout|settled/i.test(inv.notes || ''));
     }
-    if (isPendingCashPaymentMethod(inv.paymentMethod)) {
+    if (isPendingBankPaymentMethod(inv.paymentMethod) || isDeferredCodPaymentMethod(inv.paymentMethod)) {
       return isSettledInBank(inv);
     }
     if (isSplitInvoiceRow(inv)) {
       if (isSettledInBank(inv)) return true;
-      return getSplitRemainingAmounts(inv).cardPaidRem > 0.005;
+      return getSplitRemainingAmounts(inv).cashPaidRem > 0.005;
     }
     return Boolean(
       inv.status === 'PAID' ||
@@ -1032,19 +1032,19 @@ export default function InvoicesPage() {
         const isClosedStatus = ['REFUNDED', 'CANCELLED'].includes(row.status.toUpperCase());
         const agg = isInvoiceAggregator(row);
         const isCod = isDeferredCodPaymentMethod(row.paymentMethod);
-        const isCashMethod = isPendingCashPaymentMethod(row.paymentMethod);
-        const isSplitWithCash = isSplitInvoiceRow(row) && getSplitRemainingAmounts(row).cashPendingRem > 0.005;
-        const cashOrAggSettled = isSettledInBank(row);
+        const isBankMethod = isPendingBankPaymentMethod(row.paymentMethod);
+        const isSplitWithCard = isSplitInvoiceRow(row) && getSplitRemainingAmounts(row).cardPendingRem > 0.005;
+        const bankOrAggSettled = isSettledInBank(row);
         const isUnpaidCod =
           !agg &&
-          !cashOrAggSettled &&
-          (row.status === 'ISSUED' || isCod) &&
+          !bankOrAggSettled &&
+          ((row.status === 'ISSUED' && !isBankMethod) || isCod) &&
           (row.orderStatus || '').toUpperCase() !== 'DELIVERED' &&
           !isClosedStatus;
         const isPendingSettle =
           !isClosedStatus &&
           ((agg && !isInvoicePaid(row)) ||
-            (!agg && !cashOrAggSettled && (isCashMethod || isSplitWithCash) && !isUnpaidCod));
+            (!agg && !bankOrAggSettled && (isBankMethod || isSplitWithCard) && !isUnpaidCod));
         return (
           <div className="flex items-center justify-end gap-1">
             {isPendingSettle && (
@@ -1055,12 +1055,12 @@ export default function InvoicesPage() {
                   const chUp = (row.channel || '').toUpperCase();
                   const plat: SettlementPlatform = agg
                     ? (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(chUp) ? (chUp as SettlementPlatform) : 'SNOONU')
-                    : 'CASH';
+                    : 'BANK';
                   setSettlementPlatform(plat);
                   setSettlementFocusId(row.id);
                   setIsSettlementModalOpen(true);
                 }}
-                title={agg ? 'Settle single aggregator bill' : 'Settle pending Cash/COD bill to Bank'}
+                title={agg ? 'Settle single aggregator bill' : 'Settle pending Card/Bank bill to Bank'}
                 className="px-2 h-7 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-mono font-semibold cursor-pointer"
               >
                 Settle
@@ -1189,7 +1189,7 @@ export default function InvoicesPage() {
             icon: Building2,
             onClick: () => {
               setSettlementFocusId(null);
-              setSettlementPlatform('CASH');
+              setSettlementPlatform('BANK');
               setIsSettlementModalOpen(true);
             },
           }}
@@ -1657,8 +1657,8 @@ export default function InvoicesPage() {
                     {modalAgg
                       ? 'Pending Platform Settlement: No payout cash was received yet. Returning here voids the uncollected receivable and keeps partial balances settleable.'
                       : modalSplitUnsettled && modalSplitRem
-                      ? `Unsettled Split Invoice: ${formatQar(modalSplitRem.cardPaidRem)} Card was paid to Bank; ${formatQar(modalSplitRem.cashPendingRem)} Cash is still pending Bank settlement (use Pending Void for the unpaid Cash portion).`
-                      : 'Pending Cash / COD Settlement: No payout has been deposited to Bank yet. Returning here voids the pending Cash receivable without Cash Till or Bank payout.'}
+                      ? `Unsettled Split Invoice: ${formatQar(modalSplitRem.cashPaidRem)} Cash was collected to Cash Safe; ${formatQar(modalSplitRem.cardPendingRem)} Card is still pending Bank settlement (use Pending Void for the unpaid Card portion).`
+                      : 'Pending Bank / COD Settlement: No payout has been deposited yet. Returning here voids the pending receivable without Cash Till or Bank payout.'}
                   </span>
                 </div>
               )}

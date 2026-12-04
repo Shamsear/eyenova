@@ -225,12 +225,12 @@ export function DeliveryPaymentModal({
         />
       </div>
 
-      {(method === 'CASH' || (method === 'SPLIT' && splitCashNum > 0)) && (
+      {(method === 'CARD' || method === 'FAWRAN' || (method === 'SPLIT' && splitCardNum > 0)) && (
         <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-xl text-amber-900 text-[11px] flex items-start gap-2">
           <AlertTriangle size={14} className="text-amber-700 shrink-0 mt-0.5" />
           <span>
-            Cash collected ({method === 'CASH' ? total.toFixed(2) : splitCashNum.toFixed(2)} QAR) stays{' '}
-            <strong>PENDING_SETTLEMENT</strong> (0.00 QAR added to Cash Safe) until commission is entered and settled to Bank.
+            Card / Bank collected ({method === 'SPLIT' ? splitCardNum.toFixed(2) : total.toFixed(2)} QAR) stays{' '}
+            <strong>PENDING_SETTLEMENT</strong> (0.00 QAR added to Bank) until fees are entered and settled in Bank Settlement.
           </span>
         </div>
       )}

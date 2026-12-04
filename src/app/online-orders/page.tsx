@@ -1304,13 +1304,13 @@ export default function OnlineOrdersPage() {
               ? `Reverses -${formatQar(tot)} from Corporate Bank and moves order to ${switchMethod} (PENDING_SETTLEMENT).`
               : `Moves order to ${switchMethod} platform delivery (PENDING_SETTLEMENT until batch settlement).`;
           } else if (!wasPaid && newIsBank) {
-            impactNote = `Adds +${formatQar(tot)} directly to Corporate Bank and marks Order & Invoice PAID.`;
+            impactNote = `Moves ${formatQar(tot)} to Pending Bank Settlement (0.00 added to Bank until settled in Bank Settlement).`;
           } else if ((wasPaid || oldIsBank) && switchMethod === 'CASH_ON_DELIVERY') {
             impactNote = oldIsBank
               ? `Reverses -${formatQar(tot)} from Corporate Bank and sets order to pending Cash on Delivery (COD).`
               : 'Sets order to pending Cash on Delivery (COD · 0.00 drawer/bank).';
           } else if (!wasPaid && switchMethod === 'SPLIT') {
-            impactNote = `Posts Card portion (${formatQar(skNum)}) to Bank now; Cash portion (${formatQar(scNum)}) stays Pending Bank Settlement.`;
+            impactNote = `Cash portion (${formatQar(scNum)}) posts to Cash Safe now; Card portion (${formatQar(skNum)}) stays Pending Bank Settlement.`;
           }
 
           return (
@@ -1328,7 +1328,7 @@ export default function OnlineOrdersPage() {
                   <div className="font-bold flex items-center gap-1.5">
                     <CreditCard size={13} /> Card Machine
                   </div>
-                  <div className="text-[10px] opacity-80 mt-0.5">Paid to Corporate Bank</div>
+                  <div className="text-[10px] opacity-80 mt-0.5">Pending Bank Settlement</div>
                 </button>
                 <button
                   type="button"
@@ -1342,7 +1342,7 @@ export default function OnlineOrdersPage() {
                   <div className="font-bold flex items-center gap-1.5">
                     <Zap size={13} /> Fawran Bank
                   </div>
-                  <div className="text-[10px] opacity-80 mt-0.5">Instant Bank (Separate)</div>
+                  <div className="text-[10px] opacity-80 mt-0.5">Pending Bank Settlement</div>
                 </button>
                 <button
                   type="button"

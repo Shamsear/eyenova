@@ -14,7 +14,7 @@ import {
   getAvailableOpticalStockInTx,
   isAggregatorSourceOrMethod,
   isDeferredCodMethod,
-  isPendingCashMethod,
+  isPendingBankMethod,
   mapDbOrderSource,
   mapDbPaymentMethod,
   nextSequentialNumber,
@@ -400,9 +400,9 @@ export async function POST(req: NextRequest) {
       const cleanSplitCash = paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCash ?? cashTendered ?? 0)) : 0;
       const cleanSplitCard =
         paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCard ?? Math.max(0, grandTotal - cleanSplitCash))) : 0;
-      const isPendingCash = !isAggregator && (isPayOnDelivery || isPendingCashMethod(dbPaymentMethod));
-      const isSplitWithPendingCash = !isAggregator && dbPaymentMethod === 'SPLIT' && cleanSplitCash > 0.005;
-      const hasPendingSettlement = isAggregator || isPendingCash || isSplitWithPendingCash;
+      const isPendingBank = !isAggregator && !isPayOnDelivery && dbPaymentMethod !== 'SPLIT' && isPendingBankMethod(dbPaymentMethod);
+      const isSplitWithPendingCard = !isAggregator && dbPaymentMethod === 'SPLIT' && cleanSplitCard > 0.005;
+      const hasPendingSettlement = isAggregator || isPayOnDelivery || isPendingBank || isSplitWithPendingCard;
 
       const orderStatus = hasDeficit
         ? 'AWAITING_STOCK'
@@ -415,7 +415,13 @@ export async function POST(req: NextRequest) {
         : 'PAYMENT_CONFIRMED';
       const fulfillmentType = isAggregator || isOnlineChannel ? 'HOME_DELIVERY' : 'IN_STORE_TAKEOUT';
       const paymentStatus = hasPendingSettlement ? 'PENDING' : 'PAID';
-      const invoiceStatus = hasPendingSettlement ? 'PENDING_SETTLEMENT' : 'PAID';
+      const invoiceStatus = isAggregator
+        ? 'PENDING_SETTLEMENT'
+        : isPayOnDelivery
+        ? 'ISSUED'
+        : isPendingBank || isSplitWithPendingCard
+        ? 'PENDING_SETTLEMENT'
+        : 'PAID';
       const paidAt = hasPendingSettlement ? null : now;
 
       let finalPayRef = cleanOptStr(paymentReference);
@@ -609,24 +615,24 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // 7. Post to CompanyTreasury + FinancialAuditLedger for immediately collected non-cash tenders
-      if (!isAggregator && !isPendingCash) {
-        let ledgerChannel = 'BANK';
+      // 7. Post to CompanyTreasury + FinancialAuditLedger for immediately collected Cash / Split-Cash / Store Credit
+      if (!isAggregator && !isPayOnDelivery && !isPendingBank && !(dbPaymentMethod === 'SPLIT' && cleanSplitCash <= 0.005)) {
+        let ledgerChannel = 'CASH';
         let cashDelta = 0;
         let bankDelta = 0;
         let profitDelta = totalGrossProfit;
 
         if (dbPaymentMethod === 'SPLIT') {
-          ledgerChannel = 'BANK';
-          cashDelta = 0;
-          bankDelta = cleanSplitCard;
-          const cardRatio = grandTotal > 0 ? cleanSplitCard / grandTotal : 1;
-          profitDelta = Math.round(totalGrossProfit * cardRatio * 100) / 100;
+          ledgerChannel = 'SPLIT';
+          cashDelta = cleanSplitCash;
+          bankDelta = 0;
+          const cashRatio = grandTotal > 0 ? cleanSplitCash / grandTotal : 1;
+          profitDelta = Math.round(totalGrossProfit * cashRatio * 100) / 100;
         } else if (dbPaymentMethod === 'STORE_CREDIT') {
           ledgerChannel = 'STORE_CREDIT';
         } else {
-          ledgerChannel = 'BANK';
-          bankDelta = grandTotal;
+          ledgerChannel = 'CASH';
+          cashDelta = grandTotal;
         }
 
         if (bankDelta > 0 || cashDelta > 0 || ledgerChannel === 'STORE_CREDIT') {
@@ -640,15 +646,15 @@ export async function POST(req: NextRequest) {
             referenceId: orderNumber,
             operatorName,
             notes: `${targetOrderId ? 'Edited ' : ''}POS Sale ${orderNumber} (${dbPaymentMethod} -> ${ledgerChannel}${
-              dbPaymentMethod === 'SPLIT' && cleanSplitCash > 0 ? `, Cash ${cleanSplitCash.toFixed(2)} QAR Pending Settlement` : ''
+              dbPaymentMethod === 'SPLIT' && cleanSplitCard > 0 ? `, Card ${cleanSplitCard.toFixed(2)} QAR Pending Bank Settlement` : ''
             }) - ${lines.length} items`,
             timestamp: now,
           });
         }
       }
 
-      // 8. Update open CashRegisterShift (pending cash/COD does NOT inflate drawer expected cash)
-      if (!isAggregator && !isPendingCash) {
+      // 8. Update open CashRegisterShift (Cash/Split-Cash hits drawer immediately; Card/Fawran tracks shift terminal slips)
+      if (!isAggregator && !isPayOnDelivery) {
         let activeShiftId = cleanOptStr(shiftId);
         if (activeShiftId === 'SHIFT-AUTO') activeShiftId = null;
 
@@ -663,20 +669,26 @@ export async function POST(req: NextRequest) {
 
         if (activeShiftId && !targetOrderId) {
           if (dbPaymentMethod === 'SPLIT') {
-            if (cleanSplitCard > 0) {
+            if (cleanSplitCash > 0 || cleanSplitCard > 0) {
               await tx.cashRegisterShift.update({
                 where: { id: activeShiftId },
                 data: {
-                  cardSales: { increment: cleanSplitCard },
+                  ...(cleanSplitCash > 0 ? { splitCashSales: { increment: cleanSplitCash } } : {}),
+                  ...(cleanSplitCard > 0 ? { cardSales: { increment: cleanSplitCard } } : {}),
                 },
               });
             }
+          } else if (['CASH', 'IN_STORE_PAYMENT', 'IN_STORE_CASH'].includes(dbPaymentMethod)) {
+            await tx.cashRegisterShift.update({
+              where: { id: activeShiftId },
+              data: { cashSales: { increment: grandTotal } },
+            });
           } else if (dbPaymentMethod === 'FAWRAN') {
             await tx.cashRegisterShift.update({
               where: { id: activeShiftId },
               data: { fawranSales: { increment: grandTotal } },
             });
-          } else if (['CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY'].includes(dbPaymentMethod)) {
+          } else if (['CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'BANK', 'ONLINE_CARD'].includes(dbPaymentMethod)) {
             await tx.cashRegisterShift.update({
               where: { id: activeShiftId },
               data: { cardSales: { increment: grandTotal } },

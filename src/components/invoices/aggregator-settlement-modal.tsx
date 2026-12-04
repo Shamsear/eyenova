@@ -46,7 +46,7 @@ interface InvoiceItem {
   items?: InvoiceProductItem[];
 }
 
-export type SettlementPlatform = 'CASH' | 'SNOONU' | 'TALABAT' | 'RAFEEQ';
+export type SettlementPlatform = 'BANK' | 'SNOONU' | 'TALABAT' | 'RAFEEQ';
 
 interface PendingClawbackItem {
   id: string;
@@ -79,7 +79,7 @@ interface BillAmountState {
 }
 
 const PLATFORMS: { id: SettlementPlatform; label: string; color: string; active: string }[] = [
-  { id: 'CASH', label: 'Cash / COD', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-emerald-700 text-white border-emerald-700 shadow-xs' },
+  { id: 'BANK', label: 'Card / Bank', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs' },
   { id: 'SNOONU', label: 'Snoonu', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-red-600 text-white border-red-600 shadow-xs' },
   { id: 'TALABAT', label: 'Talabat', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-orange-600 text-white border-orange-600 shadow-xs' },
   { id: 'RAFEEQ', label: 'Rafeeq', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-rose-800 text-white border-rose-800 shadow-xs' },
@@ -92,10 +92,10 @@ function getBillSettlementGroup(inv: InvoiceItem): string {
   const pm = (inv.paymentMethod || '').toUpperCase();
   const ref = (inv.paymentReference || '').toUpperCase();
   if (
-    ['CASH', 'IN_STORE_PAYMENT', 'IN_STORE_CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY', 'SPLIT'].includes(pm) ||
+    ['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'FAWRAN', 'ONLINE', 'ONLINE_CARD', 'BANK', 'BANK_TRANSFER', 'TRANSFER', 'SPLIT'].includes(pm) ||
     ref.includes('SPLIT:')
   ) {
-    return 'CASH';
+    return 'BANK';
   }
   return ch;
 }
@@ -104,7 +104,7 @@ function isPendingBillForPlatform(inv: InvoiceItem, targetPlatform: SettlementPl
   if (getBillSettlementGroup(inv) !== targetPlatform) return false;
   if (inv.totalQar <= 0 || inv.paidAt) return false;
   if (inv.status === 'PENDING_SETTLEMENT' || inv.status === 'PARTIALLY_REFUNDED') return true;
-  if (targetPlatform === 'CASH' && inv.status === 'ISSUED') return true;
+  if (targetPlatform === 'BANK' && inv.status === 'ISSUED') return true;
   return false;
 }
 
@@ -145,7 +145,7 @@ export function AggregatorSettlementModal({
   onClose,
   invoices,
   onSettlementSuccess,
-  initialPlatform = 'CASH',
+  initialPlatform = 'BANK',
   focusInvoiceId = null,
 }: AggregatorSettlementModalProps) {
   const [selectedPlatform, setSelectedPlatform] = useState<SettlementPlatform | null>(null);
@@ -191,8 +191,8 @@ export function AggregatorSettlementModal({
       disableDismiss={isSubmitting}
       maxWidthClass="sm:max-w-3xl"
       icon={<Truck size={16} className="text-[#1D4ED8]" />}
-      title="Pending Cash & Aggregator Bank Settlement"
-      subtitle="Reconcile Cash / COD & platform payouts, deduct commissions, and deposit net to Bank"
+      title="Pending Card / Bank & Aggregator Settlement"
+      subtitle="Reconcile Card / Bank & platform payouts, deduct fees/commissions, and deposit net to Bank"
       bodyClassName="p-0 flex flex-col flex-1 min-h-0 overflow-hidden"
     >
       {isOpen && (
@@ -877,7 +877,7 @@ function AggregatorSettlementInner({
         <div className="border border-[#E2E8F0] rounded-lg overflow-hidden max-h-72 overflow-y-auto">
           {platformBills.length === 0 ? (
             <div className="py-8 text-center text-slate-400 text-xs">
-              No pending bills for {platform === 'CASH' ? 'Cash / COD' : platform}. All orders are settled to Bank.
+              No pending bills for {platform === 'BANK' ? 'Card / Bank' : platform}. All orders are settled to Bank.
             </div>
           ) : (
             <div className="divide-y divide-[#E2E8F0] text-[11px]">
@@ -917,10 +917,10 @@ function AggregatorSettlementInner({
                             <span className="font-mono font-bold text-[#0B1220] truncate">
                               {b.invoiceNumber}
                             </span>
-                            {platform === 'CASH' && b.paymentMethod && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-semibold shrink-0">
+                            {platform === 'BANK' && b.paymentMethod && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-mono font-semibold shrink-0">
                                 {b.paymentMethod === 'SPLIT'
-                                  ? `Split Cash (Orig ${formatQar(b.originalTotalQar ?? b.totalQar)})`
+                                  ? `Split Card (Orig ${formatQar(b.originalTotalQar ?? b.totalQar)})`
                                   : b.paymentMethod.replace(/_/g, ' ')}
                               </span>
                             )}
@@ -1142,10 +1142,10 @@ function AggregatorSettlementInner({
             <div>
               <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                 <label className="text-[11px] font-bold text-[#0B1220]">
-                  {platform === 'CASH' ? 'Commission / Courier Fee (% / QAR)' : 'Platform Commission (% / QAR)'}
+                  {platform === 'BANK' ? 'Bank / Card Fee (% / QAR)' : 'Platform Commission (% / QAR)'}
                 </label>
                 <div className="flex flex-wrap items-center gap-1">
-                  {(platform === 'CASH' ? [0, 1, 2, 5, 10] : [12, 15, 18, 20, 22, 25]).map((pct) => (
+                  {(platform === 'BANK' ? [0, 1, 1.5, 2, 2.5, 5] : [12, 15, 18, 20, 22, 25]).map((pct) => (
                     <button
                       key={pct}
                       type="button"
@@ -1200,7 +1200,7 @@ function AggregatorSettlementInner({
                 type="text"
                 value={statementRef}
                 onChange={(e) => setStatementRef(e.target.value)}
-                placeholder={platform === 'CASH' ? 'e.g. QNB-DEPOSIT-20261203' : 'e.g. SNOONU-OCT-WEEK4'}
+                placeholder={platform === 'BANK' ? 'e.g. QNB-SETTLE-20261204' : 'e.g. SNOONU-OCT-WEEK4'}
                 className="w-full min-h-[40px] sm:h-8.5 px-3 text-[16px] sm:text-xs font-mono bg-white border border-[#CBD5E1] rounded-lg focus:border-[#1D4ED8] focus:outline-hidden"
               />
             </div>
@@ -1214,7 +1214,7 @@ function AggregatorSettlementInner({
                 onChange={(e) => {
                   const val = e.target.value;
                   setSettledDate(val);
-                  if (/^(CASH|SNOONU|TALABAT|RAFEEQ)-PAYOUT-\d{8}$/.test(statementRef)) {
+                  if (/^(BANK|CARD|CASH|SNOONU|TALABAT|RAFEEQ)-PAYOUT-\d{8}$/.test(statementRef)) {
                     setStatementRef(`${platform}-PAYOUT-${val.replace(/-/g, '')}`);
                   }
                 }}

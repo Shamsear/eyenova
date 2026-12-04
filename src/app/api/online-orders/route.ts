@@ -10,7 +10,7 @@ import {
   cleanOptStr,
   extractSplitAmounts,
   getAvailableOpticalStockInTx,
-  isPendingCashMethod,
+  isPendingBankMethod,
   normalizeQatarPhone,
   resolveActiveStoreId,
   restoreStockInTx,
@@ -202,18 +202,18 @@ export async function POST(req: NextRequest) {
         if (Math.abs(oldCash) < 0.001 && Math.abs(oldBank) < 0.001 && (wasPaid || oldPm === 'SPLIT')) {
           if (oldPm === 'SPLIT') {
             const sp = extractSplitAmounts(order.paymentReference, totalQar);
-            oldCash = wasPaid ? sp.cash : 0;
-            oldBank = sp.card;
-          } else if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'FAWRAN', 'ONLINE', 'ONLINE_CARD'].includes(oldPm)) {
-            oldBank = totalQar;
-          } else if (!isPendingCashMethod(oldPm, order.paymentReference) && oldPm !== 'STORE_CREDIT' && !['SNOONU', 'TALABAT', 'RAFEEQ'].includes(oldPm)) {
+            oldCash = sp.cash;
+            oldBank = wasPaid ? sp.card : 0;
+          } else if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'FAWRAN', 'ONLINE', 'ONLINE_CARD', 'BANK', 'BANK_TRANSFER', 'TRANSFER'].includes(oldPm)) {
+            oldBank = wasPaid ? totalQar : 0;
+          } else if (wasPaid && oldPm !== 'STORE_CREDIT' && !['SNOONU', 'TALABAT', 'RAFEEQ'].includes(oldPm)) {
             oldCash = totalQar;
           }
         }
 
         let newDbMethod = 'CASH_ON_DELIVERY';
-        const newCashTarget = 0;
-        let newBankTarget = 0;
+        let newCashTarget = 0;
+        const newBankTarget = 0;
         let splitCashVal = 0;
         let splitCardVal = 0;
         let newPayRef = cleanOptStr(paymentReference);
@@ -233,7 +233,8 @@ export async function POST(req: NextRequest) {
         } else if (targetRaw === 'CASH') {
           newDbMethod = 'CASH';
           targetChan = 'CASH';
-          newPayRef = newPayRef || 'Cash (Pending Bank Settlement)';
+          newCashTarget = totalQar;
+          newPayRef = newPayRef || 'Cash (Cash Safe)';
           if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes((order.orderSource || '').toUpperCase())) {
             newOrderSource =
               order.id.startsWith('ORD-SH-') || order.orderNumber.startsWith('SH-')
@@ -243,8 +244,7 @@ export async function POST(req: NextRequest) {
         } else if (targetRaw === 'FAWRAN') {
           newDbMethod = 'FAWRAN';
           targetChan = 'BANK';
-          newBankTarget = totalQar;
-          newPayRef = newPayRef || 'FAWRAN';
+          newPayRef = newPayRef || 'FAWRAN (Pending Bank Settlement)';
           if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes((order.orderSource || '').toUpperCase())) {
             newOrderSource =
               order.id.startsWith('ORD-SH-') || order.orderNumber.startsWith('SH-')
@@ -256,11 +256,10 @@ export async function POST(req: NextRequest) {
           targetChan = targetRaw;
           newOrderSource = targetRaw;
           newPayRef = newPayRef || `${targetRaw} Platform Delivery (Pending Settlement)`;
-        } else if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'ONLINE_CARD'].includes(targetRaw)) {
+        } else if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'ONLINE_CARD', 'BANK', 'BANK_TRANSFER', 'TRANSFER'].includes(targetRaw)) {
           newDbMethod = targetRaw === 'CARD' ? 'CREDIT_CARD' : targetRaw;
           targetChan = 'BANK';
-          newBankTarget = totalQar;
-          newPayRef = newPayRef || 'CARD';
+          newPayRef = newPayRef || `${newDbMethod} (Pending Bank Settlement)`;
           if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes((order.orderSource || '').toUpperCase())) {
             newOrderSource =
               order.id.startsWith('ORD-SH-') || order.orderNumber.startsWith('SH-')
@@ -277,8 +276,8 @@ export async function POST(req: NextRequest) {
               `Split amounts (${splitCashVal.toFixed(2)} + ${splitCardVal.toFixed(2)}) must match order total ${totalQar.toFixed(2)} QAR.`
             );
           }
-          newBankTarget = splitCardVal;
-          newPayRef = `SPLIT: Cash ${splitCashVal.toFixed(2)} QAR (Pending Bank Settlement) + Card ${splitCardVal.toFixed(2)} QAR${
+          newCashTarget = splitCashVal;
+          newPayRef = `SPLIT: Cash ${splitCashVal.toFixed(2)} QAR + Card ${splitCardVal.toFixed(2)} QAR (Pending Bank Settlement)${
             newPayRef ? ` (${newPayRef})` : ''
           }`;
           if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes((order.orderSource || '').toUpperCase())) {
@@ -292,10 +291,12 @@ export async function POST(req: NextRequest) {
         }
 
         const isTargetAggregator = ['SNOONU', 'TALABAT', 'RAFEEQ'].includes(newDbMethod);
+        const isTargetBankDeferred = isPendingBankMethod(newDbMethod);
         const isTargetDeferred =
           isTargetAggregator ||
-          ['CASH_ON_DELIVERY', 'CASH'].includes(newDbMethod) ||
-          (newDbMethod === 'SPLIT' && splitCashVal > 0.005);
+          newDbMethod === 'CASH_ON_DELIVERY' ||
+          isTargetBankDeferred ||
+          (newDbMethod === 'SPLIT' && splitCardVal > 0.005);
         const newPayStatus = isTargetDeferred ? 'PENDING' : 'PAID';
         const isDeliveredAlready = stUp === 'DELIVERED' || stUp === 'COMPLETED';
         const newInvStatus =
@@ -801,7 +802,7 @@ export async function POST(req: NextRequest) {
         let channel = 'CASH';
 
         if (payUp === 'SPLIT') {
-          channel = 'BANK';
+          channel = 'SPLIT';
           cashCollected = Math.max(0, Number(splitCashAmount ?? orderTotal / 2));
           bankCollected = Math.max(0, Number(splitCardAmount ?? orderTotal - cashCollected));
           if (Math.abs(cashCollected + bankCollected - orderTotal) > 0.05) {
@@ -810,51 +811,51 @@ export async function POST(req: NextRequest) {
             );
           }
           newPaymentMethod = 'SPLIT';
-          newPayRef = `SPLIT COD: Cash ${cashCollected.toFixed(2)} QAR (Pending Bank Settlement) + Card ${bankCollected.toFixed(2)} QAR${paymentReference ? ` (${paymentReference})` : ''}`;
+          newPayRef = `SPLIT COD: Cash ${cashCollected.toFixed(2)} QAR + Card ${bankCollected.toFixed(2)} QAR (Pending Bank Settlement)${paymentReference ? ` (${paymentReference})` : ''}`;
         } else if (payUp === 'FAWRAN') {
           channel = 'BANK';
           bankCollected = orderTotal;
           newPaymentMethod = 'FAWRAN';
-          newPayRef = cleanOptStr(paymentReference) || 'Fawran Instant Bank Transfer';
-        } else if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD_QPAY'].includes(payUp)) {
+          newPayRef = cleanOptStr(paymentReference) || 'Fawran Instant Bank Transfer (Pending Settlement)';
+        } else if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'BANK', 'BANK_TRANSFER'].includes(payUp)) {
           channel = 'BANK';
           bankCollected = orderTotal;
-          newPaymentMethod = payUp === 'DEBIT_CARD_QPAY' ? 'DEBIT_CARD_QPAY' : 'CREDIT_CARD';
-          newPayRef = cleanOptStr(paymentReference) || 'Delivery Terminal Payment';
+          newPaymentMethod = payUp === 'DEBIT_CARD_QPAY' ? 'DEBIT_CARD_QPAY' : payUp === 'BANK' || payUp === 'BANK_TRANSFER' ? 'BANK' : 'CREDIT_CARD';
+          newPayRef = cleanOptStr(paymentReference) || 'Delivery Terminal Payment (Pending Settlement)';
         } else {
           channel = 'CASH';
           cashCollected = orderTotal;
           newPaymentMethod = 'CASH';
-          newPayRef = cleanOptStr(paymentReference) || 'Cash Collected on Delivery (Pending Bank Settlement)';
+          newPayRef = cleanOptStr(paymentReference) || 'Cash Collected on Delivery (Cash Safe)';
         }
 
-        const hasPendingCashPart = cashCollected > 0.005;
+        const hasPendingBankPart = bankCollected > 0.005;
         const totalProfit = order.items.reduce((s, it) => s + Number(it.grossProfitQar || 0), 0);
 
-        // Cash / COD collected cash stays 0 in Safe/Bank until reconciled & settled to Bank with commission.
-        if (bankCollected > 0) {
-          const cardRatio = orderTotal > 0 ? bankCollected / orderTotal : 1;
+        // Cash collected on delivery posts immediately to Cash Safe; Card/Bank portions stay 0 in Bank until settled in Bank Settlement.
+        if (cashCollected > 0) {
+          const cashRatio = orderTotal > 0 ? cashCollected / orderTotal : 1;
           await applyTreasuryMutationInTx(tx, {
             txType: 'SALE_REVENUE',
-            cashDelta: 0,
-            bankDelta: bankCollected,
-            profitImpactQar: Math.round(totalProfit * cardRatio * 100) / 100,
+            cashDelta: cashCollected,
+            bankDelta: 0,
+            profitImpactQar: Math.round(totalProfit * cashRatio * 100) / 100,
             paymentChannel: channel,
             referenceType: 'ORDER',
             referenceId: order.orderNumber,
             operatorName: opName,
-            notes: `Delivery Card Payment Collected for ${order.orderNumber} (${newPaymentMethod}${hasPendingCashPart ? `, Cash ${cashCollected.toFixed(2)} QAR Pending Settlement` : ''})${notes ? ` | ${notes}` : ''}`,
+            notes: `Delivery Cash Collected for ${order.orderNumber} (${newPaymentMethod}${hasPendingBankPart ? `, Card ${bankCollected.toFixed(2)} QAR Pending Settlement` : ''})${notes ? ` | ${notes}` : ''}`,
             timestamp: now,
           });
         }
 
-        newPaymentStatus = hasPendingCashPart ? 'PENDING' : 'PAID';
+        newPaymentStatus = hasPendingBankPart ? 'PENDING' : 'PAID';
 
         await tx.invoice.updateMany({
           where: { orderId: order.id },
           data: {
-            status: hasPendingCashPart ? 'PENDING_SETTLEMENT' : 'PAID',
-            paidAt: hasPendingCashPart ? null : now,
+            status: hasPendingBankPart ? 'PENDING_SETTLEMENT' : 'PAID',
+            paidAt: hasPendingBankPart ? null : now,
             hasInventoryDeficit: false,
             trackingNumber: trackingFormatted,
             updatedAt: now,

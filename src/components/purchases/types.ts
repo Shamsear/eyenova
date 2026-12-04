@@ -172,6 +172,7 @@ export interface SupplierReturnItemDto {
   isFoc?: boolean;
   quantity: number;
   unitCostQar: number;
+  originalUnitCostQar?: number;
   reason: string | null;
 }
 
@@ -185,9 +186,11 @@ export interface SupplierReturnDto {
   poNumber: string | null;
   returnDate: string;
   totalAmountQar: number;
+  originalCostTotalQar?: number;
+  lossAmountQar?: number;
   apReducedQar?: number;
   reason: string;
-  refundDestination: 'SUPPLIER_CREDIT' | 'AP_REDUCTION' | 'CASH_SAFE' | 'BANK' | string;
+  refundDestination: 'SUPPLIER_CREDIT' | 'AP_REDUCTION' | 'CASH_SAFE' | 'BANK' | 'NO_REFUND' | string;
   operatorName: string;
   notes: string | null;
   items: SupplierReturnItemDto[];

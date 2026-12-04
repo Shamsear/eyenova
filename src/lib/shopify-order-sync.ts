@@ -12,6 +12,7 @@ import {
   nextSequentialNumber,
   normalizeQatarPhone,
   resolveActiveStoreId,
+  restoreStockInTx,
 } from '@/lib/pos-helpers';
 
 export interface ShopifyLineItemPayload {
@@ -200,9 +201,10 @@ export async function upsertShopifyOrderFromPayload(
       const finStatus = String(payload.financial_status || '').toLowerCase();
       const fulStatus = String(payload.fulfillment_status || '').toLowerCase();
       const shPaid = finStatus === 'paid' || finStatus === 'authorized';
+      const isCodExisting = existing.paymentMethod === 'CASH_ON_DELIVERY' || existing.paymentMethod === 'CASH';
       let transitionedToPaid = false;
 
-      if (shPaid && existing.paymentStatus === 'PENDING') {
+      if (shPaid && existing.paymentStatus === 'PENDING' && isCodExisting) {
         ordUpdateData.paymentStatus = 'PAID';
         transitionedToPaid = true;
       }
@@ -335,8 +337,9 @@ export async function upsertShopifyOrderFromPayload(
           await tx.order.update({
             where: { id: existing.id },
             data: {
-              orderStatus: isFull ? 'REFUNDED' : existing.orderStatus,
+              orderStatus: isCancelled ? 'CANCELLED' : isFull ? 'REFUNDED' : existing.orderStatus,
               paymentStatus: isFull ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
+              ...(isFull ? { hasInventoryDeficit: false } : {}),
               updatedAt: now,
             },
           });
@@ -358,12 +361,78 @@ export async function upsertShopifyOrderFromPayload(
           });
         }
 
-        if (isCancelled && !['CANCELLED', 'REFUNDED'].includes(existing.orderStatus) && unrecordedRefund <= 0.01) {
-          discrepancies.push({
-            orderNumber,
-            shopifyOrderId: shId,
-            type: 'CANCELLED_ON_SHOPIFY',
-            detail: `Cancelled on Shopify but POS order status is ${existing.orderStatus}`,
+        if (isCancelled && !['CANCELLED', 'REFUNDED', 'RTO'].includes(existing.orderStatus) && unrecordedRefund <= 0.01) {
+          const now = new Date();
+          const itemsToRelease = await tx.orderItem.findMany({
+            where: { orderId: existing.id },
+            select: {
+              id: true,
+              productId: true,
+              quantity: true,
+              returnedQuantity: true,
+              isBackorder: true,
+              allocatedBatchId: true,
+              batchId: true,
+              power: true,
+              cylinder: true,
+              axis: true,
+            },
+          });
+          for (const oi of itemsToRelease) {
+            const rem = Math.max(0, oi.quantity - Number(oi.returnedQuantity || 0));
+            if (rem <= 0) continue;
+            const batchRef = oi.allocatedBatchId || oi.batchId || null;
+            if (!oi.isBackorder && batchRef && batchRef !== 'NON_BATCHED') {
+              await restoreStockInTx(tx, {
+                productId: oi.productId,
+                storeId,
+                quantity: rem,
+                batchId: batchRef,
+                power: oi.power !== null ? String(oi.power) : null,
+                cylinder: oi.cylinder !== null ? String(oi.cylinder) : null,
+                axis: oi.axis,
+              });
+              await tx.stockAdjustment.create({
+                data: {
+                  id: `ADJ-SH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+                  productId: oi.productId,
+                  storeId,
+                  batchId: batchRef,
+                  systemQty: 0,
+                  countedQty: 0,
+                  deltaQty: rem,
+                  reason: 'RETURN',
+                  note: `Shopify Cancelled (${existing.orderNumber}) +${rem}`,
+                },
+              });
+            }
+            await tx.orderItem.update({
+              where: { id: oi.id },
+              data: { returnedQuantity: oi.quantity },
+            });
+          }
+          if (inv && !['CANCELLED', 'REFUNDED'].includes(inv.status)) {
+            await tx.invoice.update({
+              where: { id: inv.id },
+              data: { status: 'CANCELLED', updatedAt: now },
+            });
+          }
+          await tx.order.update({
+            where: { id: existing.id },
+            data: {
+              orderStatus: 'CANCELLED',
+              paymentStatus: existing.paymentStatus === 'PAID' ? 'REFUNDED' : 'CANCELLED',
+              hasInventoryDeficit: false,
+              updatedAt: now,
+            },
+          });
+          await writeAuditLog(tx, {
+            action: 'SHOPIFY_ORDER_CANCELLED',
+            cashierName: operatorName,
+            storeId,
+            entityType: 'Order',
+            entityId: existing.orderNumber,
+            details: `Auto-cancelled via Shopify ${opts?.createdFrom || 'sync'}`,
           });
         }
       }
@@ -413,9 +482,10 @@ export async function upsertShopifyOrderFromPayload(
     const isCod = gateways.includes('cash') || gateways.includes('cod');
     const isPaid = finStatus === 'paid' || finStatus === 'authorized';
     const paymentMethod = isCod ? 'CASH_ON_DELIVERY' : 'CREDIT_CARD';
-    const paymentStatus = isPaid ? 'PAID' : 'PENDING';
+    const isPendingBankSettlement = !isCod;
+    const paymentStatus = isPendingBankSettlement ? 'PENDING' : isPaid ? 'PAID' : 'PENDING';
     const orderStatus = fulStatus === 'fulfilled' ? 'DELIVERED' : 'CONFIRMED';
-    const invoiceStatus = isPaid ? 'PAID' : 'ISSUED';
+    const invoiceStatus = isPendingBankSettlement ? 'PENDING_SETTLEMENT' : isPaid ? 'PAID' : 'ISSUED';
     const subtotalQar = round2(payload.subtotal_price);
     const discountQar = round2(payload.total_discounts);
     const deliveryFeeQar = round2(payload.total_shipping_price_set?.shop_money?.amount);
@@ -578,7 +648,7 @@ export async function upsertShopifyOrderFromPayload(
         totalQar: shTotal,
         refundedAmountQar: 0,
         issuedAt: createdAt,
-        paidAt: isPaid ? createdAt : null,
+        paidAt: !isPendingBankSettlement && isPaid ? createdAt : null,
         createdAt,
         updatedAt: createdAt,
         hasInventoryDeficit: anyDeficit,
@@ -586,7 +656,7 @@ export async function upsertShopifyOrderFromPayload(
       },
     });
 
-    if (isPaid && shTotal > 0) {
+    if (!isPendingBankSettlement && isPaid && shTotal > 0) {
       await applyTreasuryMutationInTx(tx, {
         txType: 'SHOPIFY_SALE',
         cashDelta: isCod ? shTotal : 0,

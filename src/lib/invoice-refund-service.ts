@@ -13,7 +13,8 @@ import {
   cleanOptStr,
   extractSplitAmounts,
   isAggregatorSourceOrMethod,
-  isPendingCashMethod,
+  isDeferredCodMethod,
+  isPendingBankMethod,
   nextSequentialNumber,
   normalizeQatarPhone,
   resolveActiveStoreId,
@@ -170,7 +171,8 @@ export async function processInvoiceRefund(
 
     const channelKey = getChannelKey(orderRecord?.orderSource, orderRecord?.paymentMethod);
     const isAggregator = isAggregatorSourceOrMethod(orderRecord?.orderSource, orderRecord?.paymentMethod);
-    const isPendingCash = isPendingCashMethod(orderRecord?.paymentMethod, orderRecord?.paymentReference);
+    const isPendingBank = !isAggregator && isPendingBankMethod(orderRecord?.paymentMethod, orderRecord?.paymentReference);
+    const isDeferredCod = !isAggregator && isDeferredCodMethod(orderRecord?.paymentMethod);
     const isSplitOrder =
       (orderRecord?.paymentMethod || '').toUpperCase() === 'SPLIT' ||
       (orderRecord?.paymentReference || '').toUpperCase().includes('SPLIT:');
@@ -185,8 +187,8 @@ export async function processInvoiceRefund(
         /payout|settled/i.test(orderRecord?.notes || '')
     );
 
-    let splitCardPaidRemaining = 0;
-    let splitCashPendingRemaining = 0;
+    let splitCashPaidRemaining = 0;
+    let splitCardPendingRemaining = 0;
     let splitPriorPaidRefunds = 0;
     if (!isAggregator && isSplitOrder && !cashOrAggSettled) {
       const splitAmounts = extractSplitAmounts(orderRecord?.paymentReference, totalPaid);
@@ -200,21 +202,21 @@ export async function processInvoiceRefund(
         );
         splitPriorPaidRefunds = Number(retSums[0]?.paidSum || 0);
         const priorVoidRefunds = Number(retSums[0]?.voidSum || 0);
-        splitCardPaidRemaining = Math.max(0, Math.round((splitAmounts.card - splitPriorPaidRefunds) * 100) / 100);
-        splitCashPendingRemaining = Math.max(0, Math.round((splitAmounts.cash - priorVoidRefunds) * 100) / 100);
+        splitCashPaidRemaining = Math.max(0, Math.round((splitAmounts.cash - splitPriorPaidRefunds) * 100) / 100);
+        splitCardPendingRemaining = Math.max(0, Math.round((splitAmounts.card - priorVoidRefunds) * 100) / 100);
       } else {
-        splitCardPaidRemaining = splitAmounts.card;
-        splitCashPendingRemaining = splitAmounts.cash;
+        splitCashPaidRemaining = splitAmounts.cash;
+        splitCardPendingRemaining = splitAmounts.card;
       }
     }
 
     const settledAggregator = isAggregator && cashOrAggSettled;
     const paidRegularOrder =
       !isAggregator &&
-      (isPendingCash
+      (isPendingBank || isDeferredCod
         ? Boolean(inv.status === 'PAID' || cashOrAggSettled)
         : isSplitOrder
-        ? Boolean(inv.status === 'PAID' || cashOrAggSettled || splitCardPaidRemaining > 0.005)
+        ? Boolean(inv.status === 'PAID' || cashOrAggSettled || splitCashPaidRemaining > 0.005)
         : Boolean(
             inv.status === 'PAID' ||
               inv.paidAt !== null ||
@@ -231,11 +233,11 @@ export async function processInvoiceRefund(
         dest = 'PENDING_VOID';
       } else if (dest !== 'PENDING_VOID') {
         throw new BusinessValidationError(
-          `Cannot issue ${dest} refund on an unpaid / ${isAggregator ? 'pending-settlement' : 'pending Cash/COD'} invoice. Use PENDING_VOID to cancel/return unpaid goods without cash/credit payout.`
+          `Cannot issue ${dest} refund on an unpaid / ${isAggregator ? 'pending-settlement' : 'pending Bank-settlement / COD'} invoice. Use PENDING_VOID to cancel/return unpaid goods without cash/credit payout.`
         );
       }
     } else if (!isAggregator && isSplitOrder && !cashOrAggSettled) {
-      if (!dest) dest = splitCardPaidRemaining > 0.005 ? 'STORE_CREDIT' : 'PENDING_VOID';
+      if (!dest) dest = splitCashPaidRemaining > 0.005 ? 'STORE_CREDIT' : 'PENDING_VOID';
       if (!['STORE_CREDIT', 'CASH', 'BANK', 'PENDING_VOID'].includes(dest)) {
         throw new BusinessValidationError(
           'Refund destination must be STORE_CREDIT, CASH, BANK, or PENDING_VOID for unsettled Split invoices.'
@@ -335,14 +337,14 @@ export async function processInvoiceRefund(
     }
 
     if (!isAggregator && isSplitOrder && !cashOrAggSettled) {
-      if (dest !== 'PENDING_VOID' && totalReturnRefund > splitCardPaidRemaining + 0.01) {
+      if (dest !== 'PENDING_VOID' && totalReturnRefund > splitCashPaidRemaining + 0.01) {
         throw new BusinessValidationError(
-          `Unsettled Split invoice has only ${splitCardPaidRemaining.toFixed(2)} QAR remaining from the Card payment (${splitCashPendingRemaining.toFixed(2)} QAR Cash is pending Bank settlement). Refund up to ${splitCardPaidRemaining.toFixed(2)} QAR via Card/Store Credit/Cash, settle the Cash portion first, or use PENDING_VOID for up to ${splitCashPendingRemaining.toFixed(2)} QAR of the unpaid Cash portion.`
+          `Unsettled Split invoice has only ${splitCashPaidRemaining.toFixed(2)} QAR remaining from the Cash payment (${splitCardPendingRemaining.toFixed(2)} QAR Card is pending Bank settlement). Refund up to ${splitCashPaidRemaining.toFixed(2)} QAR via Cash/Store Credit/Bank, settle the Card portion first, or use PENDING_VOID for up to ${splitCardPendingRemaining.toFixed(2)} QAR of the unpaid Card portion.`
         );
       }
-      if (dest === 'PENDING_VOID' && totalReturnRefund > splitCashPendingRemaining + 0.01) {
+      if (dest === 'PENDING_VOID' && totalReturnRefund > splitCardPendingRemaining + 0.01) {
         throw new BusinessValidationError(
-          `Pending Cash void (${totalReturnRefund.toFixed(2)} QAR) exceeds remaining unpaid Cash portion (${splitCashPendingRemaining.toFixed(2)} QAR).`
+          `Pending Card void (${totalReturnRefund.toFixed(2)} QAR) exceeds remaining unpaid Card portion (${splitCardPendingRemaining.toFixed(2)} QAR).`
         );
       }
     }

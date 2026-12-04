@@ -128,6 +128,7 @@ export async function GET(req: NextRequest) {
       poStatsRows,
       expiringSoonCount,
       lensReorderRows,
+      rtvLossRows,
     ] = await Promise.all([
       prisma.order.findMany({
         where: periodWhere,
@@ -245,6 +246,19 @@ export async function GET(req: NextRequest) {
           )
           AND o."createdAt" >= (now() - interval '180 days')
       `),
+      prisma.$queryRawUnsafe<{ cnt: number; loss: number }[]>(
+        `
+        SELECT
+          COUNT(*)::int AS "cnt",
+          COALESCE(SUM(COALESCE("lossAmountQar", 0)), 0)::float8 AS "loss"
+        FROM "SupplierReturn"
+        WHERE COALESCE("lossAmountQar", 0) <> 0
+          AND ($1::timestamptz IS NULL OR "returnDate" >= $1::timestamptz)
+          AND ($2::timestamptz IS NULL OR "returnDate" <= $2::timestamptz)
+        `,
+        fromDate || null,
+        toDate || null
+      ),
     ]);
 
     // Preload referenced batches for exact POS EffectiveUnitCostSql parity
@@ -498,7 +512,9 @@ export async function GET(req: NextRequest) {
     }));
 
     const totalOpex = Math.round(periodExpenses.reduce((s, e) => s + e.amountQar, 0) * 100) / 100;
-    const netProfitAfterOpex = Math.round((periodTradingProfit - totalOpex) * 100) / 100;
+    const rtvLossCount = Number(rtvLossRows[0]?.cnt ?? 0);
+    const totalRtvLoss = Math.round(Number(rtvLossRows[0]?.loss ?? 0) * 100) / 100;
+    const netProfitAfterOpex = Math.round((periodTradingProfit - totalOpex - totalRtvLoss) * 100) / 100;
     const netMarginAfterOpex =
       periodRevenue > 0 ? Math.round((netProfitAfterOpex / periodRevenue) * 1000) / 10 : 0;
 
@@ -625,6 +641,8 @@ export async function GET(req: NextRequest) {
         totalDiscount: Math.round(periodDiscount * 100) / 100,
         totalTax: Math.round(periodTax * 100) / 100,
         totalOpex,
+        totalRtvLoss,
+        rtvLossCount,
         netProfit: netProfitAfterOpex,
         netMargin: netMarginAfterOpex,
         posRevenue: Math.round(posRevenueQar * 100) / 100,

@@ -42,19 +42,24 @@ async function computeShiftLiveTotals(tx: TxClient, openedAt: Date, cashierName:
          AND COALESCE(o."notes", '') !~* 'Payout:|Settled'
         THEN i."totalQar" ELSE 0 END), 0)::text AS "cashSales",
       COALESCE(SUM(CASE
-        WHEN o."paymentMethod" IN ('CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'CARD')
-         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+        WHEN UPPER(COALESCE(o."paymentMethod", '')) IN ('CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'CARD', 'ONLINE', 'ONLINE_CARD', 'BANK', 'BANK_TRANSFER', 'TRANSFER')
+         AND COALESCE(o."orderSource"::text, '') NOT IN ('SNOONU', 'TALABAT', 'RAFEEQ')
+         AND i."status" IN ('PAID', 'PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED')
+         AND o."createdAt" >= $1::timestamptz
         THEN i."totalQar"
         WHEN o."paymentMethod" = 'SPLIT' AND COALESCE(o."paymentReference", '') ~ 'Card\\s+[0-9]+(\\.[0-9]+)?'
+         AND o."createdAt" >= $1::timestamptz
         THEN COALESCE((regexp_match(o."paymentReference", 'Card\\s+([0-9]+(?:\\.[0-9]+)?)'))[1]::numeric, 0)
         ELSE 0 END), 0)::text AS "cardSales",
       COALESCE(SUM(CASE
         WHEN UPPER(COALESCE(o."paymentMethod", '')) = 'FAWRAN'
-         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+         AND COALESCE(o."orderSource"::text, '') NOT IN ('SNOONU', 'TALABAT', 'RAFEEQ')
+         AND i."status" IN ('PAID', 'PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED')
+         AND o."createdAt" >= $1::timestamptz
         THEN i."totalQar" ELSE 0 END), 0)::text AS "fawranSales",
       COALESCE(SUM(CASE
         WHEN o."paymentMethod" = 'SPLIT'
-         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+         AND i."status" IN ('PAID', 'PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED')
          AND COALESCE(o."paymentReference", '') ~ 'Cash\\s+[0-9]+(\\.[0-9]+)?'
          AND COALESCE(o."notes", '') !~* 'Payout:|Settled'
         THEN COALESCE((regexp_match(o."paymentReference", 'Cash\\s+([0-9]+(?:\\.[0-9]+)?)'))[1]::numeric, 0)
@@ -63,7 +68,7 @@ async function computeShiftLiveTotals(tx: TxClient, openedAt: Date, cashierName:
         WHEN o."paymentMethod" = 'STORE_CREDIT'
          AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
         THEN i."totalQar" ELSE 0 END), 0)::text AS "otherSales",
-      COUNT(DISTINCT CASE WHEN (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL)) THEN i."id" END)::bigint AS "invCount",
+      COUNT(DISTINCT CASE WHEN (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL) OR (COALESCE(o."orderSource"::text, '') NOT IN ('SNOONU', 'TALABAT', 'RAFEEQ') AND i."status" = 'PENDING_SETTLEMENT' AND o."createdAt" >= $1::timestamptz)) THEN i."id" END)::bigint AS "invCount",
       COALESCE((
         SELECT SUM(
           CASE WHEN COALESCE(oi."isFoc", false) OR COALESCE(pb."isFoc", false) THEN 0
@@ -99,7 +104,9 @@ async function computeShiftLiveTotals(tx: TxClient, openedAt: Date, cashierName:
     WHERE (
       ((i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
         AND COALESCE(i."paidAt", i."createdAt") >= $1::timestamptz)
-      OR (o."paymentMethod" = 'SPLIT' AND i."status" IN ('PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED') AND o."createdAt" >= $1::timestamptz)
+      OR (COALESCE(o."orderSource"::text, '') NOT IN ('SNOONU', 'TALABAT', 'RAFEEQ')
+        AND i."status" IN ('PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED')
+        AND o."createdAt" >= $1::timestamptz)
     )
       AND (
         $2::text IS NULL

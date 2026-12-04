@@ -253,11 +253,64 @@ export async function GET() {
       take: 800,
     });
     const [supplierReturnsRaw, supplierReturnItemsRaw] = await Promise.all([
-      prisma.supplierReturn.findMany({
-        orderBy: { returnDate: 'desc' },
-        take: 500,
-      }),
-      prisma.supplierReturnItem.findMany(),
+      prisma.$queryRawUnsafe<
+        {
+          id: string;
+          returnNumber: string;
+          supplierId: string;
+          supplierName: string;
+          storeId: string | null;
+          purchaseOrderId: string | null;
+          poNumber: string | null;
+          returnDate: Date;
+          totalAmountQar: string;
+          originalCostTotalQar: string;
+          lossAmountQar: string;
+          apReducedQar: string;
+          reason: string;
+          refundDestination: string;
+          operatorName: string;
+          notes: string | null;
+        }[]
+      >(`
+        SELECT "id", "returnNumber", "supplierId", "supplierName", "storeId", "purchaseOrderId", "poNumber",
+               "returnDate",
+               COALESCE("totalAmountQar", 0)::text AS "totalAmountQar",
+               COALESCE("originalCostTotalQar", 0)::text AS "originalCostTotalQar",
+               COALESCE("lossAmountQar", 0)::text AS "lossAmountQar",
+               COALESCE("apReducedQar", 0)::text AS "apReducedQar",
+               "reason", "refundDestination", "operatorName", "notes"
+        FROM "SupplierReturn"
+        ORDER BY "returnDate" DESC
+        LIMIT 500
+      `),
+      prisma.$queryRawUnsafe<
+        {
+          id: string;
+          returnId: string;
+          poItemId: string | null;
+          productId: string;
+          productTitle: string;
+          sku: string | null;
+          batchId: string | null;
+          batchNumber: string | null;
+          power: string | null;
+          cylinder: string | null;
+          axis: number | null;
+          isFoc: boolean;
+          quantity: number;
+          unitCostQar: string;
+          originalUnitCostQar: string;
+          reason: string | null;
+        }[]
+      >(`
+        SELECT "id", "returnId", "poItemId", "productId", "productTitle", "sku", "batchId", "batchNumber",
+               "power", "cylinder", "axis", COALESCE("isFoc", false) AS "isFoc", "quantity"::int AS "quantity",
+               COALESCE("unitCostQar", 0)::text AS "unitCostQar",
+               COALESCE("originalUnitCostQar", 0)::text AS "originalUnitCostQar",
+               "reason"
+        FROM "SupplierReturnItem"
+      `),
     ]);
     const retItemsMap = new Map<
       string,
@@ -276,6 +329,7 @@ export async function GET() {
         isFoc: boolean;
         quantity: number;
         unitCostQar: number;
+        originalUnitCostQar: number;
         reason: string | null;
       }[]
     >();
@@ -296,6 +350,7 @@ export async function GET() {
         isFoc: Boolean(ri.isFoc),
         quantity: ri.quantity,
         unitCostQar: Number(ri.unitCostQar || 0),
+        originalUnitCostQar: Number(ri.originalUnitCostQar || 0),
         reason: ri.reason,
       });
     }
@@ -307,8 +362,10 @@ export async function GET() {
       storeId: sr.storeId || null,
       purchaseOrderId: sr.purchaseOrderId || null,
       poNumber: sr.poNumber,
-      returnDate: sr.returnDate.toISOString(),
+      returnDate: new Date(sr.returnDate).toISOString(),
       totalAmountQar: Number(sr.totalAmountQar || 0),
+      originalCostTotalQar: Number(sr.originalCostTotalQar || 0),
+      lossAmountQar: Number(sr.lossAmountQar || 0),
       apReducedQar: Number(sr.apReducedQar || 0),
       reason: sr.reason,
       refundDestination: sr.refundDestination,
@@ -3343,9 +3400,10 @@ async function handleCreateSupplierReturn(
   const reason = cleanOptStr(body.reason)?.toUpperCase() || 'DAMAGED_OR_DEFECTIVE';
   const destRaw = cleanOptStr(body.refundDestination)?.toUpperCase() || 'SUPPLIER_CREDIT';
   const refundDestination =
-    destRaw === 'CASH_SAFE' || destRaw === 'BANK' || destRaw === 'AP_REDUCTION'
+    destRaw === 'CASH_SAFE' || destRaw === 'BANK' || destRaw === 'AP_REDUCTION' || destRaw === 'NO_REFUND'
       ? destRaw
       : 'SUPPLIER_CREDIT';
+  const isNoRefund = refundDestination === 'NO_REFUND';
   const poNumber = cleanOptStr(body.poNumber);
   const purchaseOrderIdParam = cleanOptStr(body.purchaseOrderId);
   const requestedStoreId = cleanOptStr(body.storeId) || session.activeStoreId;
@@ -3480,10 +3538,15 @@ async function handleCreateSupplierReturn(
         isFoc: boolean;
         quantity: number;
         unitCostQar: number;
+        originalUnitCostQar: number;
         reason: string | null;
       }[] = [];
 
       let totalAmountQar = 0;
+      let originalCostTotalQar = 0;
+      let nonWoCreditTotal = 0;
+      let nonWoOrigTotal = 0;
+      let woCreditTotal = 0;
 
       for (const raw of rawItems) {
         const productId = cleanOptStr(raw.productId);
@@ -3496,11 +3559,17 @@ async function handleCreateSupplierReturn(
           throw new BusinessValidationError(`Quantity for '${prod.titleEn}' must be at least 1.`);
         }
         const itemIsFoc = Boolean(raw.isFoc);
-        const unitCost = itemIsFoc
+        const unitCost =
+          itemIsFoc || isNoRefund
+            ? 0
+            : raw.unitCostQar !== undefined
+              ? Math.max(0, Number(raw.unitCostQar) || 0)
+              : Number(prod.costPriceQar || 0);
+        let origUnitCost = itemIsFoc
           ? 0
-          : raw.unitCostQar !== undefined
-            ? Math.max(0, Number(raw.unitCostQar) || 0)
-            : Number(prod.costPriceQar || 0);
+          : raw.originalUnitCostQar !== undefined && Number(raw.originalUnitCostQar) > 0
+            ? Number(raw.originalUnitCostQar)
+            : Number(prod.costPriceQar || unitCost || 0);
         const itemPower = cleanOptStr(raw.power);
         const itemCyl = cleanOptStr(raw.cylinder);
         const itemAxis = parseAxis(raw.axis);
@@ -3524,6 +3593,7 @@ async function handleCreateSupplierReturn(
               power: string | null;
               cylinder: string | null;
               axis: number | null;
+              origCost: string;
             }[]
           >(
             `
@@ -3532,8 +3602,10 @@ async function handleCreateSupplierReturn(
                    pb."batchNumber",
                    w."power"::text AS "power",
                    w."cylinder"::text AS "cylinder",
-                   w."axis"
+                   w."axis",
+                   COALESCE(NULLIF(w."unitCostQar", 0), p."costPriceQar", 0)::text AS "origCost"
             FROM "InventoryWriteOff" w
+            LEFT JOIN "Product" p ON p."id" = w."productId"
             LEFT JOIN "ProductBatch" pb ON pb."id" = w."batchId"
             WHERE w."id" = $2
             FOR UPDATE OF w
@@ -3551,6 +3623,9 @@ async function handleCreateSupplierReturn(
               `Only ${availWo} unclaimed damaged unit(s) available for '${prod.titleEn}' (${qty} requested).`,
               409
             );
+          }
+          if (!itemIsFoc && Number(wr.origCost || 0) > 0) {
+            origUnitCost = Number(wr.origCost);
           }
           primaryBatchId = requestedBatchId;
           primaryBatchNumber = wr.batchNumber || `DMG-${woId.slice(0, 6).toUpperCase()}`;
@@ -3573,11 +3648,13 @@ async function handleCreateSupplierReturn(
                 cylinder: string | null;
                 axis: number | null;
                 isFoc: boolean;
+                costPriceQar: string;
               }[]
             >(
               `
               SELECT "id", "storeId", COALESCE("quantity", 0) AS "quantity", "batchNumber",
-                     "power", "cylinder", "axis", COALESCE("isFoc", false) AS "isFoc"
+                     "power", "cylinder", "axis", COALESCE("isFoc", false) AS "isFoc",
+                     COALESCE("costPriceQar", 0)::text AS "costPriceQar"
               FROM "ProductBatch"
               WHERE "productId" = $1
                 AND ("status" IS NULL OR "status" = 'ACTIVE')
@@ -3616,6 +3693,7 @@ async function handleCreateSupplierReturn(
             }
 
             let remaining = qty;
+            let batchOrigCostSum = 0;
             for (const b of matchingBatches) {
               if (remaining <= 0) break;
               const take = Math.min(b.quantity, remaining);
@@ -3624,6 +3702,8 @@ async function handleCreateSupplierReturn(
                 primaryBatchId = b.id;
                 primaryBatchNumber = b.batchNumber;
               }
+              const bUnitCost = Number(b.costPriceQar || 0) > 0 ? Number(b.costPriceQar) : Number(prod.costPriceQar || 0);
+              batchOrigCostSum += take * bUnitCost;
 
               await tx.$executeRawUnsafe(
                 `
@@ -3637,6 +3717,9 @@ async function handleCreateSupplierReturn(
                 b.id
               );
               remaining -= take;
+            }
+            if (!itemIsFoc && batchOrigCostSum > 0) {
+              origUnitCost = Math.round((batchOrigCostSum / qty) * 100) / 100;
             }
             await syncProductAndStoreStockFromBatchesInTx(tx, productId, activeStoreId);
             prod.stockQuantity = Math.max(0, prod.stockQuantity - qty);
@@ -3705,7 +3788,17 @@ async function handleCreateSupplierReturn(
           },
         });
 
-        totalAmountQar += qty * unitCost;
+        const effOrigUnitCost = itemIsFoc ? 0 : Math.max(0, Math.round(origUnitCost * 100) / 100);
+        const lineCreditTotal = qty * unitCost;
+        const lineOrigTotal = qty * effOrigUnitCost;
+        totalAmountQar += lineCreditTotal;
+        originalCostTotalQar += lineOrigTotal;
+        if (isWriteOffClaim) {
+          woCreditTotal += lineCreditTotal;
+        } else {
+          nonWoCreditTotal += lineCreditTotal;
+          nonWoOrigTotal += lineOrigTotal;
+        }
         preparedItems.push({
           id: crypto.randomUUID(),
           poItemId: matchedPoItem?.id || null,
@@ -3720,11 +3813,21 @@ async function handleCreateSupplierReturn(
           isFoc: itemIsFoc,
           quantity: qty,
           unitCostQar: unitCost,
+          originalUnitCostQar: effOrigUnitCost,
           reason: itemReason,
         });
       }
 
       totalAmountQar = Math.round(totalAmountQar * 100) / 100;
+      originalCostTotalQar = Math.round(originalCostTotalQar * 100) / 100;
+      const lossAmountQar = Math.round((originalCostTotalQar - totalAmountQar) * 100) / 100;
+      const rtvProfitImpact = Math.round(((nonWoCreditTotal - nonWoOrigTotal) + woCreditTotal) * 100) / 100;
+      const lossAuditMeta =
+        lossAmountQar > 0.005
+          ? ` · Bought Cost: ${originalCostTotalQar.toFixed(2)} QAR, Return Loss: -${lossAmountQar.toFixed(2)} QAR`
+          : lossAmountQar < -0.005
+            ? ` · Bought Cost: ${originalCostTotalQar.toFixed(2)} QAR, Return Gain: +${(-lossAmountQar).toFixed(2)} QAR`
+            : '';
 
       // Apply AP Payable Reduction against linked unpaid PO if requested (overflow credits Vendor Advance Credit matching WPF)
       let apReducedQar = 0;
@@ -3762,8 +3865,8 @@ async function handleCreateSupplierReturn(
         `
         INSERT INTO "SupplierReturn"
           ("id", "returnNumber", "supplierId", "supplierName", "storeId", "purchaseOrderId", "poNumber",
-           "returnDate", "totalAmountQar", "apReducedQar", "reason", "refundDestination", "operatorName", "notes", "createdAt")
-        VALUES ($1, $2, $3, $4, $5, $6, $7, now(), $8, $9, $10, $11, $12, $13, now())
+           "returnDate", "totalAmountQar", "originalCostTotalQar", "lossAmountQar", "apReducedQar", "reason", "refundDestination", "operatorName", "notes", "createdAt")
+        VALUES ($1, $2, $3, $4, $5, $6, $7, now(), $8, $9, $10, $11, $12, $13, $14, $15, now())
         `,
         returnId,
         returnNumber,
@@ -3773,6 +3876,8 @@ async function handleCreateSupplierReturn(
         linkedPo?.id || null,
         linkedPo?.poNumber || poNumber || null,
         totalAmountQar,
+        originalCostTotalQar,
+        lossAmountQar,
         apReducedQar,
         reason,
         refundDestination,
@@ -3784,8 +3889,8 @@ async function handleCreateSupplierReturn(
         await tx.$executeRawUnsafe(
           `
           INSERT INTO "SupplierReturnItem"
-            ("id", "returnId", "poItemId", "productId", "productTitle", "sku", "batchId", "batchNumber", "power", "cylinder", "axis", "isFoc", "quantity", "unitCostQar", "reason")
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            ("id", "returnId", "poItemId", "productId", "productTitle", "sku", "batchId", "batchNumber", "power", "cylinder", "axis", "isFoc", "quantity", "unitCostQar", "originalUnitCostQar", "reason")
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
           `,
           pi.id,
           returnId,
@@ -3801,6 +3906,7 @@ async function handleCreateSupplierReturn(
           pi.isFoc,
           pi.quantity,
           pi.unitCostQar,
+          pi.originalUnitCostQar,
           pi.reason
         );
       }
@@ -3816,23 +3922,27 @@ async function handleCreateSupplierReturn(
             txType: 'RTV_CREDIT',
             cashDelta: 0,
             bankDelta: 0,
+            profitImpactQar: rtvProfitImpact,
             paymentChannel: 'SUPPLIER_CREDIT',
             referenceType: 'SUPPLIER_RETURN',
             referenceId: returnNumber,
             operatorName,
-            notes: `Vendor Advance Credit Note issued for ${supplier.name} (${returnNumber}): +${totalAmountQar.toFixed(2)} QAR`,
+            notes: `Vendor Advance Credit Note issued for ${supplier.name} (${returnNumber}): +${totalAmountQar.toFixed(2)} QAR${lossAuditMeta}`,
           });
         } else if (refundDestination === 'AP_REDUCTION') {
+          let profitImpactPosted = false;
           if (apReducedQar > 0.005) {
+            profitImpactPosted = true;
             await applyTreasuryMutationInTx(tx, {
               txType: 'RTV_CREDIT',
               cashDelta: 0,
               bankDelta: 0,
+              profitImpactQar: rtvProfitImpact,
               paymentChannel: 'AP_REDUCTION',
               referenceType: 'PURCHASE_ORDER',
               referenceId: linkedPo?.poNumber || returnNumber,
               operatorName,
-              notes: `AP Payable Reduction (${returnNumber}) applied to PO ${linkedPo?.poNumber || ''} (-${apReducedQar.toFixed(2)} QAR debt)`,
+              notes: `AP Payable Reduction (${returnNumber}) applied to PO ${linkedPo?.poNumber || ''} (-${apReducedQar.toFixed(2)} QAR debt)${lossAuditMeta}`,
             });
           }
           if (overflowCreditQar > 0.005) {
@@ -3845,11 +3955,12 @@ async function handleCreateSupplierReturn(
               txType: 'RTV_CREDIT',
               cashDelta: 0,
               bankDelta: 0,
+              profitImpactQar: profitImpactPosted ? 0 : rtvProfitImpact,
               paymentChannel: 'SUPPLIER_CREDIT',
               referenceType: 'SUPPLIER_RETURN',
               referenceId: returnNumber,
               operatorName,
-              notes: `RTV Excess over PO Balance credited to ${supplier.name} Advance Credit (${returnNumber}): +${overflowCreditQar.toFixed(2)} QAR`,
+              notes: `RTV Excess over PO Balance credited to ${supplier.name} Advance Credit (${returnNumber}): +${overflowCreditQar.toFixed(2)} QAR${!profitImpactPosted ? lossAuditMeta : ''}`,
             });
           }
         } else {
@@ -3857,13 +3968,26 @@ async function handleCreateSupplierReturn(
             txType: 'RTV_CREDIT',
             cashDelta: refundDestination === 'CASH_SAFE' ? totalAmountQar : 0,
             bankDelta: refundDestination === 'BANK' ? totalAmountQar : 0,
+            profitImpactQar: rtvProfitImpact,
             paymentChannel: refundDestination === 'CASH_SAFE' ? 'CASH' : 'BANK',
             referenceType: 'SUPPLIER_RETURN',
             referenceId: returnNumber,
             operatorName,
-            notes: `Vendor Cash/Bank Refund for ${supplier.name} (${returnNumber})`,
+            notes: `Vendor Cash/Bank Refund for ${supplier.name} (${returnNumber})${lossAuditMeta}`,
           });
         }
+      } else if (refundDestination === 'NO_REFUND' || Math.abs(rtvProfitImpact) > 0.005) {
+        await applyTreasuryMutationInTx(tx, {
+          txType: 'RTV_CREDIT',
+          cashDelta: 0,
+          bankDelta: 0,
+          profitImpactQar: rtvProfitImpact,
+          paymentChannel: refundDestination,
+          referenceType: 'SUPPLIER_RETURN',
+          referenceId: returnNumber,
+          operatorName,
+          notes: `Vendor Return (${refundDestination === 'NO_REFUND' ? 'Without Refund' : 'Zero Credit'}) ${supplier.name} (${returnNumber})${lossAuditMeta}`,
+        });
       }
 
       await writeAuditLog(tx, {
@@ -3873,7 +3997,7 @@ async function handleCreateSupplierReturn(
         storeId: activeStoreId,
         entityType: 'SUPPLIER_RETURN',
         entityId: returnId,
-        details: `Created RTV ${returnNumber} for ${supplier.name}: ${totalAmountQar.toFixed(2)} QAR -> ${refundDestination}${linkedPo ? ` (PO: ${linkedPo.poNumber})` : ''}`,
+        details: `Created RTV ${returnNumber} for ${supplier.name}: ${totalAmountQar.toFixed(2)} QAR -> ${refundDestination}${linkedPo ? ` (PO: ${linkedPo.poNumber})` : ''}${lossAuditMeta}`,
       });
 
       return {
@@ -3887,6 +4011,8 @@ async function handleCreateSupplierReturn(
           purchaseOrderId: linkedPo?.id || null,
           poNumber: linkedPo?.poNumber || poNumber || null,
           totalAmountQar,
+          originalCostTotalQar,
+          lossAmountQar,
           apReducedQar,
           reason,
           refundDestination,
@@ -3937,11 +4063,51 @@ async function handleDeleteSupplierReturn(
       const totalAmt = Number(sr.totalAmountQar || 0);
       const apReduced = Number(sr.apReducedQar || 0);
       const activeStoreId = sr.storeId || (await resolveActiveStoreId(tx, session.activeStoreId));
-      const items = await tx.supplierReturnItem.findMany({ where: { returnId: sr.id } });
+      const items = await tx.$queryRawUnsafe<
+        {
+          id: string;
+          poItemId: string | null;
+          productId: string;
+          batchId: string | null;
+          power: string | null;
+          cylinder: string | null;
+          axis: number | null;
+          isFoc: boolean;
+          quantity: number;
+          unitCostQar: string;
+          originalUnitCostQar: string;
+        }[]
+      >(
+        `
+        SELECT "id", "poItemId", "productId", "batchId", "power", "cylinder", "axis",
+               COALESCE("isFoc", false) AS "isFoc", "quantity"::int AS "quantity",
+               COALESCE("unitCostQar", 0)::text AS "unitCostQar",
+               COALESCE("originalUnitCostQar", 0)::text AS "originalUnitCostQar"
+        FROM "SupplierReturnItem"
+        WHERE "returnId" = $1
+        `,
+        sr.id
+      );
+
+      let revProfitImpact = 0;
+      for (const it of items) {
+        if (!it.isFoc) {
+          const lineCredit = it.quantity * Number(it.unitCostQar || 0);
+          const origU = Number(it.originalUnitCostQar || 0) > 0 ? Number(it.originalUnitCostQar) : Number(it.unitCostQar || 0);
+          const lineOrig = it.quantity * origU;
+          if (it.batchId && it.batchId.startsWith('WO:')) {
+            revProfitImpact -= lineCredit;
+          } else {
+            revProfitImpact -= lineCredit - lineOrig;
+          }
+        }
+      }
+      revProfitImpact = Math.round(revProfitImpact * 100) / 100;
 
       // 1. Reverse financial settlement safely
       if (totalAmt > 0.005) {
         if (sr.refundDestination === 'AP_REDUCTION') {
+          let revProfitPosted = false;
           const overflowCredit = Math.max(0, Math.round((totalAmt - apReduced) * 100) / 100);
           if (overflowCredit > 0.005) {
             const supRows = await tx.$queryRawUnsafe<{ bal: string }[]>(
@@ -3960,10 +4126,12 @@ async function handleDeleteSupplierReturn(
               overflowCredit,
               sr.supplierId
             );
+            revProfitPosted = true;
             await applyTreasuryMutationInTx(tx, {
               txType: 'MANUAL_ADJUSTMENT',
               cashDelta: 0,
               bankDelta: 0,
+              profitImpactQar: revProfitImpact,
               paymentChannel: 'SUPPLIER_CREDIT',
               referenceType: 'SUPPLIER_RETURN_REVERSAL',
               referenceId: sr.returnNumber,
@@ -3996,6 +4164,7 @@ async function handleDeleteSupplierReturn(
               txType: 'MANUAL_ADJUSTMENT',
               cashDelta: 0,
               bankDelta: 0,
+              profitImpactQar: revProfitPosted ? 0 : revProfitImpact,
               paymentChannel: 'AP_REDUCTION',
               referenceType: 'SUPPLIER_RETURN_REVERSAL',
               referenceId: sr.returnNumber,
@@ -4024,6 +4193,7 @@ async function handleDeleteSupplierReturn(
             txType: 'MANUAL_ADJUSTMENT',
             cashDelta: 0,
             bankDelta: 0,
+            profitImpactQar: revProfitImpact,
             paymentChannel: 'SUPPLIER_CREDIT',
             referenceType: 'SUPPLIER_RETURN_REVERSAL',
             referenceId: sr.returnNumber,
@@ -4035,6 +4205,7 @@ async function handleDeleteSupplierReturn(
             txType: 'MANUAL_ADJUSTMENT',
             cashDelta: sr.refundDestination === 'CASH_SAFE' ? -totalAmt : 0,
             bankDelta: sr.refundDestination === 'BANK' ? -totalAmt : 0,
+            profitImpactQar: revProfitImpact,
             paymentChannel: sr.refundDestination === 'CASH_SAFE' ? 'CASH' : 'BANK',
             referenceType: 'SUPPLIER_RETURN_REVERSAL',
             referenceId: sr.returnNumber,
@@ -4043,6 +4214,18 @@ async function handleDeleteSupplierReturn(
             enforceSufficiency: true,
           });
         }
+      } else if (sr.refundDestination === 'NO_REFUND' || Math.abs(revProfitImpact) > 0.005) {
+        await applyTreasuryMutationInTx(tx, {
+          txType: 'MANUAL_ADJUSTMENT',
+          cashDelta: 0,
+          bankDelta: 0,
+          profitImpactQar: revProfitImpact,
+          paymentChannel: sr.refundDestination,
+          referenceType: 'SUPPLIER_RETURN_REVERSAL',
+          referenceId: sr.returnNumber,
+          operatorName: session.fullName,
+          notes: `Reversed ${sr.refundDestination === 'NO_REFUND' ? 'Without-Refund' : 'Zero-Credit'} Supplier Return ${sr.returnNumber} (${sr.supplierName})`,
+        });
       }
 
       // 2. Restore exact batch, optical specs & linked PO received qty
@@ -4086,7 +4269,9 @@ async function handleDeleteSupplierReturn(
             power: it.power,
             cylinder: it.cylinder,
             axis: it.axis,
-            costPriceQar: Number(it.unitCostQar || 0),
+            costPriceQar: Number(
+              (Number(it.originalUnitCostQar || 0) > 0 ? it.originalUnitCostQar : it.unitCostQar) || 0
+            ),
             isFoc: Boolean(it.isFoc),
             restockBatchPrefix: 'RTV-REV',
           });

@@ -7,20 +7,26 @@ import {
   BusinessValidationError,
   extractSplitAmounts,
   isAggregatorSourceOrMethod,
-  isPendingCashMethod,
+  isPendingBankMethod,
   resolveActiveStoreId,
 } from '@/lib/pos-helpers';
 
 export const dynamic = 'force-dynamic';
 
 const AGGREGATOR_SOURCES = ['SNOONU', 'TALABAT', 'RAFEEQ'] as const;
-const CASH_OR_SPLIT_METHODS = [
-  'CASH',
-  'IN_STORE_PAYMENT',
-  'IN_STORE_CASH',
-  'CASH_ON_DELIVERY',
-  'COD',
-  'PAY_ON_DELIVERY',
+const CARD_OR_BANK_METHODS = [
+  'CARD',
+  'CREDIT_CARD',
+  'DEBIT_CARD',
+  'DEBIT_CARD_QPAY',
+  'POS_CARD',
+  'APPLE_PAY',
+  'FAWRAN',
+  'ONLINE',
+  'ONLINE_CARD',
+  'BANK',
+  'BANK_TRANSFER',
+  'TRANSFER',
   'SPLIT',
 ] as const;
 
@@ -31,14 +37,18 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const platform = (searchParams.get('platform') || '').trim().toUpperCase();
+    const isBankFilter = platform === 'BANK' || platform === 'CARD';
 
     const orderWhere =
-      platform === 'CASH'
+      isBankFilter
         ? {
             orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED', 'RTO'] },
             paymentStatus: { not: 'PAID' },
             orderSource: { notIn: [...AGGREGATOR_SOURCES] },
-            paymentMethod: { in: [...CASH_OR_SPLIT_METHODS] },
+            OR: [
+              { paymentMethod: { in: [...CARD_OR_BANK_METHODS] } },
+              { paymentReference: { contains: 'SPLIT:', mode: 'insensitive' as const } },
+            ],
           }
         : platform
         ? {
@@ -54,14 +64,19 @@ export async function GET(req: NextRequest) {
               {
                 AND: [
                   { orderSource: { notIn: [...AGGREGATOR_SOURCES] } },
-                  { paymentMethod: { in: [...CASH_OR_SPLIT_METHODS] } },
+                  {
+                    OR: [
+                      { paymentMethod: { in: [...CARD_OR_BANK_METHODS] } },
+                      { paymentReference: { contains: 'SPLIT:', mode: 'insensitive' as const } },
+                    ],
+                  },
                 ],
               },
             ],
           };
 
     const statusList =
-      platform && platform !== 'CASH'
+      platform && !isBankFilter
         ? ['PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED']
         : ['PENDING_SETTLEMENT', 'ISSUED', 'PARTIALLY_REFUNDED'];
 
@@ -135,10 +150,10 @@ export async function GET(req: NextRequest) {
           const voidRefundedQar = (inv.order?.returns || [])
             .filter((r) => (r.refundDestination || '').toUpperCase() === 'PENDING_VOID')
             .reduce((s, r) => s + Number(r.refundAmount || 0), 0);
-          const remainingSplitCash = Math.max(0, Math.round((split.cash - voidRefundedQar) * 100) / 100);
-          if (remainingSplitCash <= 0.005) return [];
-          settleableQar = Math.min(remainingSplitCash, netRemainingTotal);
-        } else if (!isPendingCashMethod(inv.order?.paymentMethod, inv.order?.paymentReference)) {
+          const remainingSplitCard = Math.max(0, Math.round((split.card - voidRefundedQar) * 100) / 100);
+          if (remainingSplitCard <= 0.005) return [];
+          settleableQar = Math.min(remainingSplitCard, netRemainingTotal);
+        } else if (!isPendingBankMethod(inv.order?.paymentMethod, inv.order?.paymentReference)) {
           return [];
         }
       } else if (inv.status === 'ISSUED') {
@@ -153,7 +168,7 @@ export async function GET(req: NextRequest) {
           ? aggChannel
           : 'SNOONU'
         : inv.order?.orderSource || 'POS';
-      const settlementGroup = isAgg ? channel : 'CASH';
+      const settlementGroup = isAgg ? channel : 'BANK';
 
       return [
         {
@@ -278,10 +293,10 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedPlatform = (platform || 'SNOONU').trim().toUpperCase();
-    const isCashSettlement = normalizedPlatform === 'CASH';
-    const platformLabel = isCashSettlement ? 'Cash' : normalizedPlatform;
-    const payoutRefType = isCashSettlement ? 'CASH_SETTLEMENT' : 'AGGREGATOR_PAYOUT';
-    const auditAction = isCashSettlement ? 'CASH_SETTLEMENT' : 'AGGREGATOR_SETTLEMENT';
+    const isBankSettlement = normalizedPlatform === 'BANK' || normalizedPlatform === 'CARD';
+    const platformLabel = isBankSettlement ? 'Card / Bank' : normalizedPlatform;
+    const payoutRefType = isBankSettlement ? 'CARD_BANK_SETTLEMENT' : 'AGGREGATOR_PAYOUT';
+    const auditAction = isBankSettlement ? 'CARD_BANK_SETTLEMENT' : 'AGGREGATOR_SETTLEMENT';
 
     const netReceived = Math.max(0, parseFloat(String(netAmountReceived)) || 0);
     const commission = Math.max(0, parseFloat(String(commissionAmount)) || 0);
@@ -290,7 +305,7 @@ export async function POST(req: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       const storeId = await resolveActiveStoreId(tx, auth.session.activeStoreId);
 
-      // Lock target invoices FOR UPDATE and allow PENDING_SETTLEMENT, unpaid PARTIALLY_REFUNDED, and (for Cash/COD) ISSUED bills
+      // Lock target invoices FOR UPDATE and allow PENDING_SETTLEMENT, unpaid PARTIALLY_REFUNDED, and (for Card/Bank) ISSUED bills
       const lockedInvoices = await tx.$queryRawUnsafe<
         {
           id: string;
@@ -319,7 +334,7 @@ export async function POST(req: NextRequest) {
         (i) =>
           (i.status !== 'PENDING_SETTLEMENT' &&
             i.status !== 'PARTIALLY_REFUNDED' &&
-            !(isCashSettlement && i.status === 'ISSUED')) ||
+            !(isBankSettlement && i.status === 'ISSUED')) ||
           i.paidAt !== null
       );
       if (invalidBills.length > 0) {
@@ -380,17 +395,17 @@ export async function POST(req: NextRequest) {
           const isSplit =
             (orderRow.paymentMethod || '').toUpperCase() === 'SPLIT' ||
             (orderRow.paymentReference || '').toUpperCase().includes('SPLIT:');
-          const splitCash = isSplit
-            ? extractSplitAmounts(orderRow.paymentReference, Number(inv.totalQar || 0)).cash
+          const splitCard = isSplit
+            ? extractSplitAmounts(orderRow.paymentReference, Number(inv.totalQar || 0)).card
             : 0;
           if (
-            isCashSettlement &&
+            isBankSettlement &&
             (isAggOrder ||
-              (!isPendingCashMethod(orderRow.paymentMethod, orderRow.paymentReference) &&
-                !(isSplit && splitCash > 0.005)))
+              (!isPendingBankMethod(orderRow.paymentMethod, orderRow.paymentReference) &&
+                !(isSplit && splitCard > 0.005)))
           ) {
             throw new BusinessValidationError(
-              `Invoice ${inv.invoiceNumber} is not a pending Cash/COD/Split-Cash bill.`
+              `Invoice ${inv.invoiceNumber} is not a pending Card/Bank/Split-Card bill.`
             );
           }
           orderRowsById.set(inv.orderId, orderRow);
@@ -432,19 +447,19 @@ export async function POST(req: NextRequest) {
         const isSplit =
           (orderRow?.paymentMethod || '').toUpperCase() === 'SPLIT' ||
           (orderRow?.paymentReference || '').toUpperCase().includes('SPLIT:');
-        const splitCashRaw = isSplit
-          ? extractSplitAmounts(orderRow?.paymentReference, Number(inv.totalQar || 0)).cash
+        const splitCardRaw = isSplit
+          ? extractSplitAmounts(orderRow?.paymentReference, Number(inv.totalQar || 0)).card
           : 0;
-        let splitCash = splitCashRaw;
+        let splitCard = splitCardRaw;
         if (isSplit && inv.orderId) {
           const voidRows = await tx.$queryRawUnsafe<{ voidSum: string }[]>(
             `SELECT COALESCE(SUM("refundAmount"), 0)::text AS "voidSum" FROM "OrderReturn" WHERE "orderId" = $1 AND "refundDestination" = 'PENDING_VOID'`,
             inv.orderId
           );
           const voidSum = Number(voidRows[0]?.voidSum || 0);
-          splitCash = Math.max(0, Math.round((splitCashRaw - voidSum) * 100) / 100);
+          splitCard = Math.max(0, Math.round((splitCardRaw - voidSum) * 100) / 100);
         }
-        const settleableGross = isSplit ? Math.min(splitCash, netRemainingTotal) : netRemainingTotal;
+        const settleableGross = isSplit ? Math.min(splitCard, netRemainingTotal) : netRemainingTotal;
         totalSettleableGrossQar += settleableGross;
 
         if (!inv.orderId) continue;

@@ -699,14 +699,13 @@ function PaymentModalBody({
               )}
             </div>
 
-            <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 space-y-0.5">
+            <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-900 space-y-0.5">
               <div className="font-semibold flex items-center gap-1.5">
-                <AlertTriangle size={12} className="text-amber-700 shrink-0" />
-                <span>Held Pending Bank Settlement</span>
+                <Check size={12} className="text-emerald-700 shrink-0" />
+                <span>Direct Cash Drawer / Safe Sale</span>
               </div>
-              <p className="text-[10px] text-amber-800 leading-relaxed">
-                Cash is marked <strong>PENDING_SETTLEMENT</strong> (0.00 QAR added to Cash Safe/Drawer).
-                Enter commission &amp; deposit net to Bank in <strong>Invoices &gt; Settlement</strong>.
+              <p className="text-[10px] text-emerald-800 leading-relaxed">
+                Cash collected posts immediately to Cash Safe &amp; Shift Drawer (marked <strong>PAID</strong>).
               </p>
             </div>
           </div>
@@ -728,9 +727,9 @@ function PaymentModalBody({
               />
             </div>
 
-            <div className="p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E40AF] flex items-center gap-2">
-              <Check size={14} className="text-[#1D4ED8] shrink-0" />
-              <span>Swipe or tap client bank card on Qatar QPay / NAPS POS terminal.</span>
+            <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+              <AlertTriangle size={14} className="text-amber-700 shrink-0" />
+              <span>Swipe or tap client bank card on Qatar QPay / NAPS POS terminal. Held in <strong>PENDING_SETTLEMENT</strong> until reconciled in <strong>Invoices &gt; Bank Settlement</strong>.</span>
             </div>
           </div>
         )}
@@ -754,7 +753,7 @@ function PaymentModalBody({
             <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex items-center gap-2">
               <Zap size={14} className="text-teal-700 shrink-0" />
               <span>
-                Instant Qatar Fawran bank transfer — posts directly to Corporate Bank (0.00 drawer cash), tracked separately from Card in Z-Report.
+                Fawran bank transfer — held in <strong>PENDING_SETTLEMENT</strong> until reconciled in <strong>Invoices &gt; Bank Settlement</strong>, tracked separately from Card in Z-Report.
               </span>
             </div>
           </div>
@@ -814,10 +813,10 @@ function PaymentModalBody({
               />
             </div>
 
-            {splitCashVal > 0 && (
+            {splitCardVal > 0 && (
               <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[10.5px] text-amber-900">
-                Card portion ({formatQar(splitCardVal)}) posts to Bank now. Cash portion ({formatQar(splitCashVal)}) stays{' '}
-                <strong>PENDING_SETTLEMENT</strong> until settled to Bank with commission.
+                Cash portion ({formatQar(splitCashVal)}) posts to Cash Safe now. Card portion ({formatQar(splitCardVal)}) stays{' '}
+                <strong>PENDING_SETTLEMENT</strong> until settled in <strong>Bank Settlement &gt; Card / Bank</strong>.
               </div>
             )}
           </div>

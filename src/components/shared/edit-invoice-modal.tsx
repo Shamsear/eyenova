@@ -158,8 +158,8 @@ function EditInvoiceForm({
     toQatarDatetimeLocal(invoice?.issuedAt || invoice?.createdAt)
   );
 
-  const isPendingCashMethodName = (m: string) =>
-    ['CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY', 'IN_STORE_PAYMENT', 'IN_STORE_CASH'].includes(
+  const isPendingBankMethodName = (m: string) =>
+    ['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'APPLE_PAY', 'FAWRAN', 'ONLINE', 'ONLINE_CARD', 'BANK', 'BANK_TRANSFER', 'TRANSFER'].includes(
       (m || '').toUpperCase()
     );
 
@@ -173,13 +173,13 @@ function EditInvoiceForm({
     } else if (newSource === 'WHATSAPP' || newSource === 'WEBSITE') {
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(paymentMethod)) {
         setPaymentMethod('CASH_ON_DELIVERY');
-        setStatus('PENDING_SETTLEMENT');
+        setStatus('ISSUED');
       }
     } else {
       // IN_STORE_POS
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(paymentMethod)) {
         setPaymentMethod('CASH');
-        setStatus('PENDING_SETTLEMENT');
+        setStatus('PAID');
       }
     }
   };
@@ -194,8 +194,8 @@ function EditInvoiceForm({
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(orderSource)) {
         setOrderSource('WHATSAPP');
       }
-      setStatus('PENDING_SETTLEMENT');
-    } else if (newMethod === 'CASH' || newMethod === 'SPLIT') {
+      setStatus('ISSUED');
+    } else if (newMethod === 'SPLIT' || isPendingBankMethodName(newMethod)) {
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(orderSource)) {
         setOrderSource('IN_STORE_POS');
       }
@@ -206,7 +206,7 @@ function EditInvoiceForm({
         setStatus('PAID');
       }
     } else {
-      // Instant Bank / Store Credit (CARD, FAWRAN, TRANSFER, STORE_CREDIT)
+      // Instant Cash / Store Credit
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(orderSource)) {
         setOrderSource('IN_STORE_POS');
       }
@@ -217,8 +217,8 @@ function EditInvoiceForm({
   };
 
   const handleStatusChange = (newStatus: string) => {
-    if (newStatus === 'PAID' && isPendingCashMethodName(paymentMethod) && invoice.status !== 'PAID') {
-      setError('Pending Cash / COD invoices settle via Bank Settlement or Collect COD Delivery (cannot flip directly to PAID here).');
+    if (newStatus === 'PAID' && isPendingBankMethodName(paymentMethod) && invoice.status !== 'PAID') {
+      setError('Pending Card / Bank invoices settle via Bank Settlement (cannot flip directly to PAID here).');
       return;
     }
     setError(null);

@@ -494,9 +494,14 @@ export default function OnlineOrdersPage() {
       }
 
       const cn = data.creditNoteNo ? ` (${data.creditNoteNo})` : '';
+      const shNote = data.shopifySync?.attempted
+        ? data.shopifySync.synced
+          ? ' Updated in Shopify.'
+          : ` (Shopify warning: ${data.shopifySync.message || 'sync failed'})`
+        : '';
       showToast(
         returnMode === 'MARK_COD_REFUSED' ? 'Marked COD Refused (RTO)' : 'Order Cancelled / Returned',
-        `Order #${returnTarget.orderNumber} updated${cn}.`,
+        `Order #${returnTarget.orderNumber} updated${cn}.${shNote}`,
         true
       );
       setReturnTarget(null);

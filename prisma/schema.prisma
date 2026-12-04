@@ -796,22 +796,24 @@ model SupplierPurchaseItem {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model SupplierReturn {
-  id                 String               @id
-  returnNumber       String               @unique
-  supplierId         String
-  supplierName       String
-  storeId            String?
-  purchaseOrderId    String?
-  poNumber           String?
-  returnDate         DateTime             @default(now()) @db.Timestamptz(6)
-  totalAmountQar     Decimal              @default(0.00) @db.Decimal(12, 2)
-  apReducedQar       Decimal              @default(0.00) @db.Decimal(12, 2)
-  reason             String               @default("DAMAGED_OR_DEFECTIVE")
-  refundDestination  String               @default("SUPPLIER_CREDIT")
-  operatorName       String
-  notes              String?
-  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
-  SupplierReturnItem SupplierReturnItem[]
+  id                   String               @id
+  returnNumber         String               @unique
+  supplierId           String
+  supplierName         String
+  storeId              String?
+  purchaseOrderId      String?
+  poNumber             String?
+  returnDate           DateTime             @default(now()) @db.Timestamptz(6)
+  totalAmountQar       Decimal              @default(0.00) @db.Decimal(12, 2)
+  originalCostTotalQar Decimal              @default(0.00) @db.Decimal(12, 2)
+  lossAmountQar        Decimal              @default(0.00) @db.Decimal(12, 2)
+  apReducedQar         Decimal              @default(0.00) @db.Decimal(12, 2)
+  reason               String               @default("DAMAGED_OR_DEFECTIVE")
+  refundDestination    String               @default("SUPPLIER_CREDIT")
+  operatorName         String
+  notes                String?
+  createdAt            DateTime             @default(now()) @db.Timestamptz(6)
+  SupplierReturnItem   SupplierReturnItem[]
 
   @@index([purchaseOrderId], map: "idx_SupplierReturn_purchaseOrderId")
   @@index([supplierId], map: "idx_SupplierReturn_supplierId")
@@ -819,22 +821,23 @@ model SupplierReturn {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model SupplierReturnItem {
-  id             String         @id
-  returnId       String
-  poItemId       String?
-  productId      String
-  productTitle   String
-  sku            String?
-  batchId        String?
-  batchNumber    String?
-  power          String?
-  cylinder       String?
-  axis           Int?
-  isFoc          Boolean        @default(false)
-  quantity       Int            @default(1)
-  unitCostQar    Decimal        @default(0.00) @db.Decimal(12, 2)
-  reason         String?
-  SupplierReturn SupplierReturn @relation(fields: [returnId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                  String         @id
+  returnId            String
+  poItemId            String?
+  productId           String
+  productTitle        String
+  sku                 String?
+  batchId             String?
+  batchNumber         String?
+  power               String?
+  cylinder            String?
+  axis                Int?
+  isFoc               Boolean        @default(false)
+  quantity            Int            @default(1)
+  unitCostQar         Decimal        @default(0.00) @db.Decimal(12, 2)
+  originalUnitCostQar Decimal        @default(0.00) @db.Decimal(12, 2)
+  reason              String?
+  SupplierReturn      SupplierReturn @relation(fields: [returnId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([returnId], map: "idx_fk_SupplierReturnItem_returnId")
   @@index([batchId], map: "idx_SupplierReturnItem_batchId")

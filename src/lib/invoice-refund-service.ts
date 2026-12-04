@@ -23,7 +23,7 @@ import {
   extractOrderSettlementAndCommission,
   getChannelKey,
 } from '@/lib/finance-helpers';
-import { cancelOrRefundShopifyOrder } from '@/lib/shopify';
+import { cancelOrRefundShopifyOrder, resolveShopifyOrderRef } from '@/lib/shopify';
 
 export type RefundDestinationType =
   | 'STORE_CREDIT'
@@ -573,7 +573,7 @@ export async function processInvoiceRefund(
     const newTotalRefunded = Math.round((alreadyRefunded + totalReturnRefund) * 100) / 100;
     const isFullRefund = newTotalRefunded + 0.01 >= totalPaid;
     const newInvoiceStatus = isFullRefund
-      ? req.isCodRefusal
+      ? req.isCodRefusal || dest === 'PENDING_VOID'
         ? 'CANCELLED'
         : 'REFUNDED'
       : 'PARTIALLY_REFUNDED';
@@ -596,6 +596,7 @@ export async function processInvoiceRefund(
                 orderStatus: req.isCodRefusal ? 'RTO' : 'CANCELLED',
                 paymentStatus:
                   wasPaid && (dest !== 'PENDING_VOID' || splitPriorPaidRefunds > 0) ? 'REFUNDED' : 'CANCELLED',
+                hasInventoryDeficit: false,
               }
             : {
                 paymentStatus: 'PARTIALLY_REFUNDED',
@@ -782,20 +783,44 @@ export async function processInvoiceRefund(
     };
   });
 
+  let shopifySync = {
+    attempted: false,
+    synced: false,
+    action: 'none',
+    message: '',
+  };
+
   if (result.isShopifyOrder) {
-    const shopifyRef = result.paymentReference || result.orderNumber || result.orderId || '';
+    shopifySync.attempted = true;
+    const shopifyRef = resolveShopifyOrderRef(
+      result.orderId,
+      result.orderNumber,
+      result.paymentReference
+    );
     try {
-      await cancelOrRefundShopifyOrder(shopifyRef, {
+      const shRes = await cancelOrRefundShopifyOrder(shopifyRef, {
         reason,
         isFullRefund: result.isFullRefund,
         restock: result.anyRestocked,
-        refundAmountQar: result.refundedAmountQar,
+        refundAmountQar: result.destination === 'PENDING_VOID' ? undefined : result.refundedAmountQar,
         items: result.shopifySyncLines,
       });
+      shopifySync = {
+        attempted: true,
+        synced: shRes.success,
+        action: shRes.action,
+        message: shRes.message || (shRes.success ? 'Updated in Shopify' : 'Shopify sync failed'),
+      };
     } catch (err) {
+      shopifySync = {
+        attempted: true,
+        synced: false,
+        action: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      };
       console.warn('[Refund Service] Shopify cancel/refund warning:', err);
     }
   }
 
-  return result;
+  return { ...result, shopifySync };
 }

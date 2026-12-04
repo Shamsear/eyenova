@@ -58,6 +58,38 @@ export interface ShopifyRefundOptions {
   items?: ShopifyRefundLineInput[];
 }
 
+export function resolveShopifyOrderRef(
+  orderId?: string | null,
+  orderNumber?: string | null,
+  paymentRef?: string | null
+): string {
+  const oid = (orderId || '').trim();
+  if (/^(ORD-)?SH-\d{6,}$/i.test(oid) || /^gid:\/\/shopify\/Order\/\d+$/i.test(oid)) {
+    return oid;
+  }
+  const pref = (paymentRef || '').trim();
+  if (
+    /^\d{6,}$/.test(pref) ||
+    /^#?\d{3,}$/.test(pref) ||
+    /^(ORD-)?SH-\d+/i.test(pref) ||
+    /^gid:\/\/shopify\/Order\/\d+/i.test(pref)
+  ) {
+    return pref;
+  }
+  return (orderNumber || oid || '').trim();
+}
+
+function mapToShopifyCancelReason(reason?: string | null): string {
+  const r = (reason || '').trim().toLowerCase();
+  if (['customer', 'inventory', 'fraud', 'declined', 'other'].includes(r)) return r;
+  if (r.includes('declin') || r.includes('rto') || r.includes('refus')) return 'declined';
+  if (r.includes('fraud')) return 'fraud';
+  if (r.includes('invent') || r.includes('stock') || r.includes('expir') || r.includes('defec') || r.includes('damag')) {
+    return 'inventory';
+  }
+  return 'customer';
+}
+
 export async function cancelOrRefundShopifyOrder(
   shopifyOrderIdRaw: string,
   reasonOrOpts: string | ShopifyRefundOptions = 'customer'
@@ -130,9 +162,7 @@ export async function cancelOrRefundShopifyOrder(
           'X-Shopify-Access-Token': token,
         },
         body: JSON.stringify({
-          reason: ['customer', 'inventory', 'fraud', 'declined', 'other'].includes(reason.toLowerCase())
-            ? reason.toLowerCase()
-            : 'customer',
+          reason: mapToShopifyCancelReason(reason),
           email: false,
           restock: shouldRestock,
         }),

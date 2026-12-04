@@ -15,7 +15,11 @@ import {
   resolveActiveStoreId,
   restoreStockInTx,
 } from '@/lib/pos-helpers';
-import { cancelOrRefundShopifyOrder, fulfillShopifyOrder } from '@/lib/shopify';
+import {
+  cancelOrRefundShopifyOrder,
+  fulfillShopifyOrder,
+  resolveShopifyOrderRef,
+} from '@/lib/shopify';
 import { sendOrderStatusNotification } from '@/lib/messaging-service';
 import {
   processInvoiceRefund,
@@ -407,6 +411,7 @@ export async function POST(req: NextRequest) {
           returnNum: refundRes.returnNum,
           refundedAmountQar: refundRes.refundedAmountQar,
           destination: refundRes.destination,
+          shopifySync: refundRes.shopifySync,
         });
       }
 
@@ -590,18 +595,38 @@ export async function POST(req: NextRequest) {
             order.id.startsWith('ORD-SH-') ||
             order.id.startsWith('SH-') ||
             order.orderNumber.startsWith('SH-'),
-          shopifyRef: order.paymentReference || order.orderNumber || order.id,
+          shopifyRef: resolveShopifyOrderRef(order.id, order.orderNumber, order.paymentReference),
         };
       });
 
+      let shopifySync = {
+        attempted: false,
+        synced: false,
+        action: 'none',
+        message: '',
+      };
+
       if (fallbackOutcome.isShopify) {
+        shopifySync.attempted = true;
         try {
-          await cancelOrRefundShopifyOrder(fallbackOutcome.shopifyRef, {
+          const shRes = await cancelOrRefundShopifyOrder(fallbackOutcome.shopifyRef, {
             reason: isCodRefusal ? 'declined' : 'customer',
             isFullRefund: true,
             restock: restockToInventory,
           });
+          shopifySync = {
+            attempted: true,
+            synced: shRes.success,
+            action: shRes.action,
+            message: shRes.message || (shRes.success ? 'Updated in Shopify' : 'Shopify sync failed'),
+          };
         } catch (err) {
+          shopifySync = {
+            attempted: true,
+            synced: false,
+            action: 'error',
+            message: err instanceof Error ? err.message : String(err),
+          };
           console.warn('[OnlineOrders] Shopify cancel warning:', err);
         }
       }
@@ -610,6 +635,7 @@ export async function POST(req: NextRequest) {
         success: true,
         action: actUpper,
         order: fallbackOutcome.order,
+        shopifySync,
       });
     }
 

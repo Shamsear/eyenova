@@ -44,6 +44,7 @@ import {
   Split,
   Zap,
   Send,
+  XCircle,
 } from 'lucide-react';
 import { AnimatedQar } from '@/components/shared/animated-number';
 import { ThermalReceiptBill } from '@/components/shared/thermal-receipt-bill';
@@ -520,9 +521,15 @@ export default function InvoicesPage() {
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || 'Refund failed');
 
+      const shSuffix = data.shopifySync?.attempted
+        ? data.shopifySync.synced
+          ? ' | Updated in Shopify'
+          : ` | Shopify warning: ${data.shopifySync.message || 'sync failed'}`
+        : '';
+
       showToast(
         'Return / Credit Note Recorded',
-        `${data.creditNoteNo || data.returnNum || ''} (${formatQar(data.refundedAmountQar || computedPartialRefundTotal)} -> ${refundDestination})`,
+        `${data.creditNoteNo || data.returnNum || ''} (${formatQar(data.refundedAmountQar || computedPartialRefundTotal)} -> ${refundDestination})${shSuffix}`,
         true
       );
       setRefundModalInvoice(null);
@@ -532,6 +539,111 @@ export default function InvoicesPage() {
       setRefundError(err instanceof Error ? err.message : 'Refund processing error');
     } finally {
       setRefunding(false);
+    }
+  };
+
+  const handleCancelOrder = async (inv: InvoiceRow) => {
+    const stUp = (inv.status || '').toUpperCase();
+    const ostUp = (inv.orderStatus || '').toUpperCase();
+    if (['REFUNDED', 'CANCELLED'].includes(stUp) || ['REFUNDED', 'CANCELLED'].includes(ostUp)) {
+      return;
+    }
+
+    if (isInvoicePaid(inv) || !isAdmin()) {
+      openRefundModal(inv);
+      showToast(
+        isInvoicePaid(inv) ? 'Select Refund Method' : 'Manager PIN Required',
+        isInvoicePaid(inv)
+          ? `Order ${inv.invoiceNumber} is already PAID — choose refund destination below to cancel & sync to Shopify.`
+          : 'Enter Admin/Manager PIN to cancel this order.',
+        true
+      );
+      return;
+    }
+
+    const srcUp = (inv.orderSource || inv.channel || '').toUpperCase();
+    const isShopify =
+      srcUp.includes('SHOPIFY') ||
+      (inv.orderId || '').startsWith('ORD-SH-') ||
+      (inv.orderId || '').startsWith('SH-') ||
+      (inv.invoiceNumber || '').startsWith('SH-');
+
+    const ok = window.confirm(
+      `Cancel Order ${inv.invoiceNumber} (${inv.customerName} — ${formatQar(inv.totalQar)})?\n\n` +
+        '• Marks Invoice & Order as CANCELLED (0.00 QAR payout)\n' +
+        '• Restocks shelf inventory & clears any backorder deficit' +
+        (isShopify ? '\n• Cancels the order in Shopify automatically' : '')
+    );
+    if (!ok) return;
+
+    try {
+      const items = inv.items || [];
+      const maxRem = Math.max(0, Number(inv.totalQar) - Number(inv.refundedAmountQar || 0));
+      const grossSum = items.reduce((s, it) => s + (it.total || it.quantity * it.unitPrice), 0);
+      const discountRatio =
+        grossSum > 0 && Number(inv.discountQar || 0) > 0
+          ? Math.max(0, (grossSum - Number(inv.discountQar || 0)) / grossSum)
+          : 1;
+      const itemsToReturn = items
+        .map((it) => {
+          const remQty = it.remainingQuantity ?? Math.max(0, it.quantity - (it.returnedQuantity || 0));
+          const unitEff = (it.quantity > 0 ? it.total / it.quantity : it.unitPrice) * discountRatio;
+          return {
+            orderItemId: it.id,
+            productId: it.productId,
+            productTitle: it.name,
+            quantityToReturn: remQty,
+            refundAmountQar: Math.round(remQty * unitEff * 100) / 100,
+            restockToInventory: true,
+            condition: 'RESTOCKED' as const,
+            batchId: it.batchId,
+            power: it.power,
+            cylinder: it.cylinder,
+            axis: it.axis,
+          };
+        })
+        .filter((r) => r.quantityToReturn > 0);
+
+      let running = 0;
+      const cappedItems = itemsToReturn.map((r, idx) => {
+        if (idx === itemsToReturn.length - 1 && running + r.refundAmountQar > maxRem) {
+          return { ...r, refundAmountQar: Math.max(0, Math.round((maxRem - running) * 100) / 100) };
+        }
+        running = Math.round((running + r.refundAmountQar) * 100) / 100;
+        return r;
+      });
+
+      const res = await fetch(`/api/invoices/${inv.id}/refund`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason: 'CUSTOMER_RETURN',
+          customReason: 'Order cancelled via Invoices',
+          refundDestination: 'PENDING_VOID',
+          refundStock: true,
+          condition: 'RESTOCKED',
+          isCodRefusal: false,
+          itemsToReturn: cappedItems,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Failed to cancel order');
+
+      const shNote = data.shopifySync?.attempted
+        ? data.shopifySync.synced
+          ? ' Updated in Shopify!'
+          : ` (Shopify warning: ${data.shopifySync.message || 'sync failed'})`
+        : '';
+
+      showToast(
+        'Order Cancelled',
+        `${inv.invoiceNumber} cancelled & stock released.${shNote}`,
+        true
+      );
+      setSelectedInvoice(null);
+      fetchInvoices();
+    } catch (err: unknown) {
+      showToast('Cancel Failed', err instanceof Error ? err.message : 'Error cancelling order', false);
     }
   };
 
@@ -1016,17 +1128,30 @@ export default function InvoicesPage() {
               <Download size={13} />
             </button>
             {row.status !== 'REFUNDED' && row.status !== 'CANCELLED' && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openRefundModal(row);
-                }}
-                title="Return / Refund items"
-                className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition cursor-pointer"
-              >
-                <RotateCcw size={13} />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCancelOrder(row);
+                  }}
+                  title="Cancel order (updates Shopify if online)"
+                  className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-rose-700 rounded-md hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <XCircle size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openRefundModal(row);
+                  }}
+                  title="Return / Refund items"
+                  className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <RotateCcw size={13} />
+                </button>
+              </>
             )}
             {isAdmin() && row.status === 'ISSUED' && (
               <button
@@ -1255,6 +1380,26 @@ export default function InvoicesPage() {
                           <ShoppingCart size={12} /> Edit in POS
                         </button>
                       )}
+                  </>
+                )}
+                {!['REFUNDED', 'CANCELLED'].includes(selectedInvoice.status.toUpperCase()) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleCancelOrder(selectedInvoice)}
+                      className="min-h-[38px] px-2.5 border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg text-xs font-semibold text-rose-700 flex items-center gap-1 cursor-pointer"
+                      title="Cancel order locally & on Shopify"
+                    >
+                      <XCircle size={12} /> Cancel Order
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openRefundModal(selectedInvoice)}
+                      className="min-h-[38px] px-2.5 border border-rose-200 bg-white hover:bg-rose-50 rounded-lg text-xs font-semibold text-rose-700 flex items-center gap-1 cursor-pointer"
+                      title="Partial / full return & refund"
+                    >
+                      <RotateCcw size={12} /> Refund / Return
+                    </button>
                   </>
                 )}
                 {selectedInvoice.orderId &&

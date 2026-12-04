@@ -1,6 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireSession } from '@/lib/server-auth';
+
+interface CardexRawEntry {
+  timestamp: Date | string;
+  transactionType: string;
+  typeBadgeText: string;
+  typeBadgeVariant: string;
+  referenceNumber: string;
+  documentType: string;
+  documentId: string;
+  partyName: string;
+  operator: string;
+  power: string;
+  cylinder?: string;
+  axis?: number | null;
+  quantityDelta: number;
+  unitPriceQar?: number;
+  batchNumber: string;
+  expiryDate?: string | null;
+  notes: string;
+  status: string;
+  runningBalance?: number;
+}
 
 export function normalizePower(pwr: string | null | undefined): string {
   if (!pwr) return 'Plano (0.00)';
@@ -96,7 +119,7 @@ export async function GET(req: NextRequest) {
         });
       }
 
-      const [poItems, spItems, orderItems, returns, adjs, writeOffs] = await Promise.all([
+      const [poItems, spItems, orderItems, returns, supplierReturnItems, adjs, writeOffs] = await Promise.all([
         prisma.purchaseOrderItem.findMany({
           where: { productId: { in: prodIds }, receivedQuantity: { gt: 0 } },
           include: { PurchaseOrder: { include: { Supplier: true } } },
@@ -112,6 +135,10 @@ export async function GET(req: NextRequest) {
         prisma.orderReturnItem.findMany({
           where: { productId: { in: prodIds } },
           include: { orderReturn: { include: { order: true } } },
+        }),
+        prisma.supplierReturnItem.findMany({
+          where: { productId: { in: prodIds } },
+          include: { SupplierReturn: true },
         }),
         prisma.stockAdjustment.findMany({ where: { productId: { in: prodIds } } }),
         prisma.inventoryWriteOff.findMany({ where: { productId: { in: prodIds } } }),
@@ -186,7 +213,8 @@ export async function GET(req: NextRequest) {
       }
 
       for (const oi of orderItems) {
-        if (oi.order.orderStatus === 'CANCELLED') continue;
+        const ordStatus = String(oi.order.orderStatus || '').toUpperCase();
+        if (ordStatus === 'CANCELLED' || ordStatus === 'VOIDED') continue;
         const p = prodLookup.get(oi.productId);
         totSold += oi.quantity;
         prodStats.get(oi.productId)!.sold += oi.quantity;
@@ -215,6 +243,7 @@ export async function GET(req: NextRequest) {
       }
 
       for (const ri of returns) {
+        if (ri.restocked === false) continue;
         const p = prodLookup.get(ri.productId);
         totRet += ri.quantity;
         prodStats.get(ri.productId)!.ret += ri.quantity;
@@ -223,14 +252,14 @@ export async function GET(req: NextRequest) {
           productTitle: p?.titleEn || '',
           productSku: p?.sku || '',
           transactionType: 'RETURN',
-          typeBadgeText: 'RETURN',
+          typeBadgeText: ri.condition === 'EXCHANGE_IN' ? 'EXCHANGE IN' : 'RETURN',
           typeBadgeVariant: 'warning',
-          referenceNumber: ri.orderReturn.returnNum,
+          referenceNumber: ri.orderReturn.creditNoteNo || ri.orderReturn.returnNum,
           documentType: 'ORDER_RETURN',
           documentId: ri.returnId,
           partyName: ri.orderReturn.order?.customerName || 'Customer',
           operator: ri.orderReturn.processedBy || 'Staff',
-          power: 'Standard',
+          power: normalizePower(ri.power),
           cylinder: '',
           axis: null,
           quantityDelta: ri.quantity,
@@ -242,7 +271,47 @@ export async function GET(req: NextRequest) {
         });
       }
 
+      for (const sri of supplierReturnItems) {
+        const rtv = sri.SupplierReturn;
+        const p = prodLookup.get(sri.productId);
+        totAdj -= sri.quantity;
+        rawBrandEntries.push({
+          timestamp: rtv.returnDate || rtv.createdAt,
+          productTitle: p?.titleEn || sri.productTitle || '',
+          productSku: p?.sku || '',
+          transactionType: 'RTV',
+          typeBadgeText: 'RTV RETURN',
+          typeBadgeVariant: 'danger',
+          referenceNumber: rtv.returnNumber,
+          documentType: 'SUPPLIER_RETURN',
+          documentId: sri.id,
+          partyName: rtv.supplierName || 'Vendor',
+          operator: rtv.operatorName || 'Admin',
+          power: normalizePower(sri.power),
+          cylinder: sri.cylinder || '',
+          axis: sri.axis,
+          quantityDelta: -sri.quantity,
+          unitPriceQar: sri.isFoc ? 0 : Number(sri.unitCostQar || 0),
+          batchNumber: sri.batchNumber || '',
+          expiryDate: null,
+          notes: `Return to Vendor (${rtv.refundDestination}): ${sri.reason || rtv.reason}${rtv.poNumber ? ` · PO ${rtv.poNumber}` : ''}`,
+          status: rtv.refundDestination || 'SUPPLIER_CREDIT',
+        });
+      }
+
       for (const adj of adjs) {
+        if (
+          adj.reason === 'SHOPIFY_SALE' ||
+          adj.reason === 'ONLINE_DELIVERY' ||
+          adj.reason === 'RETURN_SCRAP' ||
+          adj.reason === 'RTV' ||
+          adj.reason === 'RETURN_TO_VENDOR' ||
+          adj.reason === 'SALE' ||
+          adj.reason === 'RETURN' ||
+          (adj.reason === 'DAMAGED' && (adj.note || '').startsWith('Returned to vendor '))
+        ) {
+          continue;
+        }
         const p = prodLookup.get(adj.productId);
         totAdj += adj.deltaQty;
         rawBrandEntries.push({
@@ -271,28 +340,31 @@ export async function GET(req: NextRequest) {
 
       for (const wo of writeOffs) {
         const p = prodLookup.get(wo.productId);
-        totWo += wo.quantity;
+        const isNonRestockedReturn = (wo.notes || '').startsWith('Non-restocked return ');
+        if (!isNonRestockedReturn) {
+          totWo += wo.quantity;
+        }
         rawBrandEntries.push({
           timestamp: wo.date || wo.createdAt,
           productTitle: p?.titleEn || '',
           productSku: p?.sku || '',
-          transactionType: 'WRITEOFF',
-          typeBadgeText: 'WRITE-OFF',
+          transactionType: isNonRestockedReturn ? 'ADJUSTMENT' : 'WRITEOFF',
+          typeBadgeText: isNonRestockedReturn ? 'RETURN SCRAP' : 'WRITE-OFF',
           typeBadgeVariant: 'danger',
-          referenceNumber: 'WRITE-OFF',
+          referenceNumber: isNonRestockedReturn ? 'RET-SCRAP' : 'WRITE-OFF',
           documentType: 'INVENTORY_WRITEOFF',
           documentId: wo.id,
-          partyName: 'Inventory Loss',
+          partyName: isNonRestockedReturn ? 'Damaged Return' : 'Inventory Loss',
           operator: wo.writtenOffBy || 'Staff',
           power: normalizePower(wo.power),
           cylinder: wo.cylinder || '',
           axis: wo.axis,
-          quantityDelta: -wo.quantity,
+          quantityDelta: isNonRestockedReturn ? 0 : -wo.quantity,
           unitPriceQar: Number(wo.unitCostQar || 0),
           batchNumber: '',
           expiryDate: null,
           notes: `${wo.reason}: ${wo.notes || ''}`,
-          status: 'WRITTEN_OFF',
+          status: isNonRestockedReturn ? 'SCRAP_ON_RETURN' : 'WRITTEN_OFF',
         });
       }
 
@@ -348,6 +420,9 @@ export async function GET(req: NextRequest) {
         };
       });
 
+      const calculatedBalance = totRec - totSold + totRet + totAdj - totWo;
+      const discrepancyDelta = physShelfTotal - calculatedBalance;
+
       return NextResponse.json({
         brandSummary: {
           brandName: brandParam,
@@ -359,6 +434,9 @@ export async function GET(req: NextRequest) {
           totalReturnedUnits: totRet,
           totalAdjustedUnits: totAdj,
           totalWrittenOffUnits: totWo,
+          calculatedBalance,
+          discrepancyDelta,
+          isBalanced: discrepancyDelta === 0,
         },
         brandProducts,
         entries: [...brandFiltered].reverse(),
@@ -395,7 +473,7 @@ export async function GET(req: NextRequest) {
       const q = searchParams.get('q')?.trim() || '';
       const brand = searchParams.get('brand')?.trim();
 
-      const where: any = { isActive: true };
+      const where: Prisma.ProductWhereInput = { isActive: true };
       if (brand && brand !== 'All Brands' && brand !== 'ALL') {
         where.brandName = { equals: brand, mode: 'insensitive' };
       }
@@ -531,7 +609,7 @@ export async function GET(req: NextRequest) {
     });
 
     let shelfCount = 0;
-    const activeBatches: any[] = [];
+    const activeBatches: Record<string, unknown>[] = [];
     const now = new Date();
     const ninetyDays = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
@@ -575,7 +653,7 @@ export async function GET(req: NextRequest) {
     });
 
     // 3. Raw Timeline Entries Collector
-    const rawEntries: any[] = [];
+    const rawEntries: CardexRawEntry[] = [];
 
     // 3a. Inbound: Purchase Orders (Received Lines)
     const poItems = await prisma.purchaseOrderItem.findMany({
@@ -663,7 +741,7 @@ export async function GET(req: NextRequest) {
     const orderItems = await prisma.orderItem.findMany({
       where: {
         productId,
-        order: { orderStatus: { not: 'CANCELLED' } },
+        order: { orderStatus: { notIn: ['CANCELLED', 'VOIDED'] } },
       },
       include: {
         order: true,
@@ -671,7 +749,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Pre-fetch batches for allocated batch mapping if any
-    const batchMap = new Map<string, any>();
+    const batchMap = new Map<string, (typeof batches)[number]>();
     batches.forEach((b) => batchMap.set(b.id, b));
 
     orderItems.forEach((oi) => {
@@ -731,12 +809,16 @@ export async function GET(req: NextRequest) {
     });
 
     returnItems.forEach((ori) => {
+      if (ori.restocked === false) return;
       const ret = ori.orderReturn;
       const firstOrderItem = ret?.order?.items?.[0];
+      const linkedBatch = ori.batchId ? batchMap.get(ori.batchId) : null;
       const pwr =
-        firstOrderItem?.power !== null && firstOrderItem?.power !== undefined
+        ori.power ??
+        linkedBatch?.power ??
+        (firstOrderItem?.power !== null && firstOrderItem?.power !== undefined
           ? firstOrderItem.power.toString()
-          : null;
+          : null);
 
       if (isPowerSpecific && !powersMatch(pwr, targetPower)) {
         return;
@@ -745,24 +827,59 @@ export async function GET(req: NextRequest) {
       rawEntries.push({
         timestamp: ret.createdAt,
         transactionType: 'RETURN',
-        typeBadgeText: 'RETURN',
+        typeBadgeText: ori.condition === 'EXCHANGE_IN' ? 'EXCHANGE IN' : 'RETURN',
         typeBadgeVariant: 'warning',
-        referenceNumber: ret.returnNum,
+        referenceNumber: ret.creditNoteNo || ret.returnNum,
         documentType: 'ORDER_RETURN',
         documentId: ori.id,
         partyName: 'Customer Return',
         operator: ret.processedBy || 'Staff',
         power: normalizePower(pwr),
-        cylinder: firstOrderItem?.cylinder
-          ? firstOrderItem.cylinder.toString()
-          : '',
-        axis: firstOrderItem?.axis,
+        cylinder: ori.cylinder || linkedBatch?.cylinder || (firstOrderItem?.cylinder ? firstOrderItem.cylinder.toString() : ''),
+        axis: ori.axis ?? linkedBatch?.axis ?? firstOrderItem?.axis,
         quantityDelta: ori.quantity,
         unitPriceQar: Number(ori.refundPrice),
-        batchNumber: '',
-        expiryDate: null,
-        notes: `Restocked: ${ret.reason || 'Customer Return'} (${ret.returnNum})`,
-        status: 'RESTOCKED',
+        batchNumber: linkedBatch?.batchNumber || '',
+        expiryDate: linkedBatch?.expiryDate ? linkedBatch.expiryDate.toISOString() : null,
+        notes: `${ori.condition || 'RESTOCKED'}: ${ret.reason || 'Customer Return'} (${ret.creditNoteNo || ret.returnNum})`,
+        status: ori.condition || 'RESTOCKED',
+      });
+    });
+
+    // 3d-bis. Supplier Returns (RTV)
+    const supplierReturnItems = await prisma.supplierReturnItem.findMany({
+      where: { productId },
+      include: { SupplierReturn: true },
+    });
+
+    supplierReturnItems.forEach((sri) => {
+      const rtv = sri.SupplierReturn;
+      const linkedBatch = sri.batchId ? batchMap.get(sri.batchId) : null;
+      const pwr = sri.power ?? linkedBatch?.power ?? null;
+
+      if (isPowerSpecific && !powersMatch(pwr, targetPower)) {
+        return;
+      }
+
+      rawEntries.push({
+        timestamp: rtv.returnDate || rtv.createdAt,
+        transactionType: 'RTV',
+        typeBadgeText: 'RTV RETURN',
+        typeBadgeVariant: 'danger',
+        referenceNumber: rtv.returnNumber,
+        documentType: 'SUPPLIER_RETURN',
+        documentId: sri.id,
+        partyName: rtv.supplierName || 'Vendor',
+        operator: rtv.operatorName || 'Admin',
+        power: normalizePower(pwr),
+        cylinder: sri.cylinder || linkedBatch?.cylinder || '',
+        axis: sri.axis ?? linkedBatch?.axis ?? null,
+        quantityDelta: -sri.quantity,
+        unitPriceQar: Number(sri.unitCostQar),
+        batchNumber: sri.batchNumber || linkedBatch?.batchNumber || '',
+        expiryDate: linkedBatch?.expiryDate ? linkedBatch.expiryDate.toISOString() : null,
+        notes: `Return to Vendor (${rtv.refundDestination}): ${sri.reason || rtv.reason}${rtv.poNumber ? ` · PO ${rtv.poNumber}` : ''}`,
+        status: rtv.refundDestination || 'SUPPLIER_CREDIT',
       });
     });
 
@@ -772,8 +889,17 @@ export async function GET(req: NextRequest) {
     });
 
     adjustments.forEach((adj) => {
-      // Ignore online sales and deliveries logged as adjustments to prevent double-deduction (already in orderItems)
-      if (adj.reason === 'SHOPIFY_SALE' || adj.reason === 'ONLINE_DELIVERY') {
+      // Ignore online sales, return scraps (logged separately), and vendor RTVs (rendered directly above)
+      if (
+        adj.reason === 'SHOPIFY_SALE' ||
+        adj.reason === 'ONLINE_DELIVERY' ||
+        adj.reason === 'RETURN_SCRAP' ||
+        adj.reason === 'RTV' ||
+        adj.reason === 'RETURN_TO_VENDOR' ||
+        adj.reason === 'SALE' ||
+        adj.reason === 'RETURN' ||
+        (adj.reason === 'DAMAGED' && (adj.note || '').startsWith('Returned to vendor '))
+      ) {
         return;
       }
 
@@ -818,25 +944,28 @@ export async function GET(req: NextRequest) {
         return;
       }
 
+      const isNonRestockedReturn = (wo.notes || '').startsWith('Non-restocked return ');
+      const linkedBatch = wo.batchId ? batchMap.get(wo.batchId) : null;
+
       rawEntries.push({
         timestamp: wo.date || wo.createdAt,
-        transactionType: 'WRITEOFF',
-        typeBadgeText: 'WRITE-OFF',
+        transactionType: isNonRestockedReturn ? 'ADJUSTMENT' : 'WRITEOFF',
+        typeBadgeText: isNonRestockedReturn ? 'RETURN SCRAP' : 'WRITE-OFF',
         typeBadgeVariant: 'danger',
-        referenceNumber: 'WRITE-OFF',
+        referenceNumber: isNonRestockedReturn ? 'RET-SCRAP' : 'WRITE-OFF',
         documentType: 'INVENTORY_WRITEOFF',
         documentId: wo.id,
-        partyName: 'Inventory Loss',
+        partyName: isNonRestockedReturn ? 'Damaged Return' : 'Inventory Loss',
         operator: wo.writtenOffBy || 'Staff',
         power: normalizePower(wo.power),
         cylinder: wo.cylinder || '',
         axis: wo.axis,
-        quantityDelta: -wo.quantity,
+        quantityDelta: isNonRestockedReturn ? 0 : -wo.quantity,
         unitPriceQar: Number(wo.unitCostQar),
-        batchNumber: '',
-        expiryDate: null,
+        batchNumber: linkedBatch?.batchNumber || '',
+        expiryDate: linkedBatch?.expiryDate ? linkedBatch.expiryDate.toISOString() : null,
         notes: `Written-off: ${wo.reason} - ${wo.notes || ''}`,
-        status: 'WRITTEN_OFF',
+        status: isNonRestockedReturn ? 'SCRAP_ON_RETURN' : 'WRITTEN_OFF',
       });
     });
 
@@ -865,7 +994,7 @@ export async function GET(req: NextRequest) {
       } else if (delta < 0) {
         if (entry.transactionType === 'WRITEOFF') {
           totWo += Math.abs(delta);
-        } else if (entry.transactionType === 'ADJUSTMENT') {
+        } else if (entry.transactionType === 'ADJUSTMENT' || entry.transactionType === 'RTV') {
           totAdj += delta;
         } else {
           totSold += Math.abs(delta);
@@ -933,8 +1062,14 @@ export async function GET(req: NextRequest) {
       try {
         const rawP = typeof product.availablePowers === 'string' ? JSON.parse(product.availablePowers as string) : product.availablePowers;
         if (Array.isArray(rawP)) {
-          rawP.forEach((p: any) => {
-            const norm = normalizePower(typeof p === 'string' ? p : p.power);
+          rawP.forEach((p: unknown) => {
+            const rawStr =
+              typeof p === 'string'
+                ? p
+                : p && typeof p === 'object' && 'power' in p
+                ? String((p as { power?: unknown }).power ?? '')
+                : '';
+            const norm = normalizePower(rawStr);
             if (!powerMap.has(norm)) {
               powerMap.set(norm, { power: norm, shelfQuantity: 0, activeBatchCount: 0, earliestExpiry: null });
             }
@@ -996,10 +1131,11 @@ export async function GET(req: NextRequest) {
       entries: finalEntries,
       powerStockSummaries,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Cardex API Error:', error);
+    const message = error instanceof Error ? error.message : 'Failed to generate cardex';
     return NextResponse.json(
-      { error: error.message || 'Failed to generate cardex' },
+      { error: message },
       { status: 500 }
     );
   }

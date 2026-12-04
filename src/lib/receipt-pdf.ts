@@ -39,6 +39,7 @@ function drawSolidLine(
 function formatPaymentMethod(m: string): string {
   const up = (m || '').toUpperCase();
   if (up === 'CASH') return 'نقداً / Cash';
+  if (up === 'FAWRAN') return 'فورا / Fawran';
   if (up === 'CARD' || up === 'CREDIT_CARD' || up === 'DEBIT_CARD' || up === 'DEBIT_CARD_QPAY') return 'بطاقة / Card';
   if (up === 'SPLIT') return 'دفع مجزأ / Split';
   if (up === 'TRANSFER' || up === 'BANK_TRANSFER') return 'تحويل / Transfer';
@@ -1369,8 +1370,8 @@ export function generateA4InvoicePdf(data: ReceiptPayload): jsPDF {
     styles: { lineColor: [226, 232, 240], lineWidth: 0.3 },
   });
 
-  const lastTable = (doc as any).lastAutoTable;
-  let totY = (lastTable ? lastTable.finalY : y + 30) + 6;
+  const lastTable = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable;
+  let totY = (lastTable?.finalY ?? y + 30) + 6;
 
   // Totals block
   const TOT_BOX_W = 75;
@@ -1459,8 +1460,10 @@ export function generateA4InvoicePdf(data: ReceiptPayload): jsPDF {
 export async function downloadReceiptPdf(
   data: ReceiptPayload,
   filename?: string,
+  opts?: { forceTwoCopies?: boolean }
 ): Promise<void> {
   const normalized = normalizeReceiptPayload(data);
+  const twoCopies = opts?.forceTwoCopies ?? Number(normalized.deliveryFee || 0) > 0;
   // If in browser, render to high-DPI canvas to guarantee 100% Arabic font support, logo and zero overlap
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     try {
@@ -1476,6 +1479,14 @@ export async function downloadReceiptPdf(
           format: [pdfW, pdfH],
         });
         doc.addImage(imgData, 'PNG', 0, 0, pdfW, pdfH);
+        if (twoCopies) {
+          doc.addPage([pdfW, pdfH], 'portrait');
+          doc.addImage(imgData, 'PNG', 0, 0, pdfW, pdfH);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.5);
+          doc.setTextColor(180, 83, 9);
+          doc.text('*** DRIVER / DELIVERY DISPATCH COPY ***', 40, 4, { align: 'center' });
+        }
         doc.save(filename || `Receipt_${normalized.invoiceNumber}.pdf`);
         return;
       }
@@ -1530,19 +1541,22 @@ export interface ZReportPayload {
   cashSales: number;
   splitCashSales: number;
   cardSales: number;
+  fawranSales?: number;
   otherSales: number;
   cashIn: number;
   pettyCashOut: number;
+  cashRefunds?: number;
   expectedCash: number;
   countedCash: number;
   variance: number;
   invoicesCount?: number;
+  cogs?: number;
   notes?: string | null;
 }
 
 /** Triggers browser download of the 80 mm End-of-Shift Z-Report PDF. */
 export function downloadZReportPdf(z: ZReportPayload, filename?: string): void {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [80, 175] });
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [80, 200] });
   let y = 10;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
@@ -1565,6 +1579,7 @@ export function downloadZReportPdf(z: ZReportPayload, filename?: string): void {
     ['Cashier:', z.cashierName],
     ['Opened:', new Date(z.openedAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' })],
     ['Closed:', new Date(z.closedAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' })],
+    ...(z.invoicesCount !== undefined ? [['Invoices:', `${z.invoicesCount} bills`] as [string, string]] : []),
   ];
   for (const [k, v] of meta) {
     doc.setFont('helvetica', 'bold');
@@ -1578,18 +1593,27 @@ export function downloadZReportPdf(z: ZReportPayload, filename?: string): void {
   drawDashedLine(doc, 5, y, 75);
   y += 5;
 
+  const totalRev = z.cashSales + z.splitCashSales + z.cardSales + (z.fawranSales || 0) + z.otherSales;
   const rows: [string, number, boolean?][] = [
     ['Opening Float', z.openingFloat],
     ['Cash Sales', z.cashSales],
     ['Split Cash Sales', z.splitCashSales],
     ['Mid-Shift Cash In', z.cashIn],
     ['Petty Cash / Safe Drops', -z.pettyCashOut],
+    ...(Number(z.cashRefunds || 0) > 0 ? [['Cash Refunds (-)', -Number(z.cashRefunds || 0)] as [string, number]] : []),
     ['Expected Drawer Cash', z.expectedCash, true],
     ['Counted Drawer Cash', z.countedCash, true],
     ['Cash Variance', z.variance, true],
     ['Card / Online Sales', z.cardSales],
+    ['Fawran Instant Sales', z.fawranSales || 0],
     ['Other / Credit Sales', z.otherSales],
-    ['Total Sales Revenue', z.cashSales + z.splitCashSales + z.cardSales + z.otherSales, true],
+    ['Total Sales Revenue', totalRev, true],
+    ...(Number(z.cogs || 0) > 0
+      ? [
+          ['Shift COGS (-)', Number(z.cogs || 0)] as [string, number],
+          ['Gross Profit', Math.round((totalRev - Number(z.cogs || 0)) * 100) / 100, true] as [string, number, boolean],
+        ]
+      : []),
   ];
 
   for (const [label, amt, bold] of rows) {

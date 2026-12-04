@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Shell } from '@/components/layout/shell';
-import { formatQar, formatQatarDateTime } from '@/lib/utils';
+import { formatQar, formatQatarDateTime, toQatarDateTimeInputValue } from '@/lib/utils';
 import { useSessionStore } from '@/stores/session-store';
 import { DataTable, Column } from '@/components/shared/data-table';
 import { PageHeader } from '@/components/shared/page-header';
@@ -85,7 +85,14 @@ export default function ExpensesPage() {
   });
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [dateFilterPreset, setDateFilterPreset] = useState<'ALL' | 'TODAY' | 'THIS_MONTH' | 'CUSTOM'>('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
+  const [availableSafeCash, setAvailableSafeCash] = useState<number>(0);
+  const [availableBankBalance, setAvailableBankBalance] = useState<number | null>(null);
+  const [activeShiftCashAvailable, setActiveShiftCashAvailable] = useState<number>(0);
+  const [hasActiveShiftOpen, setHasActiveShiftOpen] = useState<boolean>(false);
 
   // Create / Edit modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -94,6 +101,7 @@ export default function ExpensesPage() {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('PANTRY_TEA');
   const [paymentSource, setPaymentSource] = useState('CASH_DRAWER');
+  const [expenseDate, setExpenseDate] = useState(() => toQatarDateTimeInputValue(new Date()));
   const [receiptNumber, setReceiptNumber] = useState('');
   const [vendorName, setVendorName] = useState('');
   const [notes, setNotes] = useState('');
@@ -110,18 +118,33 @@ export default function ExpensesPage() {
   const paymentSourceOptions: SelectOption[] = [
     { value: 'CASH_DRAWER', label: 'Cash Drawer (Register Till)' },
     { value: 'COMPANY_TREASURY', label: 'Company Cash Safe (Vault)' },
-    ...(bankAllowed || editingExpense || managerPin.trim().length > 0
-      ? [{ value: 'CORPORATE_CARD', label: 'Corporate Bank / Card' }]
-      : []),
+    {
+      value: 'CORPORATE_CARD',
+      label: bankAllowed ? 'Corporate Bank / Card' : 'Corporate Bank / Card (Manager PIN)',
+    },
   ];
 
-  const fetchExpenses = async () => {
+  const fetchExpenses = async (fromOverride?: string, toOverride?: string) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/expenses');
+      const qs = new URLSearchParams();
+      const effFrom = fromOverride !== undefined ? fromOverride : dateFilterPreset === 'CUSTOM' ? dateFrom : '';
+      const effTo = toOverride !== undefined ? toOverride : dateFilterPreset === 'CUSTOM' ? dateTo : '';
+      if (effFrom) qs.set('from', effFrom);
+      if (effTo) qs.set('to', effTo);
+      const url = qs.toString() ? `/api/expenses?${qs.toString()}` : '/api/expenses';
+      const res = await fetch(url);
       const data = await res.json();
       if (data.expenses) setExpenses(data.expenses);
       if (data.summary) setSummary(data.summary);
+      setAvailableSafeCash(Number(data.availableSafeCash || 0));
+      setAvailableBankBalance(
+        data.availableBankBalance !== null && data.availableBankBalance !== undefined
+          ? Number(data.availableBankBalance)
+          : null
+      );
+      setActiveShiftCashAvailable(Number(data.activeShiftCashAvailable || 0));
+      setHasActiveShiftOpen(Boolean(data.activeShiftId));
     } catch (err) {
       console.error('Error fetching expenses:', err);
     } finally {
@@ -139,6 +162,7 @@ export default function ExpensesPage() {
     setAmount('');
     setCategory('PANTRY_TEA');
     setPaymentSource('CASH_DRAWER');
+    setExpenseDate(toQatarDateTimeInputValue(new Date()));
     setReceiptNumber('');
     setVendorName('');
     setNotes('');
@@ -153,6 +177,7 @@ export default function ExpensesPage() {
     setAmount(String(exp.amountQar.toFixed(2)));
     setCategory(exp.category);
     setPaymentSource(exp.paymentSource);
+    setExpenseDate(toQatarDateTimeInputValue(exp.expenseDate));
     setReceiptNumber(exp.receiptNumber || '');
     setVendorName(exp.vendorName || exp.paidTo || '');
     setNotes(exp.notes || '');
@@ -166,6 +191,10 @@ export default function ExpensesPage() {
     const parsedAmt = parseFloat(amount);
     if (!title.trim() || isNaN(parsedAmt) || parsedAmt <= 0) {
       setErrorMessage('Please enter a valid expense title and positive amount.');
+      return;
+    }
+    if (!expenseDate) {
+      setErrorMessage('Please select an expense date & time.');
       return;
     }
 
@@ -182,6 +211,7 @@ export default function ExpensesPage() {
           category,
           amountQar: parsedAmt,
           paymentSource,
+          expenseDate,
           receiptNumber: receiptNumber.trim() || null,
           vendorName: vendorName.trim() || null,
           notes: notes.trim() || null,
@@ -428,6 +458,52 @@ export default function ExpensesPage() {
           }}
         />
 
+        {/* Period Date Filter Strip */}
+        <div className="flex flex-wrap items-center gap-2 bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs">
+          <span className="text-[11px] font-semibold text-slate-600">Period:</span>
+          {(['ALL', 'TODAY', 'THIS_MONTH', 'CUSTOM'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                setDateFilterPreset(p);
+                if (p !== 'CUSTOM') fetchExpenses('', '');
+              }}
+              className={`px-2.5 py-1 rounded-lg font-medium border transition cursor-pointer ${
+                dateFilterPreset === p
+                  ? 'bg-[#0B1220] text-white border-[#0B1220]'
+                  : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-white'
+              }`}
+            >
+              {p === 'ALL' ? 'All Dates' : p === 'TODAY' ? 'Today' : p === 'THIS_MONTH' ? 'This Month' : 'Custom Range'}
+            </button>
+          ))}
+          {dateFilterPreset === 'CUSTOM' && (
+            <div className="flex flex-wrap items-center gap-1.5 ml-1">
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="h-7 px-2 border border-[#E2E8F0] rounded-md font-mono text-[11px]"
+              />
+              <span className="text-slate-400">→</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="h-7 px-2 border border-[#E2E8F0] rounded-md font-mono text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={() => fetchExpenses(dateFrom, dateTo)}
+                className="h-7 px-2.5 rounded-md bg-[#1D4ED8] text-white font-semibold cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Expenses Table */}
         <DataTable
           data={expenses}
@@ -443,8 +519,14 @@ export default function ExpensesPage() {
             (exp) => exp.category,
           ]}
           filterFn={(exp) => {
-            if (selectedCategory === 'ALL') return true;
-            return exp.category === selectedCategory;
+            if (selectedCategory !== 'ALL' && exp.category !== selectedCategory) return false;
+            if (dateFilterPreset === 'TODAY' || dateFilterPreset === 'THIS_MONTH') {
+              const expDay = toQatarDateTimeInputValue(exp.expenseDate).slice(0, 10);
+              const todayDay = toQatarDateTimeInputValue(new Date()).slice(0, 10);
+              if (dateFilterPreset === 'TODAY' && expDay !== todayDay) return false;
+              if (dateFilterPreset === 'THIS_MONTH' && expDay.slice(0, 7) !== todayDay.slice(0, 7)) return false;
+            }
+            return true;
           }}
           pageSize={25}
           pageSizeOptions={[10, 25, 50, 100]}
@@ -529,10 +611,40 @@ export default function ExpensesPage() {
           {isPayrollLocked && (
             <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
               Linked to Payroll Settlement <b>[{editingExpense?.linkedSalaryId}]</b>. Only title,
-              vendor, receipt #, and remarks can be edited here. Revert salary in Staff &amp; Payroll
-              to change amount/source.
+              date/time, vendor, receipt #, and remarks can be edited here. Revert salary in Staff
+              &amp; Payroll to change amount/source.
             </div>
           )}
+
+          {/* Live Cash / Bank Availability Strip */}
+          {!isPayrollLocked && (
+            <div className="p-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <span className="text-slate-600">
+                Till: <b>{hasActiveShiftOpen ? formatQar(activeShiftCashAvailable) : 'Closed'}</b>
+              </span>
+              <span className="text-slate-600">
+                Safe: <b>{formatQar(availableSafeCash)}</b>
+              </span>
+              {availableBankBalance !== null && (
+                <span className="text-slate-600">
+                  Bank: <b>{formatQar(availableBankBalance)}</b>
+                </span>
+              )}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-slate-700 font-semibold mb-1">
+              Expense Date &amp; Time (Qatar)
+            </label>
+            <input
+              type="datetime-local"
+              required
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
+              className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono text-[16px] sm:text-xs text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            />
+          </div>
 
           <div>
             <label className="block text-slate-700 font-semibold mb-1">

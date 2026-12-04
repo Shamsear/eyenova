@@ -20,7 +20,9 @@ import {
   nextExpenseVoucherNumberInTx,
   normalizeExpenseCategory,
   normalizeExpensePaymentSource,
+  parseQatarDateTimeInput,
   qatarDayToUtc,
+  rebalanceFinancialAuditLedgerInTx,
   resolveOpenShiftForDrawerInTx,
 } from '@/lib/finance-helpers';
 
@@ -34,19 +36,46 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const limitParam = parseInt(url.searchParams.get('limit') || '1000', 10);
     const takeLimit = Math.min(Math.max(isNaN(limitParam) ? 1000 : limitParam, 50), 5000);
+    const fromParam = url.searchParams.get('from');
+    const toParam = url.searchParams.get('to');
+    const categoryParam = url.searchParams.get('category');
 
     const qParts = getQatarDateParts();
     const todayStart = qatarDayToUtc(qParts.year, qParts.month, qParts.day, false);
     const monthStart = qatarDayToUtc(qParts.year, qParts.month, 1, false);
 
-    const [expenses, openShift] = await Promise.all([
+    const where: Record<string, unknown> = {};
+    if (categoryParam && categoryParam !== 'ALL') {
+      where.category = normalizeExpenseCategory(categoryParam);
+    }
+    if (fromParam || toParam) {
+      const dateRange: Record<string, Date> = {};
+      if (fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam.trim())) {
+        const [fy, fm, fd] = fromParam.trim().split('-').map(Number);
+        dateRange.gte = qatarDayToUtc(fy, fm - 1, fd, false);
+      }
+      if (toParam && /^\d{4}-\d{2}-\d{2}$/.test(toParam.trim())) {
+        const [ty, tm, td] = toParam.trim().split('-').map(Number);
+        dateRange.lte = qatarDayToUtc(ty, tm - 1, td, true);
+      }
+      if (Object.keys(dateRange).length > 0) {
+        where.expenseDate = dateRange;
+      }
+    }
+
+    const [expenses, openShift, treasury] = await Promise.all([
       prisma.expense.findMany({
+        where,
         take: takeLimit,
         orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
       }),
       prisma.cashRegisterShift.findFirst({
         where: { status: 'OPEN' },
         orderBy: { openedAt: 'desc' },
+      }),
+      prisma.companyTreasury.findUnique({
+        where: { id: 'COMPANY_MAIN' },
+        select: { cashBalanceQar: true, bankBalanceQar: true },
       }),
     ]);
 
@@ -103,6 +132,10 @@ export async function GET(req: NextRequest) {
       canEditDelete: isAdminRole(auth.session.role),
       activeShiftId: openShift?.id || null,
       activeShiftCashAvailable,
+      availableSafeCash: Number(treasury?.cashBalanceQar || 0),
+      availableBankBalance: isAdminRole(auth.session.role)
+        ? Number(treasury?.bankBalanceQar || 0)
+        : null,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch expenses';
@@ -142,7 +175,8 @@ export async function POST(req: NextRequest) {
     }
 
     const now = new Date();
-    const year = getQatarDateParts(now).year;
+    const expDate = parseQatarDateTimeInput(body.expenseDate, now);
+    const year = getQatarDateParts(expDate).year;
     const requestedStoreId = body.storeId || auth.session.activeStoreId || 'STORE-MAIN';
 
     const expense = await prisma.$transaction(async (tx) => {
@@ -170,7 +204,7 @@ export async function POST(req: NextRequest) {
         operatorName: operator,
         notes: `${title} (${expCat.replace(/_/g, ' ')}) ${buildExpenseSourceLabel(expSource)}`,
         enforceSufficiency: true,
-        timestamp: now,
+        timestamp: expDate,
       });
 
       const created = await tx.expense.create({
@@ -189,10 +223,14 @@ export async function POST(req: NextRequest) {
           storeId,
           shiftId: resolvedShiftId,
           notes: body.notes ? String(body.notes).trim() || null : null,
-          expenseDate: now,
+          expenseDate: expDate,
           createdAt: now,
         },
       });
+
+      if (Math.abs(expDate.getTime() - now.getTime()) > 2000) {
+        await rebalanceFinancialAuditLedgerInTx(tx);
+      }
 
       if (expSource === 'CASH_DRAWER' && resolvedShiftId) {
         await adjustShiftPettyCashInTx(
@@ -274,9 +312,10 @@ export async function PATCH(req: NextRequest) {
           shiftId: string | null;
           notes: string | null;
           storeId: string | null;
+          expenseDate: Date;
         }[]
       >(
-        `SELECT "id", "expenseNumber", "category"::text AS "category", "title", "amountQar"::text AS "amountQar", "paymentSource"::text AS "paymentSource", "shiftId", "notes", "storeId" FROM "Expense" WHERE "id" = $1 FOR UPDATE`,
+        `SELECT "id", "expenseNumber", "category"::text AS "category", "title", "amountQar"::text AS "amountQar", "paymentSource"::text AS "paymentSource", "shiftId", "notes", "storeId", "expenseDate" FROM "Expense" WHERE "id" = $1 FOR UPDATE`,
         id
       );
 
@@ -285,6 +324,11 @@ export async function PATCH(req: NextRequest) {
       }
 
       const old = existingRows[0];
+      const oldDate = old.expenseDate instanceof Date ? old.expenseDate : new Date(old.expenseDate);
+      const newExpenseDate =
+        body.expenseDate !== undefined && body.expenseDate !== null && String(body.expenseDate).trim() !== ''
+          ? parseQatarDateTimeInput(body.expenseDate, oldDate)
+          : oldDate;
       const oldAmt = Number(old.amountQar || 0);
       const oldSource = normalizeExpensePaymentSource(old.paymentSource);
       const newSource = normalizeExpensePaymentSource(body.paymentSource || old.paymentSource);
@@ -317,11 +361,23 @@ export async function PATCH(req: NextRequest) {
           where: { id: old.id },
           data: {
             title,
+            expenseDate: newExpenseDate,
             ...(paidTo !== undefined ? { paidTo } : {}),
             ...(receiptNumber !== undefined ? { receiptNumber } : {}),
             notes: cleanNotes,
           },
         });
+
+        if (Math.abs(newExpenseDate.getTime() - oldDate.getTime()) > 500) {
+          await tx.$executeRawUnsafe(
+            `UPDATE "FinancialAuditLedger" SET "timestamp" = $1 WHERE ("referenceType" = 'EXPENSE' AND ("referenceId" = $2 OR "referenceId" = $3)) OR ("referenceType" = 'PAYROLL' AND "referenceId" = $4)`,
+            newExpenseDate,
+            old.expenseNumber,
+            old.id,
+            linkedSalId
+          );
+          await rebalanceFinancialAuditLedgerInTx(tx);
+        }
 
         await writeAuditLog(tx, {
           action: 'EXPENSE_UPDATED',
@@ -330,7 +386,7 @@ export async function PATCH(req: NextRequest) {
           storeId: old.storeId,
           entityType: 'EXPENSE',
           entityId: old.id,
-          details: `Updated payroll-linked voucher ${old.expenseNumber} metadata (${title})`,
+          details: `Updated payroll-linked voucher ${old.expenseNumber} metadata (${title}, date: ${newExpenseDate.toISOString()})`,
         });
 
         return safeUpdated;
@@ -439,6 +495,7 @@ export async function PATCH(req: NextRequest) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           paymentSource: newSource as any,
           shiftId: newShiftId,
+          expenseDate: newExpenseDate,
           ...(receiptNumber !== undefined ? { receiptNumber } : {}),
           ...(paidTo !== undefined ? { paidTo } : {}),
           ...(rawNotes !== undefined ? { notes: rawNotes } : {}),
@@ -451,10 +508,11 @@ export async function PATCH(req: NextRequest) {
       if (existingLedgerId) {
         await tx.$executeRawUnsafe(
           `UPDATE "FinancialAuditLedger"
-           SET "amountQar" = $1, "balanceAfterQar" = $2, "profitImpactQar" = $3,
-               "paymentChannel" = $4, "cashAmountQar" = $5, "bankAmountQar" = $6,
-               "cashBalanceAfterQar" = $7, "bankBalanceAfterQar" = $8, "notes" = $9
-           WHERE "id" = $10`,
+           SET "timestamp" = $1, "amountQar" = $2, "balanceAfterQar" = $3, "profitImpactQar" = $4,
+               "paymentChannel" = $5, "cashAmountQar" = $6, "bankAmountQar" = $7,
+               "cashBalanceAfterQar" = $8, "bankBalanceAfterQar" = $9, "notes" = $10
+           WHERE "id" = $11`,
+          newExpenseDate,
           -newAmount,
           finalBal,
           -newAmount,
@@ -470,6 +528,7 @@ export async function PATCH(req: NextRequest) {
         await tx.financialAuditLedger.create({
           data: {
             id: crypto.randomUUID(),
+            timestamp: newExpenseDate,
             txType: 'STORE_EXPENSE',
             amountQar: -newAmount,
             balanceBeforeQar: curCash + curBank,
@@ -488,6 +547,8 @@ export async function PATCH(req: NextRequest) {
         });
       }
 
+      await rebalanceFinancialAuditLedgerInTx(tx);
+
       await writeAuditLog(tx, {
         action: 'EXPENSE_UPDATED',
         userId: auth.session.userId,
@@ -495,7 +556,7 @@ export async function PATCH(req: NextRequest) {
         storeId: old.storeId,
         entityType: 'EXPENSE',
         entityId: old.id,
-        details: `Edited ${old.expenseNumber}: ${oldAmt.toFixed(2)} (${oldSource}) -> ${newAmount.toFixed(2)} QAR (${newSource}) [${title}]`,
+        details: `Edited ${old.expenseNumber}: ${oldAmt.toFixed(2)} (${oldSource}) -> ${newAmount.toFixed(2)} QAR (${newSource}) [${title}] · Date: ${newExpenseDate.toISOString()}`,
       });
 
       return saved;
@@ -630,6 +691,8 @@ export async function DELETE(req: NextRequest) {
         exp.expenseNumber,
         exp.id
       );
+
+      await rebalanceFinancialAuditLedgerInTx(tx);
 
       await tx.expense.delete({ where: { id: exp.id } });
 

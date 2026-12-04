@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma } from '@/lib/prisma';
+import { ensureExtendedSchema, prisma } from '@/lib/prisma';
 import { CartLineItem, ReceiptPayload } from '@/lib/types';
 import { formatQatarDate, formatQatarTime, formatOpticalSpecs } from '@/lib/utils';
 import { requireSession, writeAuditLog } from '@/lib/server-auth';
+import { sendInvoiceBillNotification } from '@/lib/messaging-service';
 import {
   allocateAndDeductFefoBatchesInTx,
   applyTreasuryMutationInTx,
@@ -13,6 +14,7 @@ import {
   getAvailableOpticalStockInTx,
   isAggregatorSourceOrMethod,
   isDeferredCodMethod,
+  isPendingCashMethod,
   mapDbOrderSource,
   mapDbPaymentMethod,
   nextSequentialNumber,
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
+    await ensureExtendedSchema();
     const body = await req.json();
     const {
       lines,
@@ -276,6 +279,19 @@ export async function POST(req: NextRequest) {
         }
 
         const old = oldOrderRows[0];
+        const oldOrderMeta = await tx.order.findUnique({
+          where: { id: old.orderId },
+          select: { orderSource: true },
+        });
+        const oldSourceUp = String(oldOrderMeta?.orderSource || '').toUpperCase();
+        if (
+          old.orderId.startsWith('ORD-SH-') ||
+          ['SHOPIFY_ONLINE', 'SHOPIFY_SYNC', 'WEBSITE'].includes(oldSourceUp)
+        ) {
+          throw new BusinessValidationError(
+            `Shopify online order ${old.orderNumber} cannot be overwritten in POS edit mode. Use Online Orders -> Switch Payment or Process Return.`
+          );
+        }
         if (['REFUNDED', 'CANCELLED', 'VOIDED'].includes((old.invoiceStatus || old.orderStatus).toUpperCase())) {
           throw new BusinessValidationError('Cannot edit a cancelled or refunded invoice.');
         }
@@ -313,7 +329,7 @@ export async function POST(req: NextRequest) {
           SELECT COALESCE(SUM("cashAmountQar"), 0)::text AS "cashAmountQar",
                  COALESCE(SUM("bankAmountQar"), 0)::text AS "bankAmountQar"
           FROM "FinancialAuditLedger"
-          WHERE "referenceId" = $1 AND "txType" = 'SALE_REVENUE'::"FinancialTxType"
+          WHERE "referenceId" = $1 AND "txType" IN ('SALE_REVENUE'::"FinancialTxType", 'SHOPIFY_SALE'::"FinancialTxType", 'MANUAL_ADJUSTMENT'::"FinancialTxType", 'PAYMENT_METHOD_CHANGE'::"FinancialTxType")
           `,
           old.orderNumber
         );
@@ -381,22 +397,28 @@ export async function POST(req: NextRequest) {
       const orderNumber = existingOrderNum || (await nextSequentialNumber(tx, 'order_seq', 'EN', qYear, 5));
       const invoiceNumber = existingInvoiceNum || (await nextSequentialNumber(tx, 'invoice_seq', 'INV', qYear, 5));
 
+      const cleanSplitCash = paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCash ?? cashTendered ?? 0)) : 0;
+      const cleanSplitCard =
+        paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCard ?? Math.max(0, grandTotal - cleanSplitCash))) : 0;
+      const isPendingCash = !isAggregator && (isPayOnDelivery || isPendingCashMethod(dbPaymentMethod));
+      const isSplitWithPendingCash = !isAggregator && dbPaymentMethod === 'SPLIT' && cleanSplitCash > 0.005;
+      const hasPendingSettlement = isAggregator || isPendingCash || isSplitWithPendingCash;
+
       const orderStatus = hasDeficit
         ? 'AWAITING_STOCK'
         : isAggregator
         ? 'OUT_FOR_DELIVERY'
         : isOnlineChannel
         ? 'CONFIRMED'
+        : hasPendingSettlement
+        ? 'CONFIRMED'
         : 'PAYMENT_CONFIRMED';
       const fulfillmentType = isAggregator || isOnlineChannel ? 'HOME_DELIVERY' : 'IN_STORE_TAKEOUT';
-      const paymentStatus = isAggregator || isPayOnDelivery ? 'PENDING' : 'PAID';
-      const invoiceStatus = isAggregator ? 'PENDING_SETTLEMENT' : isPayOnDelivery ? 'ISSUED' : 'PAID';
-      const paidAt = isAggregator || isPayOnDelivery ? null : now;
+      const paymentStatus = hasPendingSettlement ? 'PENDING' : 'PAID';
+      const invoiceStatus = hasPendingSettlement ? 'PENDING_SETTLEMENT' : 'PAID';
+      const paidAt = hasPendingSettlement ? null : now;
 
       let finalPayRef = cleanOptStr(paymentReference);
-      const cleanSplitCash = paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCash ?? cashTendered ?? 0)) : 0;
-      const cleanSplitCard =
-        paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCard ?? Math.max(0, grandTotal - cleanSplitCash))) : 0;
       if (paymentMethod === 'SPLIT' && (!finalPayRef || !finalPayRef.includes('SPLIT'))) {
         finalPayRef = `SPLIT: Cash ${cleanSplitCash.toFixed(2)} QAR + Card ${cleanSplitCard.toFixed(2)} QAR`;
       }
@@ -587,42 +609,46 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // 7. Post to CompanyTreasury + FinancialAuditLedger for immediately collected sales
-      if (!isAggregator && !isPayOnDelivery) {
-        let ledgerChannel = 'CASH';
+      // 7. Post to CompanyTreasury + FinancialAuditLedger for immediately collected non-cash tenders
+      if (!isAggregator && !isPendingCash) {
+        let ledgerChannel = 'BANK';
         let cashDelta = 0;
         let bankDelta = 0;
+        let profitDelta = totalGrossProfit;
 
         if (dbPaymentMethod === 'SPLIT') {
-          ledgerChannel = 'SPLIT';
-          cashDelta = cleanSplitCash;
+          ledgerChannel = 'BANK';
+          cashDelta = 0;
           bankDelta = cleanSplitCard;
+          const cardRatio = grandTotal > 0 ? cleanSplitCard / grandTotal : 1;
+          profitDelta = Math.round(totalGrossProfit * cardRatio * 100) / 100;
         } else if (dbPaymentMethod === 'STORE_CREDIT') {
           ledgerChannel = 'STORE_CREDIT';
-        } else if (['CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY'].includes(dbPaymentMethod)) {
+        } else {
           ledgerChannel = 'BANK';
           bankDelta = grandTotal;
-        } else {
-          ledgerChannel = 'CASH';
-          cashDelta = grandTotal;
         }
 
-        await applyTreasuryMutationInTx(tx, {
-          txType: 'SALE_REVENUE',
-          cashDelta,
-          bankDelta,
-          profitImpactQar: totalGrossProfit,
-          paymentChannel: ledgerChannel,
-          referenceType: 'ORDER',
-          referenceId: orderNumber,
-          operatorName,
-          notes: `${targetOrderId ? 'Edited ' : ''}POS Sale ${orderNumber} (${dbPaymentMethod} -> ${ledgerChannel}) - ${lines.length} items`,
-          timestamp: now,
-        });
+        if (bankDelta > 0 || cashDelta > 0 || ledgerChannel === 'STORE_CREDIT') {
+          await applyTreasuryMutationInTx(tx, {
+            txType: 'SALE_REVENUE',
+            cashDelta,
+            bankDelta,
+            profitImpactQar: profitDelta,
+            paymentChannel: ledgerChannel,
+            referenceType: 'ORDER',
+            referenceId: orderNumber,
+            operatorName,
+            notes: `${targetOrderId ? 'Edited ' : ''}POS Sale ${orderNumber} (${dbPaymentMethod} -> ${ledgerChannel}${
+              dbPaymentMethod === 'SPLIT' && cleanSplitCash > 0 ? `, Cash ${cleanSplitCash.toFixed(2)} QAR Pending Settlement` : ''
+            }) - ${lines.length} items`,
+            timestamp: now,
+          });
+        }
       }
 
-      // 8. Update open CashRegisterShift (non-aggregator, non-COD)
-      if (!isAggregator && !isPayOnDelivery) {
+      // 8. Update open CashRegisterShift (pending cash/COD does NOT inflate drawer expected cash)
+      if (!isAggregator && !isPendingCash) {
         let activeShiftId = cleanOptStr(shiftId);
         if (activeShiftId === 'SHIFT-AUTO') activeShiftId = null;
 
@@ -637,12 +663,18 @@ export async function POST(req: NextRequest) {
 
         if (activeShiftId && !targetOrderId) {
           if (dbPaymentMethod === 'SPLIT') {
+            if (cleanSplitCard > 0) {
+              await tx.cashRegisterShift.update({
+                where: { id: activeShiftId },
+                data: {
+                  cardSales: { increment: cleanSplitCard },
+                },
+              });
+            }
+          } else if (dbPaymentMethod === 'FAWRAN') {
             await tx.cashRegisterShift.update({
               where: { id: activeShiftId },
-              data: {
-                splitCashSales: { increment: cleanSplitCash },
-                cardSales: { increment: cleanSplitCard },
-              },
+              data: { fawranSales: { increment: grandTotal } },
             });
           } else if (['CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY'].includes(dbPaymentMethod)) {
             await tx.cashRegisterShift.update({
@@ -653,11 +685,6 @@ export async function POST(req: NextRequest) {
             await tx.cashRegisterShift.update({
               where: { id: activeShiftId },
               data: { otherSales: { increment: grandTotal } },
-            });
-          } else {
-            await tx.cashRegisterShift.update({
-              where: { id: activeShiftId },
-              data: { cashSales: { increment: grandTotal } },
             });
           }
         }
@@ -713,6 +740,21 @@ export async function POST(req: NextRequest) {
         total: (Number(l.unitPrice) + Number(l.lensPrice || 0)) * l.quantity,
       })),
     };
+
+    if (!editOrderId && receipt.customerPhone) {
+      try {
+        await sendInvoiceBillNotification({
+          invoiceNumber: receipt.invoiceNumber,
+          customerName: receipt.customerName,
+          customerPhone: receipt.customerPhone,
+          totalQar: receipt.total,
+          dateStr: `${receipt.date} ${receipt.time}`,
+          paymentMethod: receipt.paymentMethod,
+        });
+      } catch (notifyErr) {
+        console.warn('[POS Checkout] Non-fatal auto-bill notification warning:', notifyErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

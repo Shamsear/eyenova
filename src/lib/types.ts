@@ -41,6 +41,9 @@ export interface ProductItem {
   waterContent?: string | null;
   material?: string | null;
   replacementSchedule?: string | null;
+  descriptionEn?: string | null;
+  tags?: string[];
+  shopifyProductId?: string | null;
   requiresOpticalSpecs?: boolean;
   batches?: {
     id: string;
@@ -126,10 +129,14 @@ export interface CustomerRxItem {
   odCyl: number | null;
   odAxis: number | null;
   odAdd: number | null;
+  odBaseCurve?: number | null;
+  odDiameter?: number | null;
   osSphere: number | null;
   osCyl: number | null;
   osAxis: number | null;
   osAdd: number | null;
+  osBaseCurve?: number | null;
+  osDiameter?: number | null;
   pd: number | null;
   notes: string | null;
   createdAt: string;
@@ -209,6 +216,7 @@ export interface ShiftInfo {
   cashSalesAmount: number;
   splitCashSalesAmount?: number;
   cardSalesAmount: number;
+  fawranSalesAmount?: number;
   cashInAmount?: number;
   pettyCashOutAmount?: number;
   totalSalesAmount: number;

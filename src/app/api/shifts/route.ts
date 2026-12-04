@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma } from '@/lib/prisma';
+import { ensureExtendedSchema, prisma } from '@/lib/prisma';
 import { requireSession, writeAuditLog } from '@/lib/server-auth';
 import { isAdminRole } from '@/lib/auth';
 import {
@@ -23,37 +23,90 @@ function qatarDateStr(dt: Date): string {
 
 async function computeShiftLiveTotals(tx: TxClient, openedAt: Date, cashierName: string) {
   const rows = await tx.$queryRawUnsafe<
-    { cashSales: string; cardSales: string; splitCashSales: string; otherSales: string; invCount: bigint; cogs: string }[]
+    {
+      cashSales: string;
+      cardSales: string;
+      fawranSales: string;
+      splitCashSales: string;
+      otherSales: string;
+      invCount: bigint;
+      cogs: string;
+      cashRefunds: string;
+    }[]
   >(
     `
     SELECT
-      COALESCE(SUM(CASE WHEN o."paymentMethod" IN ('CASH', 'IN_STORE_PAYMENT', 'CASH_ON_DELIVERY') THEN i."totalQar" ELSE 0 END), 0)::text AS "cashSales",
-      COALESCE(SUM(CASE WHEN o."paymentMethod" IN ('CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'CARD') THEN i."totalQar" ELSE 0 END), 0)::text AS "cardSales",
-      COALESCE(SUM(CASE WHEN o."paymentMethod" = 'SPLIT' AND COALESCE(o."paymentReference", '') ~ 'Cash\\s+[0-9]+(\\.[0-9]+)?'
+      COALESCE(SUM(CASE
+        WHEN o."paymentMethod" IN ('CASH', 'IN_STORE_PAYMENT', 'IN_STORE_CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY')
+         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+         AND COALESCE(o."notes", '') !~* 'Payout:|Settled'
+        THEN i."totalQar" ELSE 0 END), 0)::text AS "cashSales",
+      COALESCE(SUM(CASE
+        WHEN o."paymentMethod" IN ('CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'CARD')
+         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+        THEN i."totalQar"
+        WHEN o."paymentMethod" = 'SPLIT' AND COALESCE(o."paymentReference", '') ~ 'Card\\s+[0-9]+(\\.[0-9]+)?'
+        THEN COALESCE((regexp_match(o."paymentReference", 'Card\\s+([0-9]+(?:\\.[0-9]+)?)'))[1]::numeric, 0)
+        ELSE 0 END), 0)::text AS "cardSales",
+      COALESCE(SUM(CASE
+        WHEN UPPER(COALESCE(o."paymentMethod", '')) = 'FAWRAN'
+         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+        THEN i."totalQar" ELSE 0 END), 0)::text AS "fawranSales",
+      COALESCE(SUM(CASE
+        WHEN o."paymentMethod" = 'SPLIT'
+         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+         AND COALESCE(o."paymentReference", '') ~ 'Cash\\s+[0-9]+(\\.[0-9]+)?'
+         AND COALESCE(o."notes", '') !~* 'Payout:|Settled'
         THEN COALESCE((regexp_match(o."paymentReference", 'Cash\\s+([0-9]+(?:\\.[0-9]+)?)'))[1]::numeric, 0)
         ELSE 0 END), 0)::text AS "splitCashSales",
-      COALESCE(SUM(CASE WHEN o."paymentMethod" = 'STORE_CREDIT' THEN i."totalQar" ELSE 0 END), 0)::text AS "otherSales",
-      COUNT(DISTINCT i."id")::bigint AS "invCount",
+      COALESCE(SUM(CASE
+        WHEN o."paymentMethod" = 'STORE_CREDIT'
+         AND (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+        THEN i."totalQar" ELSE 0 END), 0)::text AS "otherSales",
+      COUNT(DISTINCT CASE WHEN (i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL)) THEN i."id" END)::bigint AS "invCount",
       COALESCE((
         SELECT SUM(
           CASE WHEN COALESCE(oi."isFoc", false) OR COALESCE(pb."isFoc", false) THEN 0
                WHEN COALESCE(oi."costPriceQar", 0) > 0 THEN oi."costPriceQar"
                WHEN COALESCE(pb."costPriceQar", 0) > 0 THEN pb."costPriceQar"
-               ELSE COALESCE(p."costPriceQar", 0) END * oi."quantity"
+               ELSE COALESCE(p."costPriceQar", 0) END *
+          GREATEST(0, oi."quantity" - COALESCE((
+            SELECT SUM(ori."quantity")
+            FROM "OrderReturnItem" ori
+            JOIN "OrderReturn" rt0 ON rt0."id" = ori."returnId"
+            WHERE rt0."orderId" = o2."id"
+              AND COALESCE(ori."restocked", true) = true
+              AND (ori."orderItemId" = oi."id" OR (ori."orderItemId" IS NULL AND ori."productId" = oi."productId"))
+          ), 0))
         )
         FROM "OrderItem" oi
         JOIN "Order" o2 ON o2."id" = oi."orderId"
         JOIN "Invoice" i2 ON i2."orderId" = o2."id"
         LEFT JOIN "Product" p ON p."id" = oi."productId"
         LEFT JOIN "ProductBatch" pb ON pb."id" = COALESCE(oi."allocatedBatchId", oi."batchId")
-        WHERE i2."status" = 'PAID'
+        WHERE (i2."status" = 'PAID' OR (i2."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i2."paidAt" IS NOT NULL))
           AND COALESCE(i2."paidAt", i2."createdAt") >= $1::timestamptz
-      ), 0)::text AS "cogs"
+      ), 0)::text AS "cogs",
+      COALESCE((
+        SELECT SUM(r."refundAmount")
+        FROM "OrderReturn" r
+        WHERE UPPER(COALESCE(r."refundDestination", '')) = 'CASH'
+          AND r."createdAt" >= $1::timestamptz
+          AND (r."notes" IS NULL OR r."notes" NOT ILIKE '%Safe%')
+      ), 0)::text AS "cashRefunds"
     FROM "Invoice" i
     JOIN "Order" o ON o."id" = i."orderId"
-    WHERE i."status" = 'PAID'
-      AND COALESCE(i."paidAt", i."createdAt") >= $1::timestamptz
-      AND ($2::text IS NULL OR LOWER(COALESCE(o."salespersonName", '')) = LOWER($2) OR LOWER(COALESCE(i."salespersonName", '')) = LOWER($2) OR true)
+    WHERE (
+      ((i."status" = 'PAID' OR (i."status" IN ('PARTIALLY_REFUNDED', 'REFUNDED') AND i."paidAt" IS NOT NULL))
+        AND COALESCE(i."paidAt", i."createdAt") >= $1::timestamptz)
+      OR (o."paymentMethod" = 'SPLIT' AND i."status" IN ('PENDING_SETTLEMENT', 'PARTIALLY_REFUNDED') AND o."createdAt" >= $1::timestamptz)
+    )
+      AND (
+        $2::text IS NULL
+        OR (SELECT COUNT(*) FROM "CashRegisterShift" WHERE "status" = 'OPEN') <= 1
+        OR LOWER(COALESCE(o."salespersonName", '')) = LOWER($2)
+        OR LOWER(COALESCE(i."salespersonName", '')) = LOWER($2)
+      )
     `,
     openedAt,
     cashierName
@@ -62,10 +115,12 @@ async function computeShiftLiveTotals(tx: TxClient, openedAt: Date, cashierName:
   return {
     cashSales: Number(r?.cashSales || 0),
     cardSales: Number(r?.cardSales || 0),
+    fawranSales: Number(r?.fawranSales || 0),
     splitCashSales: Number(r?.splitCashSales || 0),
     otherSales: Number(r?.otherSales || 0),
     invoicesCount: Number(r?.invCount || 0),
     cogs: Number(r?.cogs || 0),
+    cashRefunds: Number(r?.cashRefunds || 0),
   };
 }
 
@@ -74,6 +129,7 @@ export async function GET(req: NextRequest) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
+    await ensureExtendedSchema();
     const { searchParams } = new URL(req.url);
     const storeId = cleanOptStr(searchParams.get('storeId')) || auth.session.activeStoreId;
     const requestedCashier = cleanOptStr(searchParams.get('cashierName')) || auth.session.fullName;
@@ -100,13 +156,16 @@ export async function GET(req: NextRequest) {
         const effCashSales = Math.max(Number(activeShift.cashSales), synced.cashSales);
         const effSplitCash = Math.max(Number(activeShift.splitCashSales), synced.splitCashSales);
         const effCardSales = Math.max(Number(activeShift.cardSales), synced.cardSales);
+        const effFawranSales = Math.max(Number(activeShift.fawranSales || 0), synced.fawranSales);
         const effOtherSales = Math.max(Number(activeShift.otherSales), synced.otherSales);
+        const effCashRefunds = Math.max(Number(activeShift.cashRefunds || 0), synced.cashRefunds);
         const expected =
           Number(activeShift.openingFloat) +
           Number(activeShift.cashIn) +
           effCashSales +
           effSplitCash -
-          Number(activeShift.pettyCashOut);
+          Number(activeShift.pettyCashOut) -
+          effCashRefunds;
 
         await tx.cashRegisterShift.update({
           where: { id: activeShift.id },
@@ -114,6 +173,7 @@ export async function GET(req: NextRequest) {
             closedAt: new Date(),
             cashSales: effCashSales,
             cardSales: effCardSales,
+            fawranSales: effFawranSales,
             splitCashSales: effSplitCash,
             otherSales: effOtherSales,
             countedCash: expected,
@@ -167,9 +227,11 @@ export async function GET(req: NextRequest) {
               cashSales: Math.max(Number(activeShift.cashSales || 0), liveStats?.cashSales || 0),
               splitCashSales: Math.max(Number(activeShift.splitCashSales || 0), liveStats?.splitCashSales || 0),
               cardSales: Math.max(Number(activeShift.cardSales || 0), liveStats?.cardSales || 0),
+              fawranSales: Math.max(Number(activeShift.fawranSales || 0), liveStats?.fawranSales || 0),
               otherSales: Math.max(Number(activeShift.otherSales || 0), liveStats?.otherSales || 0),
               cashIn: Number(activeShift.cashIn || 0),
               pettyCashOut: Number(activeShift.pettyCashOut || 0),
+              cashRefunds: Math.max(Number(activeShift.cashRefunds || 0), liveStats?.cashRefunds || 0),
               invoicesCount: liveStats?.invoicesCount || 0,
               cogs: liveStats?.cogs || 0,
             }
@@ -196,6 +258,7 @@ export async function POST(req: NextRequest) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
+    await ensureExtendedSchema();
     const body = await req.json();
     const action = String(body?.action || '').trim().toUpperCase();
     const operatorName = cleanOptStr(body?.userName) || auth.session.fullName;
@@ -235,6 +298,7 @@ export async function POST(req: NextRequest) {
             openingFloat: floatAmt,
             cashSales: 0,
             cardSales: 0,
+            fawranSales: 0,
             splitCashSales: 0,
             otherSales: 0,
             cashIn: 0,
@@ -405,12 +469,13 @@ export async function POST(req: NextRequest) {
             cashSales: string;
             splitCashSales: string;
             pettyCashOut: string;
+            cashRefunds: string;
             pettyCashReason: string | null;
             openedAt: Date;
             cashierName: string;
           }[]
         >(
-          `SELECT "id", "storeId", "status", "openingFloat"::text, COALESCE("cashIn", 0)::text AS "cashIn", "cashSales"::text, "splitCashSales"::text, "pettyCashOut"::text, "pettyCashReason", "openedAt", "cashierName" FROM "CashRegisterShift" WHERE "id" = $1 FOR UPDATE`,
+          `SELECT "id", "storeId", "status", "openingFloat"::text, COALESCE("cashIn", 0)::text AS "cashIn", "cashSales"::text, "splitCashSales"::text, "pettyCashOut"::text, COALESCE("cashRefunds", 0)::text AS "cashRefunds", "pettyCashReason", "openedAt", "cashierName" FROM "CashRegisterShift" WHERE "id" = $1 FOR UPDATE`,
           shiftId
         );
         if (sRows.length === 0 || sRows[0].status !== 'OPEN') {
@@ -424,7 +489,8 @@ export async function POST(req: NextRequest) {
           Number(s.cashIn) +
           Math.max(Number(s.cashSales), live.cashSales) +
           Math.max(Number(s.splitCashSales), live.splitCashSales) -
-          Number(s.pettyCashOut);
+          Number(s.pettyCashOut) -
+          Number(s.cashRefunds || 0);
 
         if (amt > expectedDrawer + 0.01) {
           throw new BusinessValidationError(
@@ -534,13 +600,15 @@ export async function POST(req: NextRequest) {
             cashSales: string;
             splitCashSales: string;
             cardSales: string;
+            fawranSales: string;
             otherSales: string;
             pettyCashOut: string;
+            cashRefunds: string;
             status: string;
             notes: string | null;
           }[]
         >(
-          `SELECT "id", "storeId", "cashierName", "openedAt", "openingFloat"::text, COALESCE("cashIn", 0)::text AS "cashIn", "cashSales"::text, "splitCashSales"::text, "cardSales"::text, "otherSales"::text, "pettyCashOut"::text, "status", "notes" FROM "CashRegisterShift" WHERE "id" = $1 FOR UPDATE`,
+          `SELECT "id", "storeId", "cashierName", "openedAt", "openingFloat"::text, COALESCE("cashIn", 0)::text AS "cashIn", "cashSales"::text, "splitCashSales"::text, "cardSales"::text, COALESCE("fawranSales", 0)::text AS "fawranSales", "otherSales"::text, "pettyCashOut"::text, COALESCE("cashRefunds", 0)::text AS "cashRefunds", "status", "notes" FROM "CashRegisterShift" WHERE "id" = $1 FOR UPDATE`,
           shiftId
         );
 
@@ -552,7 +620,9 @@ export async function POST(req: NextRequest) {
         const effCashSales = Math.max(Number(ex.cashSales), live.cashSales);
         const effSplitCash = Math.max(Number(ex.splitCashSales), live.splitCashSales);
         const effCardSales = Math.max(Number(ex.cardSales), live.cardSales);
+        const effFawranSales = Math.max(Number(ex.fawranSales || 0), live.fawranSales);
         const effOtherSales = Math.max(Number(ex.otherSales), live.otherSales);
+        const effCashRefunds = Math.max(Number(ex.cashRefunds || 0), live.cashRefunds);
 
         const expectedCash =
           Math.round(
@@ -560,7 +630,8 @@ export async function POST(req: NextRequest) {
               Number(ex.cashIn) +
               effCashSales +
               effSplitCash -
-              Number(ex.pettyCashOut)) *
+              Number(ex.pettyCashOut) -
+              effCashRefunds) *
               100
           ) / 100;
         const diff = Math.round((actualCash - expectedCash) * 100) / 100;
@@ -572,7 +643,9 @@ export async function POST(req: NextRequest) {
             cashSales: effCashSales,
             splitCashSales: effSplitCash,
             cardSales: effCardSales,
+            fawranSales: effFawranSales,
             otherSales: effOtherSales,
+            cashRefunds: effCashRefunds,
             countedCash: actualCash,
             variance: diff,
             status: 'CLOSED',
@@ -625,12 +698,15 @@ export async function POST(req: NextRequest) {
           cashSales: Number(saved.cashSales),
           splitCashSales: Number(saved.splitCashSales),
           cardSales: Number(saved.cardSales),
+          fawranSales: Number(saved.fawranSales || 0),
           otherSales: Number(saved.otherSales),
           cashIn: Number(saved.cashIn),
           pettyCashOut: Number(saved.pettyCashOut),
+          cashRefunds: Number(saved.cashRefunds || 0),
           countedCash: Number(saved.countedCash),
           variance: Number(saved.variance),
           invoicesCount: live.invoicesCount,
+          cogs: live.cogs,
         };
       });
 

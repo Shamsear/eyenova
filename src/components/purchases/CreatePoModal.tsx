@@ -54,10 +54,11 @@ interface CreatePoModalProps {
   open: boolean;
   editingPo: PurchaseOrderDto | null;
   prefillReorder?: {
-    productId: string;
+    productId?: string;
     power?: string | null;
     supplierId?: string;
     costPriceQar?: number;
+    suggestedQty?: number;
   } | null;
   suppliers: SupplierDto[];
   products: ProductOptionDto[];
@@ -95,6 +96,9 @@ export function CreatePoModal({
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(
     editingPo?.supplierInvoiceNumber || ''
   );
+  const [orderDate, setOrderDate] = useState(
+    editingPo ? toYyyyMmDd(editingPo.orderDate) : toYyyyMmDd(new Date())
+  );
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(
     editingPo ? toYyyyMmDd(editingPo.expectedDeliveryDate) : ''
   );
@@ -107,7 +111,13 @@ export function CreatePoModal({
   const [isToric, setIsToric] = useState(Boolean(prefillProd && isToricProduct(prefillProd)));
   const [cylinder, setCylinder] = useState('');
   const [axis, setAxis] = useState('');
-  const [qty, setQty] = useState(prefillProd ? '5' : '1');
+  const [qty, setQty] = useState(
+    prefillReorder?.suggestedQty
+      ? String(prefillReorder.suggestedQty)
+      : prefillProd
+      ? '5'
+      : '1'
+  );
   const [focQty, setFocQty] = useState('0');
   const [unitCostOrig, setUnitCostOrig] = useState(
     prefillProd ? String(prefillReorder?.costPriceQar ?? prefillProd.costPriceQar ?? 0) : '0'
@@ -138,7 +148,7 @@ export function CreatePoModal({
   const [scanningAi, setScanningAi] = useState(false);
   const [aiStatusMsg, setAiStatusMsg] = useState<string | null>(null);
   const [unmatchedOcrRows, setUnmatchedOcrRows] = useState<
-    { rawDescription: string; power: string; quantity: number; unitCostQar: number }[]
+    { rawDescription: string; power: string; quantity: number; unitCostQar: number; linkedProductId?: string }[]
   >([]);
 
   const activeSupplier = useMemo(
@@ -404,6 +414,10 @@ export function CreatePoModal({
         if (matchSup) setSupplierId(matchSup.id);
       }
       if (parsed.invoiceNumber) setSupplierInvoiceNumber(String(parsed.invoiceNumber));
+      if (parsed.invoiceDate) {
+        const parsedDt = toYyyyMmDd(String(parsed.invoiceDate));
+        if (parsedDt) setOrderDate(parsedDt);
+      }
       if (parsed.currency && CURRENCIES[String(parsed.currency).toUpperCase()]) {
         const cur = String(parsed.currency).toUpperCase();
         setCurrency(cur);
@@ -411,7 +425,13 @@ export function CreatePoModal({
       }
 
       const newDrafts: DraftLine[] = [];
-      const unmatched: { rawDescription: string; power: string; quantity: number; unitCostQar: number }[] = [];
+      const unmatched: {
+        rawDescription: string;
+        power: string;
+        quantity: number;
+        unitCostQar: number;
+        linkedProductId?: string;
+      }[] = [];
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const it of (parsed.items || []) as any[]) {
@@ -477,6 +497,7 @@ export function CreatePoModal({
         receivingStatus: targetStatus,
         currency,
         exchangeRate: exRateNum,
+        orderDate: orderDate || null,
         expectedDeliveryDate: expectedDeliveryDate || null,
         notes: notes.trim() || null,
         operatorName,
@@ -561,8 +582,118 @@ export function CreatePoModal({
                 <span>{aiStatusMsg}</span>
               </div>
               {unmatchedOcrRows.length > 0 && (
-                <div className="text-[11px] text-indigo-700 pl-5">
-                  Unmatched OCR lines: {unmatchedOcrRows.map((u) => `${u.rawDescription} (${u.power} x${u.quantity} @ ${u.unitCostQar})`).join(' · ')}
+                <div className="space-y-2 pt-1.5 pl-1 border-t border-indigo-200/80">
+                  <div className="text-[11px] font-bold text-indigo-900">
+                    Unmatched OCR Lines — Edit specs &amp; link to catalog product:
+                  </div>
+                  {unmatchedOcrRows.map((u, idx) => (
+                    <div
+                      key={`unmatched-${idx}`}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-indigo-200 text-[11px]"
+                    >
+                      <input
+                        type="text"
+                        value={u.rawDescription}
+                        onChange={(e) =>
+                          setUnmatchedOcrRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, rawDescription: e.target.value } : r))
+                          )
+                        }
+                        className="sm:col-span-3 px-2 py-1 border border-slate-300 rounded font-medium"
+                        placeholder="Description"
+                      />
+                      <select
+                        value={u.linkedProductId || ''}
+                        onChange={(e) =>
+                          setUnmatchedOcrRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, linkedProductId: e.target.value } : r))
+                          )
+                        }
+                        className="sm:col-span-4 px-2 py-1 border border-slate-300 rounded bg-white"
+                      >
+                        <option value="">-- Match Catalog Product --</option>
+                        {products.map((pr) => (
+                          <option key={pr.id} value={pr.id}>
+                            {pr.titleEn} ({pr.sku || pr.brandName || 'Item'})
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={u.power}
+                        onChange={(e) =>
+                          setUnmatchedOcrRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, power: e.target.value } : r))
+                          )
+                        }
+                        className="sm:col-span-1 px-1.5 py-1 border border-slate-300 rounded font-mono text-center"
+                        placeholder="Pwr"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={u.quantity}
+                        onChange={(e) =>
+                          setUnmatchedOcrRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, quantity: Math.max(1, parseInt(e.target.value || '1', 10) || 1) } : r))
+                          )
+                        }
+                        className="sm:col-span-1 px-1.5 py-1 border border-slate-300 rounded font-mono text-center"
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        value={u.unitCostQar}
+                        onChange={(e) =>
+                          setUnmatchedOcrRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, unitCostQar: Math.max(0, parseFloat(e.target.value || '0') || 0) } : r))
+                          )
+                        }
+                        className="sm:col-span-1 px-1.5 py-1 border border-slate-300 rounded font-mono text-right"
+                      />
+                      <div className="sm:col-span-2 flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          disabled={!u.linkedProductId}
+                          onClick={() => {
+                            const prod = products.find((pr) => pr.id === u.linkedProductId);
+                            if (!prod) return;
+                            const pwrClean = u.power.trim();
+                            setLines((prev) => [
+                              ...prev,
+                              {
+                                localKey: `ocr-link-${prod.id}-${Date.now()}-${idx}`,
+                                productId: prod.id,
+                                productTitle: prod.titleEn,
+                                sku: prod.sku,
+                                power: pwrClean && pwrClean !== 'Standard' ? pwrClean : null,
+                                cylinder: null,
+                                axis: null,
+                                isFoc: false,
+                                orderedQuantity: Math.max(1, u.quantity),
+                                receivedQuantity: 0,
+                                unitCostOriginal: exRateNum > 0 ? Number((u.unitCostQar / exRateNum).toFixed(2)) : u.unitCostQar,
+                                unitCostQar: u.unitCostQar,
+                              },
+                            ]);
+                            setUnmatchedOcrRows((prev) => prev.filter((_, i) => i !== idx));
+                          }}
+                          className="px-2 py-1 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-40 text-white font-bold cursor-pointer"
+                        >
+                          + Link
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUnmatchedOcrRows((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer"
+                          title="Dismiss line"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -642,6 +773,18 @@ export function CreatePoModal({
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                PO Date
+              </label>
+              <input
+                type="date"
+                value={orderDate}
+                onChange={(e) => setOrderDate(e.target.value)}
+                className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                 Expected Delivery
               </label>
               <input
@@ -652,7 +795,7 @@ export function CreatePoModal({
               />
             </div>
 
-            <div className="md:col-span-6">
+            <div className="md:col-span-5">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                 PO Notes / Delivery Instructions
               </label>

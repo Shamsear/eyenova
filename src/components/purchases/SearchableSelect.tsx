@@ -44,14 +44,14 @@ export function SearchableSelect({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return options.slice(0, 120);
+    if (!q) return options.slice(0, 500);
     return options
       .filter(
         (o) =>
           o.label.toLowerCase().includes(q) ||
           (o.sublabel && o.sublabel.toLowerCase().includes(q))
       )
-      .slice(0, 120);
+      .slice(0, 500);
   }, [options, query]);
 
   return (

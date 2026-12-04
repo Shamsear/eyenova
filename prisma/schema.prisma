@@ -160,6 +160,7 @@ model OrderItem {
   allocatedBatchId   String?
   addPower           String?
   isFoc              Boolean     @default(false)
+  returnedQuantity   Int         @default(0)
   lensOption         LensOption? @relation(fields: [lensOptionId], references: [id], onUpdate: NoAction)
   order              Order       @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   product            Product     @relation(fields: [productId], references: [id], onUpdate: NoAction)
@@ -216,22 +217,27 @@ model Invoice {
 }
 
 model OrderReturn {
-  id           String            @id @default(uuid())
-  returnNum    String            @unique
-  orderId      String
-  storeId      String?
-  reason       String            @default("CUSTOMER_EXCHANGE")
-  customReason String?
-  status       String            @default("PENDING")
-  refundAmount Decimal           @default(0) @db.Decimal(10, 2)
-  creditNoteNo String?           @unique
-  notes        String?
-  processedBy  String?
-  createdAt    DateTime          @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
-  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Store        Store?            @relation(fields: [storeId], references: [id], onUpdate: NoAction)
-  items        OrderReturnItem[]
+  id                    String            @id @default(uuid())
+  returnNum             String            @unique
+  orderId               String
+  storeId               String?
+  reason                String            @default("CUSTOMER_EXCHANGE")
+  customReason          String?
+  status                String            @default("PENDING")
+  refundAmount          Decimal           @default(0) @db.Decimal(10, 2)
+  creditNoteNo          String?           @unique
+  returnChannel         String            @default("IN_STORE_POS")
+  refundDestination     String            @default("STORE_CREDIT")
+  commissionReversedQar Decimal           @default(0.00) @db.Decimal(12, 2)
+  netClawbackQar        Decimal           @default(0.00) @db.Decimal(12, 2)
+  settlementAdjusted    Boolean           @default(false)
+  notes                 String?
+  processedBy           String?
+  createdAt             DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
+  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Store                 Store?            @relation(fields: [storeId], references: [id], onUpdate: NoAction)
+  items                 OrderReturnItem[]
 
   @@index([orderId], map: "idx_fk_OrderReturn_orderId")
   @@index([storeId], map: "idx_fk_OrderReturn_storeId")
@@ -240,12 +246,20 @@ model OrderReturn {
 model OrderReturnItem {
   id          String      @id @default(uuid())
   returnId    String
+  orderItemId String?
   productId   String
+  batchId     String?
+  power       String?
+  cylinder    String?
+  axis        Int?
   quantity    Int         @default(1)
   refundPrice Decimal     @default(0) @db.Decimal(10, 2)
+  restocked   Boolean     @default(true)
+  condition   String      @default("RESTOCKED")
   product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   orderReturn OrderReturn @relation(fields: [returnId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
+  @@index([orderItemId], map: "idx_OrderReturnItem_orderItemId")
   @@index([productId], map: "idx_fk_OrderReturnItem_productId")
   @@index([returnId], map: "idx_fk_OrderReturnItem_returnId")
 }
@@ -477,6 +491,7 @@ model CashRegisterShift {
   openingFloat    Decimal   @default(0.00) @db.Decimal(12, 2)
   cashSales       Decimal   @default(0.00) @db.Decimal(12, 2)
   cardSales       Decimal   @default(0.00) @db.Decimal(12, 2)
+  fawranSales     Decimal   @default(0.00) @db.Decimal(12, 2)
   splitCashSales  Decimal   @default(0.00) @db.Decimal(12, 2)
   otherSales      Decimal   @default(0.00) @db.Decimal(12, 2)
   pettyCashOut    Decimal   @default(0.00) @db.Decimal(12, 2)
@@ -487,6 +502,7 @@ model CashRegisterShift {
   notes           String?
   cashIn          Decimal   @default(0.00) @db.Decimal(12, 2)
   cashInReason    String?
+  cashRefunds     Decimal   @default(0.00) @db.Decimal(12, 2)
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
@@ -611,6 +627,7 @@ model PurchaseOrder {
   deliveredByName       String?
   supplierRepContact    String?
   creditPaidQar         Decimal             @default(0.00) @db.Decimal(12, 2)
+  discountQar           Decimal             @default(0.00) @db.Decimal(12, 2)
   Supplier              Supplier            @relation(fields: [supplierId], references: [id], onUpdate: NoAction)
   PurchaseOrderItem     PurchaseOrderItem[]
 
@@ -729,6 +746,8 @@ model SupplierPayment {
   poNumber        String
   supplierName    String
   amountQar       Decimal  @default(0.00) @db.Decimal(12, 2)
+  discountQar     Decimal  @default(0.00) @db.Decimal(12, 2)
+  commissionQar   Decimal  @default(0.00) @db.Decimal(12, 2)
   paymentChannel  String   @default("BANK")
   referenceNumber String?
   notes           String?
@@ -781,30 +800,44 @@ model SupplierReturn {
   returnNumber       String               @unique
   supplierId         String
   supplierName       String
+  storeId            String?
+  purchaseOrderId    String?
   poNumber           String?
   returnDate         DateTime             @default(now()) @db.Timestamptz(6)
   totalAmountQar     Decimal              @default(0.00) @db.Decimal(12, 2)
+  apReducedQar       Decimal              @default(0.00) @db.Decimal(12, 2)
   reason             String               @default("DAMAGED_OR_DEFECTIVE")
   refundDestination  String               @default("SUPPLIER_CREDIT")
   operatorName       String
   notes              String?
   createdAt          DateTime             @default(now()) @db.Timestamptz(6)
   SupplierReturnItem SupplierReturnItem[]
+
+  @@index([purchaseOrderId], map: "idx_SupplierReturn_purchaseOrderId")
+  @@index([supplierId], map: "idx_SupplierReturn_supplierId")
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model SupplierReturnItem {
   id             String         @id
   returnId       String
+  poItemId       String?
   productId      String
   productTitle   String
   sku            String?
+  batchId        String?
+  batchNumber    String?
+  power          String?
+  cylinder       String?
+  axis           Int?
+  isFoc          Boolean        @default(false)
   quantity       Int            @default(1)
   unitCostQar    Decimal        @default(0.00) @db.Decimal(12, 2)
   reason         String?
   SupplierReturn SupplierReturn @relation(fields: [returnId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([returnId], map: "idx_fk_SupplierReturnItem_returnId")
+  @@index([batchId], map: "idx_SupplierReturnItem_batchId")
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
@@ -864,6 +897,7 @@ enum FinancialTxType {
   SALE_REVENUE
   SHOPIFY_SALE
   AGGREGATOR_COMMISSION
+  AGGREGATOR_CLAWBACK
   INVENTORY_WRITEOFF
   RTV_CREDIT
   REFUND

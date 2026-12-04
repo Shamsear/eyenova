@@ -17,6 +17,7 @@ import {
   Truck,
   ArrowLeftRight,
   UserCheck,
+  Zap,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { AnimatedQar, AnimatedCount } from '@/components/shared/animated-number';
@@ -26,6 +27,7 @@ const QUICK_CASH_PRESETS = [50, 100, 200, 500];
 type PaymentMethodType =
   | 'CASH'
   | 'CARD'
+  | 'FAWRAN'
   | 'SPLIT'
   | 'STORE_CREDIT'
   | 'CASH_ON_DELIVERY'
@@ -73,9 +75,9 @@ function PaymentModalBody({
   const [salespersonName, setSalespersonName] = useState<string>(user?.fullName || 'Cashier');
   const [staffOptions, setStaffOptions] = useState<string[]>(user?.fullName ? [user.fullName] : []);
   const [commissionRates, setCommissionRates] = useState<Record<string, number>>({
-    TALABAT: 20,
-    SNOONU: 18,
-    RAFEEQ: 15,
+    TALABAT: 18,
+    SNOONU: 15,
+    RAFEEQ: 12,
   });
   const [cashTendered, setCashTendered] = useState<string>(
     grandTotal > 0 ? grandTotal.toFixed(2) : ''
@@ -105,11 +107,12 @@ function PaymentModalBody({
         }
         if (!ignore && sRes.ok) {
           const sd = await sRes.json();
-          if (sd.aggregatorCommissions) {
+          const cfg = sd.posConfig || sd.systemSettings;
+          if (cfg) {
             setCommissionRates({
-              TALABAT: Number(sd.aggregatorCommissions.talabat ?? 20),
-              SNOONU: Number(sd.aggregatorCommissions.snoonu ?? 18),
-              RAFEEQ: Number(sd.aggregatorCommissions.rafeeq ?? 15),
+              TALABAT: Number(cfg.talabatCommissionPercent ?? 18) || 18,
+              SNOONU: Number(cfg.snoonuCommissionPercent ?? 15) || 15,
+              RAFEEQ: Number(cfg.rafeeqCommissionPercent ?? 12) || 12,
             });
           }
         }
@@ -277,16 +280,18 @@ function PaymentModalBody({
           ? `Invoice ${editingInvoiceNumber} Updated`
           : isAggregatorPayment
           ? 'Platform Sale Billed'
+          : paymentMethod === 'FAWRAN'
+          ? 'Fawran Bank Transfer Complete'
           : paymentMethod === 'CASH_ON_DELIVERY'
-          ? 'COD Order Issued'
+          ? 'COD Order Pending Settlement'
+          : paymentMethod === 'CASH' || (paymentMethod === 'SPLIT' && splitCashVal > 0)
+          ? 'Cash Pending Settlement'
           : 'Payment Completed',
         `Invoice ${formatInvoiceNumber(data.invoice.invoiceNumber)} (${
           isTestMode
             ? 'Test Mode'
-            : isAggregatorPayment
+            : data.invoice?.status === 'PENDING_SETTLEMENT'
             ? 'Pending Settlement'
-            : paymentMethod === 'CASH_ON_DELIVERY'
-            ? 'Pay on Delivery'
             : 'Paid'
         })`,
         true
@@ -369,8 +374,12 @@ function PaymentModalBody({
         </div>
       )}
 
-      {/* Payment Method Selector Tabs (2x2 on Phone, 4-col on sm+) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 bg-[#F8FAFC] p-2 border-b border-[#E2E8F0] gap-1.5 text-xs">
+      {/* Payment Method Selector Tabs */}
+      <div
+        className={`grid bg-[#F8FAFC] p-2 border-b border-[#E2E8F0] gap-1.5 text-xs ${
+          isAggregatorChannel ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'
+        }`}
+      >
         {isAggregatorChannel ? (
           <>
             <button
@@ -408,6 +417,18 @@ function PaymentModalBody({
             >
               <CreditCard size={13} />
               <span>Card</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('FAWRAN')}
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                paymentMethod === 'FAWRAN'
+                  ? 'bg-teal-700 text-white shadow-xs'
+                  : 'bg-white text-teal-800 hover:bg-teal-50 border border-[#E2E8F0]'
+              }`}
+            >
+              <Zap size={13} />
+              <span>Fawran</span>
             </button>
             <button
               type="button"
@@ -450,6 +471,18 @@ function PaymentModalBody({
             </button>
             <button
               type="button"
+              onClick={() => setPaymentMethod('FAWRAN')}
+              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                paymentMethod === 'FAWRAN'
+                  ? 'bg-teal-700 text-white shadow-xs'
+                  : 'bg-white text-teal-800 hover:bg-teal-50 border border-[#E2E8F0]'
+              }`}
+            >
+              <Zap size={13} />
+              <span>Fawran (F9)</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setPaymentMethod('SPLIT')}
               className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'SPLIT'
@@ -463,7 +496,7 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('STORE_CREDIT')}
-              className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'STORE_CREDIT'
                   ? 'bg-[#0B1220] text-white'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
@@ -475,7 +508,7 @@ function PaymentModalBody({
             <button
               type="button"
               onClick={() => setPaymentMethod('CASH_ON_DELIVERY')}
-              className={`col-span-2 sm:col-span-4 min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`col-span-1 sm:col-span-3 min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'CASH_ON_DELIVERY'
                   ? 'bg-amber-700 text-white'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
@@ -665,6 +698,17 @@ function PaymentModalBody({
                 </>
               )}
             </div>
+
+            <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 space-y-0.5">
+              <div className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle size={12} className="text-amber-700 shrink-0" />
+                <span>Held Pending Bank Settlement</span>
+              </div>
+              <p className="text-[10px] text-amber-800 leading-relaxed">
+                Cash is marked <strong>PENDING_SETTLEMENT</strong> (0.00 QAR added to Cash Safe/Drawer).
+                Enter commission &amp; deposit net to Bank in <strong>Invoices &gt; Settlement</strong>.
+              </p>
+            </div>
           </div>
         )}
 
@@ -687,6 +731,31 @@ function PaymentModalBody({
             <div className="p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E40AF] flex items-center gap-2">
               <Check size={14} className="text-[#1D4ED8] shrink-0" />
               <span>Swipe or tap client bank card on Qatar QPay / NAPS POS terminal.</span>
+            </div>
+          </div>
+        )}
+
+        {/* Fawran Instant Bank Transfer Details */}
+        {paymentMethod === 'FAWRAN' && (
+          <div className="space-y-2.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Fawran Transfer Reference / Alias Ref (Optional)
+              </label>
+              <input
+                type="text"
+                value={cardApprovalCode}
+                onChange={(e) => setCardApprovalCode(e.target.value)}
+                placeholder="FAWRAN-REF-XXXXXX"
+                className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-teal-600"
+              />
+            </div>
+
+            <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex items-center gap-2">
+              <Zap size={14} className="text-teal-700 shrink-0" />
+              <span>
+                Instant Qatar Fawran bank transfer — posts directly to Corporate Bank (0.00 drawer cash), tracked separately from Card in Z-Report.
+              </span>
             </div>
           </div>
         )}
@@ -744,6 +813,13 @@ function PaymentModalBody({
                 className="w-full h-10 text-[16px] sm:text-xs font-mono text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
               />
             </div>
+
+            {splitCashVal > 0 && (
+              <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[10.5px] text-amber-900">
+                Card portion ({formatQar(splitCardVal)}) posts to Bank now. Cash portion ({formatQar(splitCashVal)}) stays{' '}
+                <strong>PENDING_SETTLEMENT</strong> until settled to Bank with commission.
+              </div>
+            )}
           </div>
         )}
 

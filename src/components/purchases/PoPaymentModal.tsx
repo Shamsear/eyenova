@@ -42,6 +42,10 @@ export function PoPaymentModal({
 
   const [targetStatus, setTargetStatus] = useState<'PAID' | 'PARTIALLY_PAID' | 'UNPAID'>('PAID');
   const [paymentAmountQar, setPaymentAmountQar] = useState(() => remainingDue.toFixed(2));
+  const [discountMode, setDiscountMode] = useState<'QAR' | 'PCT'>('QAR');
+  const [discountInput, setDiscountInput] = useState('');
+  const [commissionMode, setCommissionMode] = useState<'QAR' | 'PCT'>('QAR');
+  const [commissionInput, setCommissionInput] = useState('');
   const [paymentChannel, setPaymentChannel] = useState(canPayBank ? 'BANK' : 'COMPANY_SAFE');
   const [selectedShiftId, setSelectedShiftId] = useState(openShifts[0]?.id || '');
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -58,9 +62,51 @@ export function PoPaymentModal({
     return sh ? sh.drawerCashQar : treasury.drawerCashQar;
   }, [openShifts, selectedShiftId, treasury.drawerCashQar]);
 
+  const rawDiscountVal = Math.max(0, Number(discountInput) || 0);
+  const discountQar = useMemo(() => {
+    if (targetStatus === 'UNPAID' || rawDiscountVal <= 0) return 0;
+    const raw =
+      discountMode === 'PCT' ? (remainingDue * rawDiscountVal) / 100 : rawDiscountVal;
+    return Number(Math.max(0, raw).toFixed(2));
+  }, [discountMode, rawDiscountVal, remainingDue, targetStatus]);
+
+  const effectivePoTotal = useMemo(() => {
+    if (!po) return 0;
+    return Math.max(0, Number((po.totalAmountQar - discountQar).toFixed(2)));
+  }, [po, discountQar]);
+
+  const discountedRemainingDue = useMemo(
+    () => Math.max(0, Number((remainingDue - discountQar).toFixed(2))),
+    [remainingDue, discountQar]
+  );
+
   const payAmtNum = Math.max(0, Number(paymentAmountQar) || 0);
+  const rawCommissionVal = Math.max(0, Number(commissionInput) || 0);
+  const commissionDisabled = paymentChannel === 'EXTERNAL' || paymentChannel === 'SUPPLIER_CREDIT';
+  const commissionQar = useMemo(() => {
+    if (targetStatus === 'UNPAID' || commissionDisabled || rawCommissionVal <= 0 || payAmtNum <= 0) {
+      return 0;
+    }
+    const raw =
+      commissionMode === 'PCT' ? (payAmtNum * rawCommissionVal) / 100 : rawCommissionVal;
+    return Number(Math.max(0, raw).toFixed(2));
+  }, [commissionMode, rawCommissionVal, payAmtNum, commissionDisabled, targetStatus]);
+
+  const totalChannelOutflow = Number((payAmtNum + commissionQar).toFixed(2));
   const splitSum = Number((split.drawer + split.safe + split.bank + split.credit).toFixed(2));
   const splitDiff = Number((payAmtNum - splitSum).toFixed(2));
+
+  const applyDiscountChange = (val: string, mode: 'QAR' | 'PCT') => {
+    setDiscountInput(val);
+    setDiscountMode(mode);
+    const num = Math.max(0, Number(val) || 0);
+    const calc =
+      num <= 0 ? 0 : Number((mode === 'PCT' ? (remainingDue * num) / 100 : num).toFixed(2));
+    const nextRem = Math.max(0, Number((remainingDue - calc).toFixed(2)));
+    if (targetStatus === 'PAID') {
+      setPaymentAmountQar(nextRem.toFixed(2));
+    }
+  };
 
   const handlePreset = (preset: SplitPresetKey) => {
     setSplit(
@@ -76,11 +122,13 @@ export function PoPaymentModal({
   const handleModeSwitch = (mode: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID') => {
     setTargetStatus(mode);
     if (mode === 'PAID') {
-      setPaymentAmountQar(remainingDue.toFixed(2));
+      setPaymentAmountQar(discountedRemainingDue.toFixed(2));
     } else if (mode === 'PARTIALLY_PAID') {
-      setPaymentAmountQar((remainingDue / 2).toFixed(2));
+      setPaymentAmountQar((discountedRemainingDue / 2).toFixed(2));
     } else {
       setPaymentAmountQar('0.00');
+      setDiscountInput('');
+      setCommissionInput('');
     }
   };
 
@@ -96,25 +144,34 @@ export function PoPaymentModal({
         return;
       }
     } else {
-      if (payAmtNum <= 0) {
-        setErrorMsg('Payment amount must be greater than 0.00 QAR.');
+      if (discountQar > remainingDue + 0.01) {
+        setErrorMsg(
+          `Discount (${formatQar(discountQar)}) cannot exceed remaining balance due (${formatQar(remainingDue)}).`
+        );
         return;
       }
-      if (paymentChannel === 'SPLIT') {
+      if (payAmtNum <= 0 && discountQar <= 0) {
+        setErrorMsg('Payment amount or discount must be greater than 0.00 QAR.');
+        return;
+      }
+      if (paymentChannel === 'SPLIT' && payAmtNum > 0) {
         if (Math.abs(splitDiff) > 0.05) {
           setErrorMsg(`Split parts (${formatQar(splitSum)}) must match payment amount (${formatQar(payAmtNum)}).`);
           return;
         }
-        if (split.drawer > activeShiftDrawer + 0.01) {
-          setErrorMsg(`Till part exceeds active shift drawer cash (${formatQar(activeShiftDrawer)}).`);
+        const commDrawer = split.bank <= 0 && split.safe <= 0 && split.drawer > 0 ? commissionQar : 0;
+        const commSafe = split.bank <= 0 && split.safe > 0 ? commissionQar : 0;
+        const commBank = split.bank > 0 ? commissionQar : 0;
+        if (split.drawer + commDrawer > activeShiftDrawer + 0.01) {
+          setErrorMsg(`Till part + commission exceeds active shift drawer cash (${formatQar(activeShiftDrawer)}).`);
           return;
         }
-        if (split.drawer + split.safe > treasury.safeCashQar + 0.01) {
-          setErrorMsg(`Combined cash portion exceeds safe cash balance (${formatQar(treasury.safeCashQar)}).`);
+        if (split.drawer + split.safe + commDrawer + commSafe > treasury.safeCashQar + 0.01) {
+          setErrorMsg(`Combined cash portion + commission exceeds safe cash balance (${formatQar(treasury.safeCashQar)}).`);
           return;
         }
-        if (split.bank > treasury.bankBalanceQar + 0.01) {
-          setErrorMsg(`Bank part exceeds bank balance (${formatQar(treasury.bankBalanceQar)}).`);
+        if (split.bank + commBank > treasury.bankBalanceQar + 0.01) {
+          setErrorMsg(`Bank part + commission exceeds bank balance (${formatQar(treasury.bankBalanceQar)}).`);
           return;
         }
         if (split.credit > (po.supplierAdvanceCreditQar ?? 0) + 0.01) {
@@ -134,6 +191,8 @@ export function PoPaymentModal({
           poId: po.id,
           targetPaymentStatus: targetStatus,
           paymentAmountQar: targetStatus === 'UNPAID' ? 0 : payAmtNum,
+          discountQar: targetStatus === 'UNPAID' ? 0 : discountQar,
+          commissionQar: targetStatus === 'UNPAID' ? 0 : commissionQar,
           paymentChannel,
           drawerPartQar: split.drawer,
           safePartQar: split.safe,
@@ -194,16 +253,29 @@ export function PoPaymentModal({
           {/* Balance Summary Cards */}
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-              <div className="text-[10px] font-bold uppercase text-slate-500">PO Total Value</div>
-              <div className="text-sm font-black font-mono text-[#0B1220] mt-0.5">{formatQar(po.totalAmountQar)}</div>
+              <div className="text-[10px] font-bold uppercase text-slate-500">
+                {discountQar > 0 ? 'Discounted PO Total' : 'PO Total Value'}
+              </div>
+              <div className="text-sm font-black font-mono text-[#0B1220] mt-0.5">
+                {formatQar(effectivePoTotal)}
+              </div>
+              {discountQar > 0 && (
+                <div className="text-[10px] font-mono text-emerald-700 mt-0.5">
+                  Was {formatQar(po.totalAmountQar)} (-{formatQar(discountQar)})
+                </div>
+              )}
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
               <div className="text-[10px] font-bold uppercase text-emerald-700">Already Paid</div>
               <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">{formatQar(po.paidAmountQar)}</div>
             </div>
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-              <div className="text-[10px] font-bold uppercase text-amber-700">Remaining Balance Due</div>
-              <div className="text-sm font-black font-mono text-amber-800 mt-0.5">{formatQar(remainingDue)}</div>
+              <div className="text-[10px] font-bold uppercase text-amber-700">
+                {discountQar > 0 ? 'Net Payable Balance' : 'Remaining Balance Due'}
+              </div>
+              <div className="text-sm font-black font-mono text-amber-800 mt-0.5">
+                {formatQar(discountedRemainingDue)}
+              </div>
             </div>
           </div>
 
@@ -278,14 +350,14 @@ export function PoPaymentModal({
                     <div className="flex gap-1">
                       <button
                         type="button"
-                        onClick={() => setPaymentAmountQar((remainingDue / 2).toFixed(2))}
+                        onClick={() => setPaymentAmountQar((discountedRemainingDue / 2).toFixed(2))}
                         className="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-slate-300 rounded hover:bg-slate-100"
                       >
                         50%
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPaymentAmountQar(remainingDue.toFixed(2))}
+                        onClick={() => setPaymentAmountQar(discountedRemainingDue.toFixed(2))}
                         className="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-slate-300 rounded hover:bg-slate-100"
                       >
                         100%
@@ -317,6 +389,101 @@ export function PoPaymentModal({
                     <option value="SPLIT">Split (Multi-Source Breakdown)</option>
                     <option value="EXTERNAL">External / Record Only (No Treasury Deduction)</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Supplier Discount (Cuts PO Total) + Channel Commission (Deducted From Same Channel) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 border-t border-slate-200/80">
+                <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[10px] font-bold uppercase text-emerald-700">
+                      Supplier Discount (Cuts PO Total)
+                    </label>
+                    <div className="flex rounded-md border border-slate-200 overflow-hidden text-[10px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => applyDiscountChange(discountInput, 'QAR')}
+                        className={`px-2 py-0.5 cursor-pointer ${discountMode === 'QAR' ? 'bg-emerald-600 text-white' : 'bg-slate-50 text-slate-600'}`}
+                      >
+                        QAR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyDiscountChange(discountInput, 'PCT')}
+                        className={`px-2 py-0.5 cursor-pointer ${discountMode === 'PCT' ? 'bg-emerald-600 text-white' : 'bg-slate-50 text-slate-600'}`}
+                      >
+                        %
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={discountInput}
+                      onChange={(e) => applyDiscountChange(e.target.value, discountMode)}
+                      placeholder={discountMode === 'PCT' ? 'e.g. 5' : '0.00'}
+                      className="flex-1 px-2.5 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-lg bg-slate-50 focus:bg-white"
+                    />
+                    <span className="text-[11px] font-mono font-bold text-emerald-700 shrink-0">
+                      -{formatQar(discountQar)}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    New PO Total = <strong className="text-slate-800">{formatQar(effectivePoTotal)}</strong>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[10px] font-bold uppercase text-amber-700">
+                      Transfer / Bank Commission Fee
+                    </label>
+                    <div className="flex rounded-md border border-slate-200 overflow-hidden text-[10px] font-bold">
+                      <button
+                        type="button"
+                        disabled={commissionDisabled}
+                        onClick={() => setCommissionMode('QAR')}
+                        className={`px-2 py-0.5 cursor-pointer disabled:opacity-40 ${commissionMode === 'QAR' ? 'bg-amber-600 text-white' : 'bg-slate-50 text-slate-600'}`}
+                      >
+                        QAR
+                      </button>
+                      <button
+                        type="button"
+                        disabled={commissionDisabled}
+                        onClick={() => setCommissionMode('PCT')}
+                        className={`px-2 py-0.5 cursor-pointer disabled:opacity-40 ${commissionMode === 'PCT' ? 'bg-amber-600 text-white' : 'bg-slate-50 text-slate-600'}`}
+                      >
+                        %
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      disabled={commissionDisabled}
+                      value={commissionDisabled ? '' : commissionInput}
+                      onChange={(e) => setCommissionInput(e.target.value)}
+                      placeholder={commissionDisabled ? 'N/A for channel' : commissionMode === 'PCT' ? 'e.g. 1.5' : '0.00'}
+                      className="flex-1 px-2.5 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-lg bg-slate-50 focus:bg-white disabled:opacity-50"
+                    />
+                    <span className="text-[11px] font-mono font-bold text-amber-700 shrink-0">
+                      +{formatQar(commissionQar)}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {commissionDisabled ? (
+                      <span>Unavailable for {paymentChannel}.</span>
+                    ) : (
+                      <>
+                        Total Cut from <strong className="text-slate-800">{paymentChannel}</strong> ={' '}
+                        <strong className="text-rose-700">{formatQar(totalChannelOutflow)}</strong>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -520,6 +687,16 @@ export function PoPaymentModal({
                         <td className="px-3 py-2 font-semibold text-slate-700">{pay.paymentChannel}</td>
                         <td className="px-3 py-2 text-slate-500">
                           {pay.referenceNumber ? `[${pay.referenceNumber}] ` : ''}
+                          {Number(pay.discountQar || 0) > 0 && (
+                            <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-semibold">
+                              Disc -{formatQar(Number(pay.discountQar))}
+                            </span>
+                          )}
+                          {Number(pay.commissionQar || 0) > 0 && (
+                            <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-mono text-[10px] font-semibold">
+                              Fee {formatQar(Number(pay.commissionQar))}
+                            </span>
+                          )}
                           {pay.notes || '—'}
                         </td>
                         <td className="px-3 py-2 text-slate-600">{pay.operatorName}</td>

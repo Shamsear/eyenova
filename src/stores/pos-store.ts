@@ -27,6 +27,7 @@ interface PosState {
   discountAmount: number;
   discountType: 'FIXED' | 'PERCENT';
   deliveryFee: number;
+  defaultDeliveryFeeQar: number;
   taxRate: number;
 
   // Held Parked Sales
@@ -34,7 +35,7 @@ interface PosState {
 
   // Active Modals
   isPaymentModalOpen: boolean;
-  preferredPaymentMethod: 'CASH' | 'CARD' | 'SPLIT' | 'STORE_CREDIT' | 'CASH_ON_DELIVERY' | null;
+  preferredPaymentMethod: 'CASH' | 'CARD' | 'FAWRAN' | 'SPLIT' | 'STORE_CREDIT' | 'CASH_ON_DELIVERY' | null;
   isLensConfigModalOpen: boolean;
   selectedProductForConfig: ProductItem | null;
   isCustomerModalOpen: boolean;
@@ -76,6 +77,7 @@ interface PosState {
   setCustomer: (customer: { id?: string | null; name: string; phone: string; email?: string; storeCreditQar?: number }) => void;
   setDiscount: (amount: number, type?: 'FIXED' | 'PERCENT') => void;
   setDeliveryFee: (fee: number) => void;
+  setDefaultDeliveryFeeQar: (fee: number) => void;
   setOrderChannel: (channel: 'IN_STORE_POS' | 'TALABAT' | 'SNOONU' | 'RAFEEQ' | 'WHATSAPP' | 'WEBSITE') => void;
 
   holdCurrentSale: () => boolean;
@@ -85,7 +87,7 @@ interface PosState {
   // Modal toggles
   setPaymentModalOpen: (
     open: boolean,
-    preferredMethod?: 'CASH' | 'CARD' | 'SPLIT' | 'STORE_CREDIT' | 'CASH_ON_DELIVERY' | null
+    preferredMethod?: 'CASH' | 'CARD' | 'FAWRAN' | 'SPLIT' | 'STORE_CREDIT' | 'CASH_ON_DELIVERY' | null
   ) => void;
   setLensConfigModalOpen: (open: boolean, product?: ProductItem | null) => void;
   setCustomerModalOpen: (open: boolean) => void;
@@ -240,6 +242,7 @@ export const usePosStore = create<PosState>()(
       discountAmount: 0,
       discountType: 'FIXED',
       deliveryFee: 0,
+      defaultDeliveryFeeQar: 10,
       taxRate: 0,
 
       heldSales: [],
@@ -773,12 +776,21 @@ export const usePosStore = create<PosState>()(
         }),
 
       setDeliveryFee: (fee) => set({ deliveryFee: Math.max(0, fee) }),
+      setDefaultDeliveryFeeQar: (fee) => set({ defaultDeliveryFeeQar: Math.max(0, fee) }),
       setOrderChannel: (channel) => {
         const isAggregator = ['TALABAT', 'SNOONU', 'RAFEEQ'].includes(channel);
-        const currentName = get().customerName;
+        const isWhatsApp = channel === 'WHATSAPP';
+        const state = get();
+        const currentName = state.customerName;
         const isDefaultName = !currentName || currentName === 'Walk-in Customer' || currentName.endsWith('Customer');
         set({
           orderChannel: channel,
+          ...(isWhatsApp
+            ? {
+                preferredPaymentMethod: 'CASH_ON_DELIVERY',
+                ...(state.deliveryFee === 0 ? { deliveryFee: state.defaultDeliveryFeeQar || 10 } : {}),
+              }
+            : {}),
           ...(isAggregator && isDefaultName
             ? { customerName: `${channel.charAt(0) + channel.slice(1).toLowerCase()} Customer` }
             : (!isAggregator && isDefaultName ? { customerName: 'Walk-in Customer' } : {})),

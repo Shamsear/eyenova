@@ -158,6 +158,11 @@ function EditInvoiceForm({
     toQatarDatetimeLocal(invoice?.issuedAt || invoice?.createdAt)
   );
 
+  const isPendingCashMethodName = (m: string) =>
+    ['CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY', 'IN_STORE_PAYMENT', 'IN_STORE_CASH'].includes(
+      (m || '').toUpperCase()
+    );
+
   // Synchronized change handlers for aggregators vs in-store/online
   const handleOrderSourceChange = (newSource: string) => {
     setOrderSource(newSource);
@@ -167,18 +172,14 @@ function EditInvoiceForm({
       setStatus('PENDING_SETTLEMENT');
     } else if (newSource === 'WHATSAPP' || newSource === 'WEBSITE') {
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(paymentMethod)) {
-        setPaymentMethod('CASH');
-      }
-      if (status === 'PENDING_SETTLEMENT') {
-        setStatus('PAID');
+        setPaymentMethod('CASH_ON_DELIVERY');
+        setStatus('PENDING_SETTLEMENT');
       }
     } else {
       // IN_STORE_POS
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(paymentMethod)) {
         setPaymentMethod('CASH');
-      }
-      if (status === 'PENDING_SETTLEMENT') {
-        setStatus('PAID');
+        setStatus('PENDING_SETTLEMENT');
       }
     }
   };
@@ -189,23 +190,38 @@ function EditInvoiceForm({
     if (isAgg) {
       setOrderSource(newMethod);
       setStatus('PENDING_SETTLEMENT');
+    } else if (newMethod === 'CASH_ON_DELIVERY' || newMethod === 'COD' || newMethod === 'PAY_ON_DELIVERY') {
+      if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(orderSource)) {
+        setOrderSource('WHATSAPP');
+      }
+      setStatus('PENDING_SETTLEMENT');
+    } else if (newMethod === 'CASH' || newMethod === 'SPLIT') {
+      if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(orderSource)) {
+        setOrderSource('IN_STORE_POS');
+      }
+      setStatus('PENDING_SETTLEMENT');
     } else if (newMethod === 'WHATSAPP' || newMethod === 'WEBSITE') {
       setOrderSource(newMethod);
       if (status === 'PENDING_SETTLEMENT') {
         setStatus('PAID');
       }
     } else {
-      // Non-aggregator (CASH, CARD, SPLIT, TRANSFER)
+      // Instant Bank / Store Credit (CARD, FAWRAN, TRANSFER, STORE_CREDIT)
       if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(orderSource)) {
         setOrderSource('IN_STORE_POS');
       }
-      if (status === 'PENDING_SETTLEMENT') {
+      if (status === 'PENDING_SETTLEMENT' || status === 'ISSUED') {
         setStatus('PAID');
       }
     }
   };
 
   const handleStatusChange = (newStatus: string) => {
+    if (newStatus === 'PAID' && isPendingCashMethodName(paymentMethod) && invoice.status !== 'PAID') {
+      setError('Pending Cash / COD invoices settle via Bank Settlement or Collect COD Delivery (cannot flip directly to PAID here).');
+      return;
+    }
+    setError(null);
     setStatus(newStatus);
   };
 
@@ -461,9 +477,12 @@ function EditInvoiceForm({
               className="w-full text-[16px] sm:text-xs px-2.5 py-1.5 min-h-[38px] sm:h-8.5 border border-[#CBD5E1] rounded-md focus:border-[#1D4ED8] focus:outline-none bg-white font-medium"
             >
               <option value="CASH">نقداً / Cash</option>
+              <option value="CASH_ON_DELIVERY">الدفع عند الاستلام / Cash on Delivery (COD)</option>
               <option value="CARD">بطاقة / Card</option>
+              <option value="FAWRAN">فورا / Fawran</option>
               <option value="SPLIT">دفع مجزأ / Split</option>
               <option value="TRANSFER">تحويل / Bank Transfer</option>
+              <option value="STORE_CREDIT">رصيد متجر / Store Credit</option>
               <option value="SNOONU">سنونو / Snoonu</option>
               <option value="TALABAT">طلبات / Talabat</option>
               <option value="RAFEEQ">رفيق / Rafeeq</option>
@@ -490,8 +509,6 @@ function EditInvoiceForm({
               <option value="PAID">PAID / مدفوعة</option>
               <option value="PENDING_SETTLEMENT">PENDING SETTLEMENT / معلق للسداد</option>
               <option value="ISSUED">ISSUED / صادرة</option>
-              <option value="REFUNDED">REFUNDED / مسترجعة</option>
-              <option value="CANCELLED">CANCELLED / ملغاة</option>
             </select>
           </div>
         </div>

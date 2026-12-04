@@ -112,6 +112,7 @@ export default function StockCardexPage() {
   // Table filtering & pagination
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [brandProductFilter, setBrandProductFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
@@ -235,11 +236,13 @@ export default function StockCardexPage() {
         setPowerStockSummaries([]);
         setBrandSummary(data.brandSummary || null);
         setBrandProducts(data.brandProducts || []);
+        setBrandProductFilter('ALL');
         setEntries(data.entries || []);
         setActiveCardexTab('MOVEMENTS');
       } else {
         setBrandSummary(null);
         setBrandProducts([]);
+        setBrandProductFilter('ALL');
         setSummary(data.summary || null);
         setActiveBatches(data.activeBatches || []);
         setEntries(data.entries || []);
@@ -286,11 +289,13 @@ export default function StockCardexPage() {
           setPowerStockSummaries([]);
           setBrandSummary(data.brandSummary || null);
           setBrandProducts(data.brandProducts || []);
+          setBrandProductFilter('ALL');
           setEntries(data.entries || []);
           setActiveCardexTab('MOVEMENTS');
         } else {
           setBrandSummary(null);
           setBrandProducts([]);
+          setBrandProductFilter('ALL');
           setSummary(data.summary || null);
           setActiveBatches(data.activeBatches || []);
           setEntries(data.entries || []);
@@ -343,11 +348,18 @@ export default function StockCardexPage() {
   // Filtered Ledger Rows
   const filteredEntries = useMemo(() => {
     return entries.filter((e) => {
+      if (reportMode === 'BRAND' && brandProductFilter !== 'ALL') {
+        if ((e.productTitle || '') !== brandProductFilter && (e.productSku || '') !== brandProductFilter) {
+          return false;
+        }
+      }
+
       // Type filter
       if (typeFilter !== 'ALL') {
         if (typeFilter === 'INBOUND' && !e.transactionType.startsWith('INBOUND')) return false;
         if (typeFilter === 'SALES' && !e.transactionType.includes('SALE')) return false;
         if (typeFilter === 'RETURN' && e.transactionType !== 'RETURN') return false;
+        if (typeFilter === 'RTV' && e.transactionType !== 'RTV') return false;
         if (typeFilter === 'ADJUSTMENT' && e.transactionType !== 'ADJUSTMENT') return false;
         if (typeFilter === 'WRITEOFF' && e.transactionType !== 'WRITEOFF') return false;
       }
@@ -361,18 +373,22 @@ export default function StockCardexPage() {
         const matchesBatch = e.batchNumber.toLowerCase().includes(q);
         const matchesNotes = e.notes.toLowerCase().includes(q);
         const matchesPower = e.power.toLowerCase().includes(q);
+        const matchesProd = (e.productTitle || '').toLowerCase().includes(q);
+        const matchesSku = (e.productSku || '').toLowerCase().includes(q);
         return (
           matchesRef ||
           matchesParty ||
           matchesOperator ||
           matchesBatch ||
           matchesNotes ||
-          matchesPower
+          matchesPower ||
+          matchesProd ||
+          matchesSku
         );
       }
       return true;
     });
-  }, [entries, typeFilter, ledgerSearch]);
+  }, [entries, typeFilter, ledgerSearch, reportMode, brandProductFilter]);
 
   // Paginated Ledger Rows
   const totalPages = Math.ceil(filteredEntries.length / pageSize) || 1;
@@ -1334,6 +1350,24 @@ export default function StockCardexPage() {
 
             {/* Filter Pills & Table Search */}
             <div className="flex flex-wrap items-center gap-2">
+              {reportMode === 'BRAND' && brandProducts.length > 0 && (
+                <select
+                  value={brandProductFilter}
+                  onChange={(e) => {
+                    setBrandProductFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="min-h-[36px] text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-[#0B1220] max-w-[200px] outline-none focus:border-[#1D4ED8]"
+                >
+                  <option value="ALL">All Brand Products ({brandProducts.length})</option>
+                  {brandProducts.map((bp) => (
+                    <option key={bp.productId} value={bp.titleEn}>
+                      {bp.titleEn} ({bp.sku})
+                    </option>
+                  ))}
+                </select>
+              )}
+
               <div className="relative w-full sm:w-56">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -1350,7 +1384,7 @@ export default function StockCardexPage() {
 
               {/* Event Filter Pills */}
               <div className="inline-flex flex-wrap rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs">
-                {['ALL', 'INBOUND', 'SALES', 'RETURN', 'ADJUSTMENT', 'WRITEOFF'].map((t) => (
+                {['ALL', 'INBOUND', 'SALES', 'RETURN', 'RTV', 'ADJUSTMENT', 'WRITEOFF'].map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -1372,6 +1406,8 @@ export default function StockCardexPage() {
                       ? 'Sales'
                       : t === 'RETURN'
                       ? 'Returns'
+                      : t === 'RTV'
+                      ? 'RTV'
                       : t === 'ADJUSTMENT'
                       ? 'Audit'
                       : 'Write-off'}
@@ -1400,6 +1436,7 @@ export default function StockCardexPage() {
                   <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-600 font-bold uppercase tracking-wider text-[10px] font-mono">
                     <tr>
                       <th className="py-2.5 px-3">Date &amp; Time</th>
+                      {reportMode === 'BRAND' && <th className="py-2.5 px-3">Product</th>}
                       <th className="py-2.5 px-3 text-center">Event Type</th>
                       <th className="py-2.5 px-3">Doc / Reference #</th>
                       <th className="py-2.5 px-3">Party (Supplier/Customer)</th>
@@ -1417,6 +1454,11 @@ export default function StockCardexPage() {
                         <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono text-[11px]">
                           {formatQatarDateTime(e.timestamp)}
                         </td>
+                        {reportMode === 'BRAND' && (
+                          <td className="py-2.5 px-3 max-w-[170px] truncate font-medium text-[#0B1220]" title={e.productTitle}>
+                            {e.productTitle || e.productSku || '—'}
+                          </td>
+                        )}
                         <td className="py-2.5 px-3 text-center whitespace-nowrap">
                           <span
                             className={`inline-block px-2.5 py-0.5 text-[10px] font-extrabold rounded-full ${

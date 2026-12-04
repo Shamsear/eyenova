@@ -143,12 +143,13 @@ export function downloadBatchesPdf(
   const totalUnits = batches.reduce((s, b) => s + Number(b.stockQty || 0), 0);
   const totalCost = batches.reduce((s, b) => s + Number(b.stockQty || 0) * Number(b.unitCostQar || 0), 0);
   const totalRetail = batches.reduce((s, b) => s + Number(b.stockQty || 0) * Number(b.retailPriceQar || 0), 0);
+  const totalMargin = totalRetail - totalCost;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(30);
   doc.text(
-    `Lots: ${batches.length}   |   Units: ${totalUnits}   |   Cost Value: ${fmt(totalCost)} QAR   |   Retail Value: ${fmt(totalRetail)} QAR`,
+    `Lots: ${batches.length}   |   Units: ${totalUnits}   |   Cost Value: ${fmt(totalCost)} QAR   |   Retail Value: ${fmt(totalRetail)} QAR   |   Potential Margin: ${fmt(totalMargin)} QAR`,
     margin,
     25
   );
@@ -157,7 +158,7 @@ export function downloadBatchesPdf(
     startY: 28,
     margin: { left: margin, right: margin },
     head: [
-      ['Batch / Lot #', 'Brand', 'Product Title', 'Specs', 'Mfg Date', 'Expiry Date', 'Status', 'Qty', 'Cost QAR', 'Retail QAR', 'Lot Cost Val'],
+      ['Batch / Lot #', 'Brand', 'Product Title', 'Specs', 'Mfg Date', 'Expiry Date', 'Status', 'Qty', 'Cost QAR', 'Retail QAR', 'Unit Margin', 'Lot Cost Val'],
     ],
     body: batches.map((b) => [
       b.batchNo,
@@ -166,10 +167,11 @@ export function downloadBatchesPdf(
       b.specs || 'Plano',
       b.mfgDate || '—',
       b.expDate || '—',
-      b.status,
+      b.stockQty <= 0 ? 'DEPLETED' : b.status,
       String(b.stockQty),
       fmt(b.unitCostQar),
       fmt(b.retailPriceQar),
+      fmt(Number(b.retailPriceQar || 0) - Number(b.unitCostQar || 0)),
       fmt(b.stockQty * b.unitCostQar),
     ]),
     theme: 'grid',
@@ -180,6 +182,7 @@ export function downloadBatchesPdf(
       8: { halign: 'right' },
       9: { halign: 'right' },
       10: { halign: 'right' },
+      11: { halign: 'right' },
     },
   });
 

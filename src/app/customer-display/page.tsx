@@ -248,10 +248,23 @@ export default function CustomerDisplayPage() {
               </h2>
 
               {active.phase === 'PAYMENT_PROMPT' && (
-                <div className="p-2.5 rounded-lg bg-[#1D4ED8]/20 border border-[#3B82F6]/40 text-blue-200 text-xs flex items-center gap-2 font-mono">
-                  <CreditCard size={14} className="shrink-0 text-[#60A5FA] animate-pulse" />
+                <div
+                  className={`p-2.5 rounded-lg text-xs flex items-center gap-2 font-mono border ${
+                    active.paymentMethod === 'FAWRAN'
+                      ? 'bg-teal-500/20 border-teal-400/50 text-teal-200'
+                      : 'bg-[#1D4ED8]/20 border-[#3B82F6]/40 text-blue-200'
+                  }`}
+                >
+                  <CreditCard
+                    size={14}
+                    className={`shrink-0 animate-pulse ${
+                      active.paymentMethod === 'FAWRAN' ? 'text-teal-300' : 'text-[#60A5FA]'
+                    }`}
+                  />
                   <span>
-                    Ready for payment ({active.paymentMethod || 'POS'})
+                    {active.paymentMethod === 'FAWRAN'
+                      ? 'Please complete Fawran instant transfer / يرجى التحويل عبر فورا'
+                      : `Ready for payment (${active.paymentMethod || 'POS'})`}
                   </span>
                 </div>
               )}
@@ -290,8 +303,8 @@ export default function CustomerDisplayPage() {
             </div>
 
             <div className="text-center text-xs font-mono text-slate-400 space-y-0.5">
-              <p>Cards &amp; Contactless Payments Accepted</p>
-              <p className="text-[10px] text-slate-500">NAPS • Visa • Mastercard • Apple Pay</p>
+              <p>Cards, Fawran &amp; Contactless Payments Accepted</p>
+              <p className="text-[10px] text-slate-500">NAPS • Visa • Mastercard • Fawran • Apple Pay</p>
             </div>
           </div>
         </div>

@@ -18,6 +18,7 @@ import {
   Banknote,
   ShoppingBag,
   MessageCircle,
+  Zap,
 } from 'lucide-react';
 
 interface OverallSummary {
@@ -100,18 +101,25 @@ const DATE_PRESETS = [
 function isCashMethod(method?: string | null): boolean {
   if (!method) return true;
   const m = method.trim().toUpperCase();
+  if (m === 'FAWRAN') return false;
   return ['CASH', 'IN_STORE_PAYMENT', 'IN_STORE_POS', 'CASH_ON_DELIVERY', 'TILL', 'COD'].includes(m) || m.includes('CASH');
 }
 
 function isCardMethod(method?: string | null): boolean {
   if (!method) return false;
   const m = method.trim().toUpperCase();
+  if (m === 'FAWRAN') return false;
   return ['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'POS_CARD', 'VISA', 'MASTERCARD', 'AMEX'].includes(m) || m.includes('CARD') || m.includes('CREDIT');
+}
+
+function isFawranMethod(method?: string | null): boolean {
+  return (method || '').trim().toUpperCase() === 'FAWRAN';
 }
 
 function formatTender(method?: string | null): string {
   if (!method) return 'Cash (Till)';
   const m = method.trim().toUpperCase();
+  if (m === 'FAWRAN') return 'Fawran (Bank)';
   if (['CREDIT_CARD', 'CARD', 'DEBIT_CARD'].includes(m)) return 'Card (POS)';
   if (['IN_STORE_PAYMENT', 'CASH'].includes(m)) return 'Cash (Till)';
   if (m === 'IN_STORE_POS') return 'Cash (POS)';
@@ -276,10 +284,13 @@ export default function SalesChannelsPage() {
     const pendingAmount = pending.reduce((a, b) => a + b.netSoldQar, 0);
     const cashOrders = target.filter((x) => isCashMethod(x.paymentMethod));
     const cardOrders = target.filter((x) => isCardMethod(x.paymentMethod));
+    const fawranOrders = target.filter((x) => isFawranMethod(x.paymentMethod));
     const cash = cashOrders.reduce((a, b) => a + b.netSoldQar, 0);
     const card = cardOrders.reduce((a, b) => a + b.netSoldQar, 0);
+    const fawran = fawranOrders.reduce((a, b) => a + b.netSoldQar, 0);
     const cashCount = cashOrders.length;
     const cardCount = cardOrders.length;
+    const fawranCount = fawranOrders.length;
 
     const settledGross = settled.reduce((a, b) => a + b.netSoldQar, 0);
     const settledCogs = settled.reduce((a, b) => a + b.totalCogsQar, 0);
@@ -296,7 +307,7 @@ export default function SalesChannelsPage() {
 
     return { 
       count, sold, disc, cogs, comm, profit, margin, 
-      settled: settledAmount, pending: pendingAmount, cash, card, cashCount, cardCount,
+      settled: settledAmount, pending: pendingAmount, cash, card, fawran, cashCount, cardCount, fawranCount,
       profitWithoutComm, marginWithoutComm,
       settledCount: settled.length,
       settledGross,
@@ -641,7 +652,7 @@ export default function SalesChannelsPage() {
         {/* ==================== TAB 2: IN-STORE SHOP SALES ==================== */}
         {selectedTab === 'SHOP' && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="bg-white p-3.5 rounded-xl border border-[#E2E8F0] shadow-2xs">
                 <div className="flex items-center justify-between text-slate-500 text-[10px] font-bold">
                   <span>WALK-IN SALES</span>
@@ -680,7 +691,7 @@ export default function SalesChannelsPage() {
                 <div className="text-[10px] text-slate-500 mt-0.5">Physical till register balance</div>
               </div>
 
-              <div className="bg-[#EFF6FF] p-3.5 rounded-xl border border-[#BFDBFE] shadow-2xs col-span-2 sm:col-span-1">
+              <div className="bg-[#EFF6FF] p-3.5 rounded-xl border border-[#BFDBFE] shadow-2xs">
                 <div className="flex items-center justify-between text-[#1E40AF] text-[10px] font-bold">
                   <div className="flex items-center gap-1.5">
                     <CreditCard className="w-3.5 h-3.5 text-[#1D4ED8]" />
@@ -690,6 +701,18 @@ export default function SalesChannelsPage() {
                 </div>
                 <div className="text-lg font-extrabold font-mono tabular-nums text-[#0B1220] mt-1">{formatQar(tabSummary.card)}</div>
                 <div className="text-[10px] text-[#1D4ED8] mt-0.5">Settled directly to bank</div>
+              </div>
+
+              <div className="bg-teal-50/75 p-3.5 rounded-xl border border-teal-200 shadow-2xs">
+                <div className="flex items-center justify-between text-teal-900 text-[10px] font-bold">
+                  <div className="flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-teal-700" />
+                    <span>FAWRAN BANK</span>
+                  </div>
+                  <span className="text-teal-800 font-semibold font-mono">{tabSummary.fawranCount}</span>
+                </div>
+                <div className="text-lg font-extrabold font-mono tabular-nums text-teal-800 mt-1">{formatQar(tabSummary.fawran)}</div>
+                <div className="text-[10px] text-teal-700 mt-0.5">Instant Fawran bank transfers</div>
               </div>
             </div>
 
@@ -1196,7 +1219,9 @@ function OrdersTable({ orders, isShopView, isAggregatorView, isOnlineView }: { o
                 <td className="py-2.5 px-3 text-center whitespace-nowrap">
                   {isShopView || isOnlineView ? (
                     <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      isCardMethod(o.paymentMethod)
+                      isFawranMethod(o.paymentMethod)
+                        ? 'bg-teal-50 text-teal-800 border-teal-200'
+                        : isCardMethod(o.paymentMethod)
                         ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
                         : isCashMethod(o.paymentMethod)
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'

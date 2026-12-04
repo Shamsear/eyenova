@@ -13,6 +13,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { formatQar, formatQatarDateTime } from '@/lib/utils';
+import { useSessionStore } from '@/stores/session-store';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 
 interface InvoiceProductItem {
@@ -33,10 +34,31 @@ interface InvoiceItem {
   customerName: string;
   customerPhone: string;
   status: string;
+  originalTotalQar?: number;
+  refundedAmountQar?: number;
   totalQar: number;
+  paidAt?: string | null;
   channel: string;
+  settlementGroup?: string;
+  paymentMethod?: string;
+  paymentReference?: string | null;
   createdAt: string;
   items?: InvoiceProductItem[];
+}
+
+export type SettlementPlatform = 'CASH' | 'SNOONU' | 'TALABAT' | 'RAFEEQ';
+
+interface PendingClawbackItem {
+  id: string;
+  returnNum: string;
+  creditNoteNo?: string | null;
+  platform: string;
+  grossRefundQar: number;
+  commissionReversedQar: number;
+  netClawbackQar: number;
+  createdAt: string;
+  orderNumber?: string | null;
+  customerName?: string | null;
 }
 
 interface AggregatorSettlementModalProps {
@@ -44,7 +66,7 @@ interface AggregatorSettlementModalProps {
   onClose: () => void;
   invoices: InvoiceItem[];
   onSettlementSuccess: () => void;
-  initialPlatform?: 'SNOONU' | 'TALABAT' | 'RAFEEQ';
+  initialPlatform?: SettlementPlatform;
   focusInvoiceId?: string | null;
 }
 
@@ -56,11 +78,35 @@ interface BillAmountState {
   itemAmounts: Record<string, { netReceived: number; commission: number; commissionPercent: number }>;
 }
 
-const PLATFORMS = [
+const PLATFORMS: { id: SettlementPlatform; label: string; color: string; active: string }[] = [
+  { id: 'CASH', label: 'Cash / COD', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-emerald-700 text-white border-emerald-700 shadow-xs' },
   { id: 'SNOONU', label: 'Snoonu', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-red-600 text-white border-red-600 shadow-xs' },
   { id: 'TALABAT', label: 'Talabat', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-orange-600 text-white border-orange-600 shadow-xs' },
   { id: 'RAFEEQ', label: 'Rafeeq', color: 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]', active: 'bg-rose-800 text-white border-rose-800 shadow-xs' },
 ];
+
+function getBillSettlementGroup(inv: InvoiceItem): string {
+  if (inv.settlementGroup) return inv.settlementGroup.toUpperCase();
+  const ch = (inv.channel || '').toUpperCase();
+  if (['SNOONU', 'TALABAT', 'RAFEEQ'].includes(ch)) return ch;
+  const pm = (inv.paymentMethod || '').toUpperCase();
+  const ref = (inv.paymentReference || '').toUpperCase();
+  if (
+    ['CASH', 'IN_STORE_PAYMENT', 'IN_STORE_CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY', 'SPLIT'].includes(pm) ||
+    ref.includes('SPLIT:')
+  ) {
+    return 'CASH';
+  }
+  return ch;
+}
+
+function isPendingBillForPlatform(inv: InvoiceItem, targetPlatform: SettlementPlatform): boolean {
+  if (getBillSettlementGroup(inv) !== targetPlatform) return false;
+  if (inv.totalQar <= 0 || inv.paidAt) return false;
+  if (inv.status === 'PENDING_SETTLEMENT' || inv.status === 'PARTIALLY_REFUNDED') return true;
+  if (targetPlatform === 'CASH' && inv.status === 'ISSUED') return true;
+  return false;
+}
 
 function buildInitialPlatformData(platformBills: InvoiceItem[], platform: string) {
   const allIds = new Set(platformBills.map((b) => b.id));
@@ -99,28 +145,34 @@ export function AggregatorSettlementModal({
   onClose,
   invoices,
   onSettlementSuccess,
-  initialPlatform = 'SNOONU',
+  initialPlatform = 'CASH',
   focusInvoiceId = null,
 }: AggregatorSettlementModalProps) {
-  const [platform, setPlatform] = useState<'SNOONU' | 'TALABAT' | 'RAFEEQ'>(initialPlatform);
+  const [selectedPlatform, setSelectedPlatform] = useState<SettlementPlatform | null>(null);
+  const platform = selectedPlatform ?? initialPlatform;
   const [fetchedInvoices, setFetchedInvoices] = useState<InvoiceItem[] | null>(null);
+  const [pendingClawbacks, setPendingClawbacks] = useState<PendingClawbackItem[]>([]);
   const [fetchRevision, setFetchRevision] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (isOpen && initialPlatform) {
-      setPlatform(initialPlatform);
-    }
-  }, [isOpen, initialPlatform]);
+  const handleModalClose = () => {
+    setSelectedPlatform(null);
+    onClose();
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     let isMounted = true;
-    fetch('/api/invoices?status=PENDING_SETTLEMENT&limit=200')
+    fetch('/api/invoices/settlement')
       .then((res) => res.json())
       .then((data) => {
-        if (isMounted && data && Array.isArray(data.invoices)) {
-          setFetchedInvoices(data.invoices);
+        if (isMounted && data) {
+          if (Array.isArray(data.pendingBills)) {
+            setFetchedInvoices(data.pendingBills);
+          }
+          if (Array.isArray(data.pendingClawbacks)) {
+            setPendingClawbacks(data.pendingClawbacks);
+          }
           setFetchRevision((r) => r + 1);
         }
       })
@@ -135,12 +187,12 @@ export function AggregatorSettlementModal({
   return (
     <ResponsiveDialog
       open={isOpen}
-      onClose={onClose}
+      onClose={handleModalClose}
       disableDismiss={isSubmitting}
       maxWidthClass="sm:max-w-3xl"
       icon={<Truck size={16} className="text-[#1D4ED8]" />}
-      title="Aggregator Payout Settlement & Reconciliation"
-      subtitle="Select bills from payout statement and track received amounts per bill and product item"
+      title="Pending Cash & Aggregator Bank Settlement"
+      subtitle="Reconcile Cash / COD & platform payouts, deduct commissions, and deposit net to Bank"
       bodyClassName="p-0 flex flex-col flex-1 min-h-0 overflow-hidden"
     >
       {isOpen && (
@@ -148,9 +200,10 @@ export function AggregatorSettlementModal({
           key={`${platform}-${focusInvoiceId || 'ALL'}-${fetchRevision}`}
           platform={platform}
           focusInvoiceId={focusInvoiceId}
-          onPlatformChange={setPlatform}
+          onPlatformChange={setSelectedPlatform}
           activeInvoices={activeInvoices}
-          onClose={onClose}
+          pendingClawbacks={pendingClawbacks}
+          onClose={handleModalClose}
           onSettlementSuccess={onSettlementSuccess}
           isSubmitting={isSubmitting}
           setIsSubmitting={setIsSubmitting}
@@ -161,10 +214,11 @@ export function AggregatorSettlementModal({
 }
 
 interface AggregatorSettlementInnerProps {
-  platform: 'SNOONU' | 'TALABAT' | 'RAFEEQ';
+  platform: SettlementPlatform;
   focusInvoiceId?: string | null;
-  onPlatformChange: (p: 'SNOONU' | 'TALABAT' | 'RAFEEQ') => void;
+  onPlatformChange: (p: SettlementPlatform) => void;
   activeInvoices: InvoiceItem[];
+  pendingClawbacks: PendingClawbackItem[];
   onClose: () => void;
   onSettlementSuccess: () => void;
   isSubmitting: boolean;
@@ -176,13 +230,15 @@ function AggregatorSettlementInner({
   focusInvoiceId,
   onPlatformChange,
   activeInvoices,
+  pendingClawbacks,
   onClose,
   onSettlementSuccess,
   isSubmitting,
   setIsSubmitting,
 }: AggregatorSettlementInnerProps) {
-  const platformBills = activeInvoices.filter(
-    (inv) => inv.status === 'PENDING_SETTLEMENT' && inv.channel?.toUpperCase() === platform
+  const platformBills = activeInvoices.filter((inv) => isPendingBillForPlatform(inv, platform));
+  const platformClawbacks = pendingClawbacks.filter(
+    (c) => (c.platform || '').toUpperCase() === platform
   );
 
   const [initialData] = useState(() => {
@@ -195,27 +251,53 @@ function AggregatorSettlementInner({
     return base;
   });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => initialData.allIds);
+  const [selectedClawbackIds, setSelectedClawbackIds] = useState<Set<string>>(
+    () => new Set(focusInvoiceId ? [] : platformClawbacks.map((c) => c.id))
+  );
   const [billStates, setBillStates] = useState<Record<string, BillAmountState>>(() => initialData.newStates);
-  const [netReceivedTotal, setNetReceivedTotal] = useState<string>(() => initialData.netReceivedTotal);
+  const [netReceivedTotal, setNetReceivedTotal] = useState<string>(() => {
+    const cbSum = focusInvoiceId
+      ? 0
+      : platformClawbacks.reduce((s, c) => s + Number(c.netClawbackQar || 0), 0);
+    return Math.max(0, Number(initialData.netReceivedTotal) - cbSum).toFixed(2);
+  });
   const [commissionTotal, setCommissionTotal] = useState<string>('0.00');
   const [commissionPercentTotal, setCommissionPercentTotal] = useState<string>('0.00');
   const [statementRef, setStatementRef] = useState<string>(() => initialData.statementRef);
   const [settledDate, setSettledDate] = useState<string>(() => initialData.todayStr);
+  const { isAdmin } = useSessionStore();
+  const [managerPin, setManagerPin] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
   const selectedBills = platformBills.filter((b) => selectedIds.has(b.id));
+  const selectedClawbacks = platformClawbacks.filter((c) => selectedClawbackIds.has(c.id));
+  const clawbackTotalQar = selectedClawbacks.reduce((sum, c) => sum + Number(c.netClawbackQar || 0), 0);
   const grossTotal = selectedBills.reduce((sum, b) => sum + b.totalQar, 0);
 
-  const recalculateFromBills = (updatedStates: Record<string, BillAmountState>, currentSelectedIds: Set<string>) => {
+  const recalculateFromBills = (
+    updatedStates: Record<string, BillAmountState>,
+    currentSelectedIds: Set<string>,
+    currentClawbackIds: Set<string> = selectedClawbackIds
+  ) => {
     const selBills = platformBills.filter((b) => currentSelectedIds.has(b.id));
+    const selCbs = platformClawbacks.filter((c) => currentClawbackIds.has(c.id));
+    const cbTotal = selCbs.reduce((s, c) => s + Number(c.netClawbackQar || 0), 0);
     const sumGross = selBills.reduce((sum, b) => sum + b.totalQar, 0);
-    const sumNet = selBills.reduce((sum, b) => sum + (updatedStates[b.id]?.netReceived ?? b.totalQar), 0);
+    const sumNetBeforeCb = selBills.reduce((sum, b) => sum + (updatedStates[b.id]?.netReceived ?? b.totalQar), 0);
     const sumComm = selBills.reduce((sum, b) => sum + (updatedStates[b.id]?.commission ?? 0), 0);
-    setNetReceivedTotal(sumNet.toFixed(2));
+    setNetReceivedTotal(Math.max(0, sumNetBeforeCb - cbTotal).toFixed(2));
     setCommissionTotal(sumComm.toFixed(2));
     const pct = sumGross > 0 ? (sumComm / sumGross) * 100 : 0;
     setCommissionPercentTotal(pct.toFixed(2));
+  };
+
+  const handleToggleClawback = (cbId: string) => {
+    const next = new Set(selectedClawbackIds);
+    if (next.has(cbId)) next.delete(cbId);
+    else next.add(cbId);
+    setSelectedClawbackIds(next);
+    recalculateFromBills(billStates, selectedIds, next);
   };
 
   const handleToggleAll = () => {
@@ -525,7 +607,7 @@ function AggregatorSettlementInner({
     if (isNaN(pct) || grossTotal <= 0) return;
 
     const comm = Math.round(grossTotal * (pct / 100) * 100) / 100;
-    const net = Math.max(0, grossTotal - comm);
+    const net = Math.max(0, grossTotal - comm - clawbackTotalQar);
     setCommissionTotal(comm.toFixed(2));
     setNetReceivedTotal(net.toFixed(2));
 
@@ -562,12 +644,13 @@ function AggregatorSettlementInner({
     const comm = parseFloat(valStr);
     if (isNaN(comm) || grossTotal <= 0) return;
 
-    const net = Math.max(0, grossTotal - comm);
+    const netBeforeCb = Math.max(0, grossTotal - comm);
+    const net = Math.max(0, netBeforeCb - clawbackTotalQar);
     setNetReceivedTotal(net.toFixed(2));
     const pct = Math.round((comm / grossTotal) * 100 * 100) / 100;
     setCommissionPercentTotal(pct.toFixed(2));
 
-    const ratio = net / grossTotal;
+    const ratio = netBeforeCb / grossTotal;
     const updated: Record<string, BillAmountState> = { ...billStates };
 
     for (const b of selectedBills) {
@@ -604,12 +687,13 @@ function AggregatorSettlementInner({
     const val = parseFloat(valStr);
     if (isNaN(val) || grossTotal <= 0) return;
 
-    const comm = Math.max(0, grossTotal - val);
+    const netBeforeCb = Math.max(0, val + clawbackTotalQar);
+    const comm = Math.max(0, grossTotal - netBeforeCb);
     setCommissionTotal(comm.toFixed(2));
     const pct = Math.round((comm / grossTotal) * 100 * 100) / 100;
     setCommissionPercentTotal(pct.toFixed(2));
 
-    const ratio = val / grossTotal;
+    const ratio = Math.min(1, netBeforeCb / grossTotal);
     const updated: Record<string, BillAmountState> = { ...billStates };
 
     for (const b of selectedBills) {
@@ -654,6 +738,10 @@ function AggregatorSettlementInner({
     }
 
     const comm = parseFloat(commissionTotal) || 0;
+    if (!isAdmin() && !managerPin.trim()) {
+      setErrorMessage('Manager / Admin PIN is required for staff operators to settle payments.');
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage('');
@@ -685,10 +773,12 @@ function AggregatorSettlementInner({
         body: JSON.stringify({
           platform,
           invoiceIds: Array.from(selectedIds),
+          clawbackReturnIds: Array.from(selectedClawbackIds),
           netAmountReceived: net,
           commissionAmount: comm,
           statementRef: statementRef.trim() || undefined,
           settledDate,
+          managerPin: managerPin.trim() || undefined,
           bills: payloadBills,
         }),
       });
@@ -719,20 +809,18 @@ function AggregatorSettlementInner({
         {/* Platform Selection Tabs */}
         <div>
           <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
-            Select Delivery Platform
+            Select Settlement Channel / Platform
           </label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {PLATFORMS.map((p) => {
               const isSelected = platform === p.id;
-              const count = activeInvoices.filter(
-                (i) => i.status === 'PENDING_SETTLEMENT' && i.channel?.toUpperCase() === p.id
-              ).length;
+              const count = activeInvoices.filter((i) => isPendingBillForPlatform(i, p.id)).length;
 
               return (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => onPlatformChange(p.id as 'SNOONU' | 'TALABAT' | 'RAFEEQ')}
+                  onClick={() => onPlatformChange(p.id)}
                   className={`min-h-[40px] py-2 px-3 rounded-lg border text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
                     isSelected ? p.active : p.color
                   }`}
@@ -789,7 +877,7 @@ function AggregatorSettlementInner({
         <div className="border border-[#E2E8F0] rounded-lg overflow-hidden max-h-72 overflow-y-auto">
           {platformBills.length === 0 ? (
             <div className="py-8 text-center text-slate-400 text-xs">
-              No pending bills for {platform}. All orders are settled.
+              No pending bills for {platform === 'CASH' ? 'Cash / COD' : platform}. All orders are settled to Bank.
             </div>
           ) : (
             <div className="divide-y divide-[#E2E8F0] text-[11px]">
@@ -825,9 +913,18 @@ function AggregatorSettlementInner({
                         </button>
 
                         <div className="min-w-0">
-                          <span className="font-mono font-bold text-[#0B1220] block truncate">
-                            {b.invoiceNumber}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-[#0B1220] truncate">
+                              {b.invoiceNumber}
+                            </span>
+                            {platform === 'CASH' && b.paymentMethod && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-semibold shrink-0">
+                                {b.paymentMethod === 'SPLIT'
+                                  ? `Split Cash (Orig ${formatQar(b.originalTotalQar ?? b.totalQar)})`
+                                  : b.paymentMethod.replace(/_/g, ' ')}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[10px] text-slate-500 block truncate">
                             {formatQatarDateTime(b.createdAt)} • {b.customerName}
                           </span>
@@ -959,6 +1056,65 @@ function AggregatorSettlementInner({
           )}
         </div>
 
+        {/* Pending Return Clawbacks Checklist */}
+        {platformClawbacks.length > 0 && (
+          <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-amber-950">
+                  Pending Return Clawbacks ({selectedClawbacks.length}/{platformClawbacks.length})
+                </div>
+                <p className="text-[11px] text-amber-800">
+                  Select returned orders deducted by {platform} on this statement.
+                </p>
+              </div>
+              <div className="text-right font-mono">
+                <div className="text-xs font-bold text-rose-700">
+                  -{clawbackTotalQar.toFixed(2)} QAR
+                </div>
+                <div className="text-[10px] text-amber-800">Net Clawback</div>
+              </div>
+            </div>
+            <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+              {platformClawbacks.map((cb) => {
+                const isChecked = selectedClawbackIds.has(cb.id);
+                return (
+                  <button
+                    key={cb.id}
+                    type="button"
+                    onClick={() => handleToggleClawback(cb.id)}
+                    className={`w-full text-left px-2.5 py-2 rounded-md border flex items-center justify-between gap-2 transition cursor-pointer ${
+                      isChecked
+                        ? 'bg-white border-amber-400 shadow-2xs'
+                        : 'bg-amber-50/40 border-amber-200/70 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isChecked ? (
+                        <CheckSquare size={15} className="text-amber-700 shrink-0" />
+                      ) : (
+                        <Square size={15} className="text-amber-500 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#0B1220] truncate">
+                          {cb.creditNoteNo || cb.returnNum}
+                          {cb.orderNumber ? ` • ${cb.orderNumber}` : ''}
+                        </div>
+                        <div className="text-[10px] text-slate-600 truncate">
+                          {cb.customerName || 'Customer'} • Gross {Number(cb.grossRefundQar || 0).toFixed(2)} • Comm Reversal +{Number(cb.commissionReversedQar || 0).toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-rose-700 shrink-0">
+                      -{Number(cb.netClawbackQar || 0).toFixed(2)} QAR
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Payout & Commission Total Summary Form */}
         <div className="bg-[#F8FAFC] p-3.5 rounded-lg border border-[#E2E8F0] space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -977,26 +1133,33 @@ function AggregatorSettlementInner({
                 className="w-full min-h-[40px] sm:h-9 px-3 text-[16px] sm:text-sm font-mono font-bold bg-white border border-[#CBD5E1] rounded-lg focus:border-[#1D4ED8] focus:outline-hidden text-emerald-700"
               />
               <span className="text-[10px] text-slate-500 block mt-0.5">
-                Sum of all bill received amounts (or enters proportional distribution)
+                {clawbackTotalQar > 0
+                  ? `Bills net minus Clawbacks: -${clawbackTotalQar.toFixed(2)} QAR`
+                  : 'Sum of all bill received amounts (or enters proportional distribution)'}
               </span>
             </div>
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                 <label className="text-[11px] font-bold text-[#0B1220]">
-                  Platform Commission (% / QAR)
+                  {platform === 'CASH' ? 'Commission / Courier Fee (% / QAR)' : 'Platform Commission (% / QAR)'}
                 </label>
-                <div className="flex items-center gap-1">
-                  {[15, 18, 20, 22, 25].map((pct) => (
+                <div className="flex flex-wrap items-center gap-1">
+                  {(platform === 'CASH' ? [0, 1, 2, 5, 10] : [12, 15, 18, 20, 22, 25]).map((pct) => (
                     <button
                       key={pct}
                       type="button"
                       onClick={() => handleCommissionPercentTotalChange(pct.toString())}
-                      className="px-1.5 py-0.5 text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded border border-rose-200 cursor-pointer"
+                      className={`px-1.5 py-0.5 text-[10px] font-bold rounded border cursor-pointer ${
+                        Math.abs(parseFloat(commissionPercentTotal || '0') - pct) < 0.05
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
+                      }`}
                     >
                       {pct}%
                     </button>
                   ))}
+                  <span className="text-[9.5px] font-mono text-slate-400 px-1">or Custom</span>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -1037,7 +1200,7 @@ function AggregatorSettlementInner({
                 type="text"
                 value={statementRef}
                 onChange={(e) => setStatementRef(e.target.value)}
-                placeholder="e.g. SNOONU-OCT-WEEK4"
+                placeholder={platform === 'CASH' ? 'e.g. QNB-DEPOSIT-20261203' : 'e.g. SNOONU-OCT-WEEK4'}
                 className="w-full min-h-[40px] sm:h-8.5 px-3 text-[16px] sm:text-xs font-mono bg-white border border-[#CBD5E1] rounded-lg focus:border-[#1D4ED8] focus:outline-hidden"
               />
             </div>
@@ -1051,7 +1214,7 @@ function AggregatorSettlementInner({
                 onChange={(e) => {
                   const val = e.target.value;
                   setSettledDate(val);
-                  if (/^(SNOONU|TALABAT|RAFEEQ)-PAYOUT-\d{8}$/.test(statementRef)) {
+                  if (/^(CASH|SNOONU|TALABAT|RAFEEQ)-PAYOUT-\d{8}$/.test(statementRef)) {
                     setStatementRef(`${platform}-PAYOUT-${val.replace(/-/g, '')}`);
                   }
                 }}
@@ -1060,6 +1223,21 @@ function AggregatorSettlementInner({
             </div>
           </div>
         </div>
+
+        {!isAdmin() && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1.5">
+            <label className="text-[11px] font-bold text-amber-900 block">
+              Manager / Admin PIN Override Required *
+            </label>
+            <input
+              type="password"
+              value={managerPin}
+              onChange={(e) => setManagerPin(e.target.value)}
+              placeholder="Enter Store Admin / Super Admin PIN"
+              className="w-full h-9 px-3 text-xs font-mono bg-white border border-amber-300 rounded-lg focus:border-amber-600 focus:outline-hidden"
+            />
+          </div>
+        )}
 
         {/* Error and Success alerts */}
         {errorMessage && (

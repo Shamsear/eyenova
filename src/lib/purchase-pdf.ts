@@ -572,6 +572,8 @@ export function downloadRtvPdf(
   const destLabel =
     rtv.refundDestination === 'SUPPLIER_CREDIT'
       ? 'Vendor Advance Credit'
+      : rtv.refundDestination === 'AP_REDUCTION'
+      ? 'AP Reduction (Unpaid PO Deduction)'
       : rtv.refundDestination === 'CASH_SAFE'
       ? 'Cash Refund to Company Safe'
       : 'Bank Transfer Refund';

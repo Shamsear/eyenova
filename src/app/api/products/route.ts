@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, requireSession, writeAuditLog } from '@/lib/server-auth';
 import { BusinessValidationError, resolveActiveStoreId } from '@/lib/pos-helpers';
+import { deleteProductFromShopify, syncProductToShopify } from '@/lib/shopify';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,6 +93,10 @@ export async function GET(req: NextRequest) {
           waterContent: true,
           material: true,
           replacementSchedule: true,
+          descriptionEn: true,
+          tags: true,
+          shopifyProductId: true,
+          handle: true,
           powerPriceTiers: true,
           batches: {
             where: { quantity: { gt: 0 } },
@@ -180,6 +185,8 @@ export async function GET(req: NextRequest) {
         salePriceQar: p.salePriceQar !== null ? Number(p.salePriceQar) : null,
         costPriceQar: Number(p.costPriceQar || 0),
         availablePowers: powers,
+        tags: Array.isArray(p.tags) ? p.tags : [],
+        shopifyProductId: p.shopifyProductId ? p.shopifyProductId.toString() : null,
         requiresOpticalSpecs: isContactLens || pType === 'SPECTACLES',
         expiredBatchCount,
         expiringSoonBatchCount,
@@ -224,6 +231,11 @@ export async function PATCH(req: NextRequest) {
       waterContent,
       material,
       replacementSchedule,
+      descriptionEn,
+      tags,
+      hasPrescription,
+      hasPlanoOption,
+      availablePowers,
       isActive,
       powerPriceTiers,
     } = body;
@@ -278,7 +290,22 @@ export async function PATCH(req: NextRequest) {
       if (brandName !== undefined) data.brandName = brandName ? String(brandName).trim() : null;
       if (productType !== undefined) data.productType = productType;
       if (sku !== undefined) data.sku = nextSku;
-      if (barcode !== undefined) data.barcode = barcode ? String(barcode).trim() : null;
+      if (barcode !== undefined) {
+        const cleanBc = barcode ? String(barcode).trim() : null;
+        if (cleanBc) {
+          const dupBc = await tx.product.findFirst({
+            where: { barcode: { equals: cleanBc, mode: 'insensitive' }, id: { not: id } },
+            select: { titleEn: true },
+          });
+          if (dupBc) {
+            throw new BusinessValidationError(
+              `Barcode '${cleanBc}' is already assigned to product '${dupBc.titleEn}'.`,
+              409
+            );
+          }
+        }
+        data.barcode = cleanBc;
+      }
       if (imageUrl !== undefined) data.imageUrl = imageUrl;
       if (salePriceQar !== undefined) data.salePriceQar = Math.max(0, parseFloat(salePriceQar) || 0);
       if (basePriceQar !== undefined) data.basePriceQar = Math.max(0, parseFloat(basePriceQar) || 0);
@@ -290,6 +317,20 @@ export async function PATCH(req: NextRequest) {
       if (material !== undefined) data.material = material ? String(material).trim() : null;
       if (replacementSchedule !== undefined)
         data.replacementSchedule = replacementSchedule ? String(replacementSchedule).trim() : null;
+      if (descriptionEn !== undefined) data.descriptionEn = descriptionEn ? String(descriptionEn).trim() : null;
+      if (tags !== undefined) {
+        data.tags = Array.isArray(tags)
+          ? tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+          : String(tags || '')
+              .split(/[,;]/)
+              .map((t) => t.trim())
+              .filter(Boolean);
+      }
+      if (hasPrescription !== undefined) data.hasPrescription = Boolean(hasPrescription);
+      if (hasPlanoOption !== undefined) data.hasPlanoOption = Boolean(hasPlanoOption);
+      if (availablePowers !== undefined && Array.isArray(availablePowers)) {
+        data.availablePowers = availablePowers.map((p: unknown) => String(p).trim()).filter(Boolean);
+      }
       if (isActive !== undefined) data.isActive = Boolean(isActive);
       if (powerPriceTiers !== undefined) {
         data.powerPriceTiers = Array.isArray(powerPriceTiers) ? powerPriceTiers : [];
@@ -345,10 +386,47 @@ export async function PATCH(req: NextRequest) {
       return saved;
     });
 
+    let finalShopifyId = updated.shopifyProductId ? updated.shopifyProductId.toString() : null;
+    const shopifySync = await syncProductToShopify({
+      id: updated.id,
+      sku: updated.sku,
+      barcode: updated.barcode,
+      titleEn: updated.titleEn,
+      brandName: updated.brandName,
+      productType: updated.productType,
+      salePriceQar: Number(updated.salePriceQar),
+      basePriceQar: Number(updated.basePriceQar),
+      isActive: updated.isActive,
+      shopifyProductId: finalShopifyId,
+      handle: updated.handle,
+      tags: updated.tags,
+      baseCurve: updated.baseCurve ? Number(updated.baseCurve) : null,
+      diameter: updated.diameter ? Number(updated.diameter) : null,
+      waterContent: updated.waterContent,
+      material: updated.material,
+      replacementSchedule: updated.replacementSchedule,
+      descriptionEn: updated.descriptionEn,
+    }).catch(() => ({ success: false, shopifyProductId: undefined, message: 'Shopify sync error' }));
+
+    if (shopifySync.success && shopifySync.shopifyProductId && shopifySync.shopifyProductId !== finalShopifyId) {
+      try {
+        await prisma.product.update({
+          where: { id: updated.id },
+          data: { shopifyProductId: BigInt(shopifySync.shopifyProductId) },
+        });
+        finalShopifyId = shopifySync.shopifyProductId;
+      } catch {
+        // non-fatal
+      }
+    }
+
     return NextResponse.json({
       success: true,
+      shopifySynced: shopifySync.success,
+      shopifyMessage: shopifySync.message,
       product: {
         ...updated,
+        shopifyProductId: finalShopifyId,
         basePriceQar: Number(updated.basePriceQar),
         salePriceQar: Number(updated.salePriceQar),
         costPriceQar: Number(updated.costPriceQar),
@@ -388,6 +466,8 @@ export async function POST(req: NextRequest) {
       waterContent,
       material,
       replacementSchedule,
+      descriptionEn,
+      tags,
     } = body;
 
     if (!titleEn || !String(titleEn).trim()) {
@@ -395,6 +475,13 @@ export async function POST(req: NextRequest) {
     }
 
     const finalSku = sku && String(sku).trim() ? String(sku).trim() : `EYE-${Date.now()}`;
+    const finalBarcode = barcode ? String(barcode).trim() : finalSku;
+    const parsedTags = Array.isArray(tags)
+      ? tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+      : String(tags || '')
+          .split(/[,;]/)
+          .map((t) => t.trim())
+          .filter(Boolean);
 
     const created = await prisma.$transaction(async (tx) => {
       const dup = await tx.product.findFirst({
@@ -408,6 +495,19 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (finalBarcode) {
+        const dupBc = await tx.product.findFirst({
+          where: { barcode: { equals: finalBarcode, mode: 'insensitive' } },
+          select: { titleEn: true },
+        });
+        if (dupBc) {
+          throw new BusinessValidationError(
+            `Barcode '${finalBarcode}' is already assigned to '${dupBc.titleEn}'.`,
+            409
+          );
+        }
+      }
+
       const initQty = Math.max(0, parseInt(stockQuantity, 10) || 0);
       const minAlert = Math.max(0, parseInt(minStockAlert, 10) || 3);
       const activeStoreId = await resolveActiveStoreId(tx, auth.session.activeStoreId);
@@ -416,7 +516,7 @@ export async function POST(req: NextRequest) {
         data: {
           id: `PROD-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
           sku: finalSku,
-          barcode: barcode ? String(barcode).trim() : finalSku,
+          barcode: finalBarcode,
           titleEn: String(titleEn).trim(),
           titleAr: titleAr ? String(titleAr).trim() : null,
           brandName: brandName ? String(brandName).trim() : 'EyeNova',
@@ -432,6 +532,8 @@ export async function POST(req: NextRequest) {
           waterContent: waterContent ? String(waterContent).trim() : null,
           material: material ? String(material).trim() : null,
           replacementSchedule: replacementSchedule ? String(replacementSchedule).trim() : null,
+          descriptionEn: descriptionEn ? String(descriptionEn).trim() : null,
+          tags: parsedTags,
           isActive: true,
         },
       });
@@ -458,7 +560,48 @@ export async function POST(req: NextRequest) {
       return p;
     });
 
-    return NextResponse.json({ success: true, product: created });
+    let shopifyProductIdStr: string | null = null;
+    const shopifySync = await syncProductToShopify({
+      id: created.id,
+      sku: created.sku,
+      barcode: created.barcode,
+      titleEn: created.titleEn,
+      brandName: created.brandName,
+      productType: created.productType,
+      salePriceQar: Number(created.salePriceQar),
+      basePriceQar: Number(created.basePriceQar),
+      isActive: created.isActive,
+      tags: created.tags,
+      baseCurve: created.baseCurve ? Number(created.baseCurve) : null,
+      diameter: created.diameter ? Number(created.diameter) : null,
+      waterContent: created.waterContent,
+      material: created.material,
+      replacementSchedule: created.replacementSchedule,
+      descriptionEn: created.descriptionEn,
+    }).catch(() => ({ success: false, shopifyProductId: undefined, message: 'Shopify sync error' }));
+
+    if (shopifySync.success && shopifySync.shopifyProductId) {
+      shopifyProductIdStr = shopifySync.shopifyProductId;
+      await prisma.product
+        .update({
+          where: { id: created.id },
+          data: { shopifyProductId: BigInt(shopifyProductIdStr) },
+        })
+        .catch(() => {});
+    }
+
+    return NextResponse.json({
+      success: true,
+      shopifySynced: shopifySync.success,
+      shopifyMessage: shopifySync.message,
+      product: {
+        ...created,
+        shopifyProductId: shopifyProductIdStr,
+        basePriceQar: Number(created.basePriceQar),
+        salePriceQar: Number(created.salePriceQar),
+        costPriceQar: Number(created.costPriceQar),
+      },
+    });
   } catch (error: unknown) {
     if (error instanceof BusinessValidationError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
@@ -483,9 +626,9 @@ export async function DELETE(req: NextRequest) {
 
     const deletedInfo = await prisma.$transaction(async (tx) => {
       const prodRows = await tx.$queryRawUnsafe<
-        { id: string; titleEn: string; sku: string; stockQuantity: number }[]
+        { id: string; titleEn: string; sku: string; stockQuantity: number; shopifyProductId: string | null; handle: string | null }[]
       >(
-        `SELECT "id", COALESCE("titleEn", "id") AS "titleEn", COALESCE("sku", '') AS "sku", COALESCE("stockQuantity", 0) AS "stockQuantity" FROM "Product" WHERE "id" = $1 FOR UPDATE`,
+        `SELECT "id", COALESCE("titleEn", "id") AS "titleEn", COALESCE("sku", '') AS "sku", COALESCE("stockQuantity", 0) AS "stockQuantity", "shopifyProductId"::text AS "shopifyProductId", "handle" FROM "Product" WHERE "id" = $1 FOR UPDATE`,
         id
       );
 
@@ -544,7 +687,14 @@ export async function DELETE(req: NextRequest) {
       return prod;
     });
 
-    return NextResponse.json({ success: true, deleted: deletedInfo });
+    const shopifyDel = await deleteProductFromShopify({
+      shopifyProductId: deletedInfo.shopifyProductId,
+      titleEn: deletedInfo.titleEn,
+      handle: deletedInfo.handle,
+      sku: deletedInfo.sku,
+    }).catch(() => ({ success: false }));
+
+    return NextResponse.json({ success: true, deleted: deletedInfo, shopifyDeleted: shopifyDel.success });
   } catch (error: unknown) {
     if (error instanceof BusinessValidationError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });

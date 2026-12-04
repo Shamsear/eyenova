@@ -16,7 +16,6 @@ import {
   Loader2,
   Layers,
   Clock,
-  CheckCircle2,
   AlertTriangle,
   Pencil,
   Trash2,
@@ -51,6 +50,28 @@ interface BatchItem {
   totalRetailQar: number;
 }
 
+interface WriteOffItem {
+  id: string;
+  productId: string;
+  sku: string;
+  brand: string;
+  product: string;
+  batchId: string | null;
+  batchNo: string;
+  specs: string;
+  power: string;
+  cylinder: string;
+  axis: number | null;
+  quantity: number;
+  unitCostQar: number;
+  totalLossQar: number;
+  reason: 'EXPIRED' | 'DAMAGED_LEAKAGE' | 'DEFECTIVE_BATCH' | string;
+  writtenOffBy: string;
+  dateFormatted: string;
+  dateIso: string;
+  notes: string;
+}
+
 interface CatalogProductOpt {
   id: string;
   titleEn: string;
@@ -73,6 +94,8 @@ const BATCH_FILTERS = [
   { id: 'CRITICAL', label: 'Critical (<30d)' },
   { id: 'WARNING', label: 'Warning (30-90d)' },
   { id: 'HEALTHY', label: 'Healthy (>90d)' },
+  { id: 'DEPLETED', label: 'Depleted (0 qty)' },
+  { id: 'DAMAGED', label: 'Damaged / Write-Offs' },
 ];
 
 const SORT_OPTIONS = [
@@ -106,6 +129,7 @@ function batchStatusVariant(status: string): StatusVariant {
 
 export default function BatchesPage() {
   const [batches, setBatches] = useState<BatchItem[]>([]);
+  const [writeOffs, setWriteOffs] = useState<WriteOffItem[]>([]);
   const [catalogProducts, setCatalogProducts] = useState<CatalogProductOpt[]>([]);
   const [kpis, setKpis] = useState({
     healthyCount: 0,
@@ -118,6 +142,11 @@ export default function BatchesPage() {
     totalRetailValueQar: 0,
     totalProfitMarginQar: 0,
     averageMarginPercent: 0,
+  });
+  const [damagedKpis, setDamagedKpis] = useState({
+    count: 0,
+    totalUnits: 0,
+    totalLossQar: 0,
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -173,6 +202,8 @@ export default function BatchesPage() {
       const pData = await pRes.json();
       if (bData.batches) setBatches(bData.batches);
       if (bData.kpis) setKpis(bData.kpis);
+      if (bData.writeOffs) setWriteOffs(bData.writeOffs);
+      if (bData.damagedKpis) setDamagedKpis(bData.damagedKpis);
       if (pData.products) setCatalogProducts(pData.products);
     } catch (err) {
       console.error('Error loading batches:', err);
@@ -182,7 +213,10 @@ export default function BatchesPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const t = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(t);
   }, [loadData]);
 
   const productOptions: SelectOption[] = useMemo(
@@ -197,7 +231,11 @@ export default function BatchesPage() {
   const sortedFilteredBatches = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = batches.filter((b) => {
-      if (statusFilter !== 'ALL' && b.status !== statusFilter) return false;
+      if (statusFilter === 'DEPLETED') {
+        if (b.stockQty > 0) return false;
+      } else if (statusFilter !== 'ALL') {
+        if (b.stockQty <= 0 || b.status !== statusFilter) return false;
+      }
       if (!q) return true;
       return (
         b.batchNo.toLowerCase().includes(q) ||
@@ -226,6 +264,22 @@ export default function BatchesPage() {
     });
     return list;
   }, [batches, search, statusFilter, sortBy]);
+
+  const filteredWriteOffs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return writeOffs;
+    return writeOffs.filter(
+      (w) =>
+        w.product.toLowerCase().includes(q) ||
+        w.brand.toLowerCase().includes(q) ||
+        w.sku.toLowerCase().includes(q) ||
+        w.batchNo.toLowerCase().includes(q) ||
+        w.specs.toLowerCase().includes(q) ||
+        w.reason.toLowerCase().includes(q) ||
+        w.writtenOffBy.toLowerCase().includes(q) ||
+        w.notes.toLowerCase().includes(q)
+    );
+  }, [writeOffs, search]);
 
   const handleAddBatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -430,8 +484,16 @@ export default function BatchesPage() {
       header: 'FEFO Risk',
       render: (b) => (
         <StatusIndicator
-          status={b.status === 'CRITICAL' ? 'CRITICAL <30D' : b.status === 'WARNING' ? 'WARNING 30-90D' : b.status}
-          variant={batchStatusVariant(b.status)}
+          status={
+            b.stockQty <= 0
+              ? 'DEPLETED'
+              : b.status === 'CRITICAL'
+              ? 'CRITICAL <30D'
+              : b.status === 'WARNING'
+              ? 'WARNING 30-90D'
+              : b.status
+          }
+          variant={b.stockQty <= 0 ? 'neutral' : batchStatusVariant(b.status)}
         />
       ),
     },
@@ -462,10 +524,10 @@ export default function BatchesPage() {
                 });
                 setFormError('');
               }}
-              title="Scrap / Write-Off damaged or expired units"
-              className="px-2 py-1 rounded border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-semibold hover:bg-amber-100 cursor-pointer"
+              title="Mark Damaged / Write-Off out of sellable stock"
+              className="px-2 py-1 rounded border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 cursor-pointer"
             >
-              Write-Off
+              Damage / Write-Off
             </button>
           )}
           <button
@@ -476,6 +538,86 @@ export default function BatchesPage() {
           >
             <Trash2 size={12} />
           </button>
+        </div>
+      ),
+    },
+  ];
+
+  const writeOffColumns: Column<WriteOffItem>[] = [
+    {
+      key: 'date',
+      header: 'Date',
+      className: 'w-28 font-mono text-xs text-slate-600 whitespace-nowrap',
+      render: (w) => <span>{w.dateFormatted}</span>,
+    },
+    {
+      key: 'product',
+      header: 'Brand & Product',
+      render: (w) => (
+        <div className="truncate max-w-[230px]">
+          <span className="font-medium text-[#0B1220] truncate block leading-tight">
+            {w.product}
+          </span>
+          <span className="text-[11px] text-slate-500">
+            {w.brand} · <span className="font-mono">{w.sku}</span>
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'specs',
+      header: 'Power / Specs',
+      render: (w) => (
+        <span className="px-1.5 py-0.5 bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded text-[10px] font-mono">
+          {w.specs}
+        </span>
+      ),
+    },
+    {
+      key: 'batchNo',
+      header: 'Lot #',
+      className: 'font-mono text-xs text-[#0B1220] whitespace-nowrap',
+      render: (w) => <span>{w.batchNo}</span>,
+    },
+    {
+      key: 'reason',
+      header: 'Condition',
+      render: (w) => (
+        <StatusIndicator
+          status={
+            w.reason === 'DAMAGED_LEAKAGE'
+              ? 'DAMAGED / OPENED'
+              : w.reason === 'DEFECTIVE_BATCH'
+              ? 'DEFECTIVE'
+              : 'EXPIRED'
+          }
+          variant="danger"
+        />
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Damaged Qty',
+      align: 'center',
+      className: 'font-mono font-bold text-rose-700',
+      render: (w) => <span>{w.quantity} pcs</span>,
+    },
+    {
+      key: 'totalLossQar',
+      header: 'Write-Off Loss',
+      align: 'right',
+      className: 'font-mono font-semibold text-rose-800 whitespace-nowrap',
+      render: (w) => <span>{formatQar(w.totalLossQar)}</span>,
+    },
+    {
+      key: 'writtenOffBy',
+      header: 'Logged By & Notes',
+      render: (w) => (
+        <div className="max-w-[260px]">
+          <div className="text-[11px] font-semibold text-[#0B1220] truncate">{w.writtenOffBy}</div>
+          <div className="text-[11px] text-slate-500 truncate" title={w.notes}>
+            {w.notes || '—'}
+          </div>
         </div>
       ),
     },
@@ -496,8 +638,8 @@ export default function BatchesPage() {
           </div>
         )}
 
-        {/* 5 KPI Strip matching POS BatchesViewModel */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
+        {/* 6 KPI Strip matching POS BatchesViewModel + Damaged / Write-Offs */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           <KpiCard
             label="Total Shelf Units"
             value={`${kpis.totalUnits} pcs`}
@@ -531,12 +673,31 @@ export default function BatchesPage() {
             tone="emerald"
             icon={<TrendingUp size={15} />}
           />
+          <div
+            onClick={() => setStatusFilter('DAMAGED')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setStatusFilter('DAMAGED')}
+            className="cursor-pointer"
+          >
+            <KpiCard
+              label="Damaged / Write-Offs"
+              value={`${damagedKpis.totalUnits} pcs`}
+              sublabel={`Loss: ${formatQar(damagedKpis.totalLossQar)} (${damagedKpis.count} logs)`}
+              tone={damagedKpis.totalUnits > 0 ? 'rose' : 'default'}
+              icon={<Trash2 size={15} />}
+            />
+          </div>
         </div>
 
         {/* Controls Bar */}
         <PageHeader
-          title="Batches Ledger"
-          subtitle={`${sortedFilteredBatches.length} Shown (${batches.length} Total)`}
+          title={statusFilter === 'DAMAGED' ? 'Damaged & Write-Off Register' : 'Batches Ledger'}
+          subtitle={
+            statusFilter === 'DAMAGED'
+              ? `${filteredWriteOffs.length} Damaged / Write-Off log(s) separated from sellable stock`
+              : `${sortedFilteredBatches.length} Shown (${batches.length} Total)`
+          }
           searchQuery={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search batch #, product, brand, power, SKU..."
@@ -590,56 +751,85 @@ export default function BatchesPage() {
         </PageHeader>
 
         {/* Data Table */}
-        <DataTable
-          data={sortedFilteredBatches}
-          columns={columns}
-          keyExtractor={(b) => b.id}
-          loading={loading}
-          pageSize={15}
-          pageSizeOptions={[10, 25, 50, 100]}
-          renderCard={(b) => (
-            <>
-              <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E2E8F0]">
-                <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
-                  {b.batchNo}
-                </span>
-                <StatusIndicator status={b.status} variant={batchStatusVariant(b.status)} />
-              </div>
-              <div className="text-xs font-medium text-[#0B1220] truncate">{b.product}</div>
-              <div className="flex justify-between text-[11px] font-mono text-slate-500">
-                <span>{b.specs}</span>
-                <span>
-                  {b.stockQty} pcs · {formatQar(b.totalCostQar)}
-                </span>
-              </div>
-              <div className="flex justify-end gap-1.5 pt-1 border-t border-[#E2E8F0]">
-                <button
-                  type="button"
-                  onClick={() => openEditModal(b)}
-                  className="px-2 py-1 text-[11px] border border-[#E2E8F0] text-slate-700 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] rounded"
-                >
-                  Edit
-                </button>
-                {b.stockQty > 0 && (
+        {statusFilter === 'DAMAGED' ? (
+          <DataTable
+            data={filteredWriteOffs}
+            columns={writeOffColumns}
+            keyExtractor={(w) => w.id}
+            loading={loading}
+            pageSize={15}
+            pageSizeOptions={[10, 25, 50, 100]}
+            renderCard={(w) => (
+              <>
+                <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E2E8F0]">
+                  <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
+                    {w.dateFormatted} · {w.batchNo}
+                  </span>
+                  <StatusIndicator status={w.reason} variant="danger" />
+                </div>
+                <div className="text-xs font-medium text-[#0B1220] truncate">{w.product}</div>
+                <div className="flex justify-between text-[11px] font-mono text-rose-700">
+                  <span>{w.specs}</span>
+                  <span>
+                    {w.quantity} pcs · {formatQar(w.totalLossQar)}
+                  </span>
+                </div>
+                {w.notes && <div className="text-[11px] text-slate-500 truncate">{w.notes}</div>}
+              </>
+            )}
+          />
+        ) : (
+          <DataTable
+            data={sortedFilteredBatches}
+            columns={columns}
+            keyExtractor={(b) => b.id}
+            loading={loading}
+            pageSize={15}
+            pageSizeOptions={[10, 25, 50, 100]}
+            renderCard={(b) => (
+              <>
+                <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E2E8F0]">
+                  <span className="font-mono font-semibold text-xs text-[#0B1220] truncate">
+                    {b.batchNo}
+                  </span>
+                  <StatusIndicator status={b.status} variant={batchStatusVariant(b.status)} />
+                </div>
+                <div className="text-xs font-medium text-[#0B1220] truncate">{b.product}</div>
+                <div className="flex justify-between text-[11px] font-mono text-slate-500">
+                  <span>{b.specs}</span>
+                  <span>
+                    {b.stockQty} pcs · {formatQar(b.totalCostQar)}
+                  </span>
+                </div>
+                <div className="flex justify-end gap-1.5 pt-1 border-t border-[#E2E8F0]">
                   <button
                     type="button"
-                    onClick={() => {
-                      setScrapBatch(b);
-                      setScrapForm({
-                        quantity: String(b.stockQty),
-                        reason: 'EXPIRED',
-                        notes: '',
-                      });
-                    }}
-                    className="px-2 py-1 text-[11px] border border-amber-200 bg-amber-50 text-amber-800 rounded"
+                    onClick={() => openEditModal(b)}
+                    className="px-2 py-1 text-[11px] border border-[#E2E8F0] text-slate-700 bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] rounded"
                   >
-                    Write-Off
+                    Edit
                   </button>
-                )}
-              </div>
-            </>
-          )}
-        />
+                  {b.stockQty > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrapBatch(b);
+                        setScrapForm({
+                          quantity: String(b.stockQty),
+                          reason: b.status === 'EXPIRED' ? 'EXPIRED' : 'DAMAGED_LEAKAGE',
+                          notes: '',
+                        });
+                      }}
+                      className="px-2 py-1 text-[11px] border border-rose-200 bg-rose-50 text-rose-700 rounded"
+                    >
+                      Damage / Write-Off
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          />
+        )}
       </div>
 
       {/* Register Batch Modal */}
@@ -909,9 +1099,9 @@ export default function BatchesPage() {
         open={Boolean(scrapBatch)}
         onClose={() => setScrapBatch(null)}
         maxWidthClass="sm:max-w-md"
-        icon={<AlertTriangle size={16} className="text-amber-600" />}
-        title={`Scrap / Write-Off Batch ${scrapBatch?.batchNo || ''}`}
-        subtitle={`${scrapBatch?.product || ''} · Available: ${scrapBatch?.stockQty || 0} pcs`}
+        icon={<AlertTriangle size={16} className="text-rose-600" />}
+        title={`Mark Damaged / Write-Off ${scrapBatch?.batchNo || ''}`}
+        subtitle={`${scrapBatch?.product || ''} · Available: ${scrapBatch?.stockQty || 0} pcs (removes from sellable stock into Damaged)`}
         bodyClassName="p-4 sm:p-5"
       >
         <form onSubmit={handleConfirmWriteOff} className="space-y-3 text-xs">

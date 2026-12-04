@@ -21,6 +21,13 @@ export async function POST(
         customReason: body.customReason,
         refundDestination: body.refundDestination,
         refundStock: body.refundStock,
+        condition: body.condition,
+        cashSource: body.cashSource,
+        isCodRefusal: body.isCodRefusal,
+        commissionReversedQar:
+          body.commissionReversedQar !== undefined ? Number(body.commissionReversedQar) : undefined,
+        netClawbackQar:
+          body.netClawbackQar !== undefined ? Number(body.netClawbackQar) : undefined,
         managerPin: body.managerPin,
         itemsToReturn: body.itemsToReturn,
       },

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Shell } from '@/components/layout/shell';
 import { useSessionStore } from '@/stores/session-store';
 import { formatQar } from '@/lib/utils';
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  ClipboardCheck,
 } from 'lucide-react';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
@@ -281,10 +283,24 @@ export default function TreasuryPage() {
     },
     {
       key: 'balanceAfter',
-      header: 'Balance After',
+      header: 'Total After',
       priority: 'standard',
-      className: 'w-32 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap',
+      className: 'w-28 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap',
       render: (m) => <span>{formatQar(m.balanceAfterQar)}</span>,
+    },
+    {
+      key: 'vaultAfter',
+      header: 'Vault After (Safe / Bank)',
+      priority: 'wide',
+      className: 'w-44 text-right font-mono text-[10.5px] text-slate-600 tabular-nums whitespace-nowrap',
+      render: (m) => (
+        <div className="truncate">
+          <span className="text-emerald-700">S: {Number(m.cashBalanceAfterQar || 0).toFixed(2)}</span>
+          {treasury.canViewBank && (
+            <span className="text-[#1D4ED8] ml-1.5">B: {Number(m.bankBalanceAfterQar || 0).toFixed(2)}</span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'referenceId',
@@ -333,16 +349,24 @@ export default function TreasuryPage() {
               <span className="text-slate-500 font-mono text-[11px] ml-2">· {statusMessage}</span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleReconcileSync}
               disabled={syncing}
+              title="Recalculate all sequential Vault After and Total running balances (use after changing any bill date or amount)"
               className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] text-slate-700 font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
             >
               <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
-              <span>Reconcile Ledger</span>
+              <span>{syncing ? 'Recalculating...' : 'Recalculate Balances'}</span>
             </button>
+            <Link
+              href="/treasury/audit"
+              className="min-h-[32px] px-3 py-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] font-semibold flex items-center gap-1.5 transition"
+            >
+              <ClipboardCheck size={12} />
+              <span>Full 1-by-1 Audit Page</span>
+            </Link>
             <button
               type="button"
               onClick={() => {

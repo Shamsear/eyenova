@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { AnimatedQar } from '@/components/shared/animated-number';
-import { Banknote, CreditCard, Split, AlertTriangle, Loader2, Check } from 'lucide-react';
+import { Banknote, CreditCard, Split, AlertTriangle, Loader2, Check, Zap } from 'lucide-react';
 
 interface DeliveryPaymentModalProps {
   open: boolean;
@@ -25,7 +25,7 @@ export function DeliveryPaymentModal({
   order,
   onSuccess,
 }: DeliveryPaymentModalProps) {
-  const [method, setMethod] = useState<'CASH' | 'CARD' | 'SPLIT'>('CASH');
+  const [method, setMethod] = useState<'CASH' | 'CARD' | 'FAWRAN' | 'SPLIT'>('CASH');
   const [splitCash, setSplitCash] = useState('');
   const [tracking, setTracking] = useState('');
   const [reference, setReference] = useState('');
@@ -116,7 +116,7 @@ export function DeliveryPaymentModal({
         <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
           Collected Payment Method
         </label>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           <button
             type="button"
             onClick={() => setMethod('CASH')}
@@ -137,7 +137,18 @@ export function DeliveryPaymentModal({
                 : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]'
             }`}
           >
-            <CreditCard size={13} /> Card / NAPS
+            <CreditCard size={13} /> Card
+          </button>
+          <button
+            type="button"
+            onClick={() => setMethod('FAWRAN')}
+            className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition ${
+              method === 'FAWRAN'
+                ? 'bg-teal-700 text-white border-teal-700'
+                : 'bg-white text-teal-800 border-[#E2E8F0] hover:bg-teal-50'
+            }`}
+          >
+            <Zap size={13} /> Fawran
           </button>
           <button
             type="button"
@@ -213,6 +224,16 @@ export function DeliveryPaymentModal({
           className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#0B1220] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
         />
       </div>
+
+      {(method === 'CASH' || (method === 'SPLIT' && splitCashNum > 0)) && (
+        <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-xl text-amber-900 text-[11px] flex items-start gap-2">
+          <AlertTriangle size={14} className="text-amber-700 shrink-0 mt-0.5" />
+          <span>
+            Cash collected ({method === 'CASH' ? total.toFixed(2) : splitCashNum.toFixed(2)} QAR) stays{' '}
+            <strong>PENDING_SETTLEMENT</strong> (0.00 QAR added to Cash Safe) until commission is entered and settled to Bank.
+          </span>
+        </div>
+      )}
 
       {error && (
         <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 flex items-center gap-2">

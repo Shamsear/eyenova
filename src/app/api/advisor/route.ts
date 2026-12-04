@@ -19,15 +19,19 @@ async function buildAdvisorContext(preset: string) {
   const [orders, expenses, expiringBatches, lowStockProducts, healthyStockCount] = await Promise.all([
     prisma.order.findMany({
       where: {
-        paymentStatus: 'PAID',
-        orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED'] },
+        paymentStatus: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
+        orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED', 'RTO'] },
         ...(fromDate && toDate
           ? { createdAt: { gte: fromDate, lte: toDate } }
           : fromDate
           ? { createdAt: { gte: fromDate } }
           : {}),
       },
-      include: { items: { include: { product: true } } },
+      include: {
+        items: { include: { product: true } },
+        invoice: { select: { refundedAmountQar: true } },
+        returns: { include: { items: true } },
+      },
     }),
     prisma.expense.findMany({
       where:
@@ -85,23 +89,54 @@ async function buildAdvisorContext(preset: string) {
   const prodMap = new Map<string, { name: string; qty: number; revenue: number; cost: number }>();
 
   for (const o of orders) {
-    const rev = Number(o.totalQar || 0);
+    const rev = Math.max(
+      0,
+      Math.round((Number(o.totalQar || 0) - Number(o.invoice?.[0]?.refundedAmountQar || 0)) * 100) / 100
+    );
     const chKey = getChannelKey(o.orderSource, o.paymentMethod);
-    const { commQar } = extractOrderSettlementAndCommission({
+    const { commQar: rawCommQar } = extractOrderSettlementAndCommission({
       channelKey: chKey,
       paymentStatus: o.paymentStatus,
       notes: o.notes,
-      netSoldQar: rev,
+      netSoldQar: Number(o.totalQar || 0),
     });
+    const commReversed = (o.returns || []).reduce((s, r) => s + Number(r.commissionReversedQar || 0), 0);
+    const commQar = Math.max(0, Math.round((rawCommQar - commReversed) * 100) / 100);
+
     revenue += rev;
     commissions += commQar;
     discounts += Number(o.discountQar || 0);
     if (chKey === 'IN_STORE_POS') posRevenue += rev;
     else onlineRevenue += rev;
 
+    const restockedQtyByItem = new Map<string, number>();
+    const restockedQtyByProduct = new Map<string, number>();
+    for (const ret of o.returns || []) {
+      for (const ri of ret.items || []) {
+        if (ri.restocked === false) continue;
+        if (ri.orderItemId) {
+          restockedQtyByItem.set(ri.orderItemId, (restockedQtyByItem.get(ri.orderItemId) || 0) + ri.quantity);
+        } else {
+          restockedQtyByProduct.set(ri.productId, (restockedQtyByProduct.get(ri.productId) || 0) + ri.quantity);
+        }
+      }
+    }
+
     for (const it of o.items) {
+      let retQty = restockedQtyByItem.get(it.id) || 0;
+      if (retQty === 0) {
+        const prodRem = restockedQtyByProduct.get(it.productId) || 0;
+        if (prodRem > 0) {
+          retQty = Math.min(it.quantity, prodRem);
+          restockedQtyByProduct.set(it.productId, prodRem - retQty);
+        }
+      }
+      const netQty = Math.max(0, it.quantity - retQty);
+      const ratio = it.quantity > 0 ? netQty / it.quantity : 0;
+      const netLineRev = Math.round(Number(it.totalPriceQar || 0) * ratio * 100) / 100;
+
       const lc = computeEffectiveItemCogs({
-        quantity: it.quantity,
+        quantity: netQty,
         isFoc: it.isFoc,
         costPriceQar: it.costPriceQar,
         allocatedBatch: it.allocatedBatchId ? batchMap.get(it.allocatedBatchId) || null : null,
@@ -112,8 +147,8 @@ async function buildAdvisorContext(preset: string) {
 
       const catKey = it.product?.productType || 'OTHER';
       const cEntry = catMap.get(catKey) || { category: catKey, units: 0, revenue: 0, cost: 0 };
-      cEntry.units += it.quantity;
-      cEntry.revenue += Number(it.totalPriceQar || 0);
+      cEntry.units += netQty;
+      cEntry.revenue += netLineRev;
       cEntry.cost += lc;
       catMap.set(catKey, cEntry);
 
@@ -124,8 +159,8 @@ async function buildAdvisorContext(preset: string) {
           revenue: 0,
           cost: 0,
         };
-        pEntry.qty += it.quantity;
-        pEntry.revenue += Number(it.totalPriceQar || 0);
+        pEntry.qty += netQty;
+        pEntry.revenue += netLineRev;
         pEntry.cost += lc;
         prodMap.set(it.product.id, pEntry);
       }

@@ -104,10 +104,10 @@ export async function GET(req: NextRequest) {
     const qParts = getQatarDateParts();
     const todayStartUtc = qatarDayToUtc(qParts.year, qParts.month, qParts.day, false);
 
-    // Fetch period paid/valid orders + today paid orders + dashboard operational queries in parallel
+    // Fetch period paid/partially-refunded orders + today orders + dashboard operational queries in parallel
     const periodWhere = {
-      paymentStatus: 'PAID',
-      orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED'] },
+      paymentStatus: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
+      orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED', 'RTO'] },
       ...(fromDate && toDate
         ? { createdAt: { gte: fromDate, lte: toDate } }
         : fromDate
@@ -133,16 +133,22 @@ export async function GET(req: NextRequest) {
         where: periodWhere,
         include: {
           items: { include: { product: true } },
+          invoice: { select: { refundedAmountQar: true } },
+          returns: { include: { items: true } },
         },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.order.findMany({
         where: {
           createdAt: { gte: todayStartUtc },
-          paymentStatus: 'PAID',
-          orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED'] },
+          paymentStatus: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
+          orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED', 'RTO'] },
         },
-        include: { items: { include: { product: true } } },
+        include: {
+          items: { include: { product: true } },
+          invoice: { select: { refundedAmountQar: true } },
+          returns: { include: { items: true } },
+        },
       }),
       prisma.invoice.count({
         where: { status: { in: ['DRAFT', 'ISSUED', 'PENDING_SETTLEMENT'] } },
@@ -173,7 +179,7 @@ export async function GET(req: NextRequest) {
       prisma.companyProfile.findFirst(),
       prisma.order.findMany({
         where: {
-          orderStatus: { notIn: ['DELIVERED', 'COMPLETED', 'CANCELLED', 'REFUNDED', 'VOIDED'] },
+          orderStatus: { notIn: ['DELIVERED', 'COMPLETED', 'CANCELLED', 'REFUNDED', 'VOIDED', 'DRAFT'] },
         },
         orderBy: { createdAt: 'asc' },
         take: 100,
@@ -191,6 +197,9 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.invoice.findMany({
+        where: {
+          status: { notIn: ['DRAFT', 'CANCELLED', 'VOIDED'] },
+        },
         orderBy: { createdAt: 'desc' },
         take: 10,
         select: {
@@ -259,11 +268,35 @@ export async function GET(req: NextRequest) {
       .filter((p) => p.stockQuantity <= (p.minStockAlert ?? 3))
       .sort((a, b) => a.stockQuantity - b.stockQuantity);
 
-    const calcOrderCost = (items: (typeof periodOrders)[number]['items']) => {
+    const calcNetOrderRevenue = (o: (typeof periodOrders)[number]) =>
+      Math.max(0, Math.round((Number(o.totalQar || 0) - Number(o.invoice?.[0]?.refundedAmountQar || 0)) * 100) / 100);
+
+    const calcNetOrderCost = (o: (typeof periodOrders)[number]) => {
+      const restockedQtyByItem = new Map<string, number>();
+      const restockedQtyByProduct = new Map<string, number>();
+      for (const ret of o.returns || []) {
+        for (const ri of ret.items || []) {
+          if (ri.restocked === false) continue;
+          if (ri.orderItemId) {
+            restockedQtyByItem.set(ri.orderItemId, (restockedQtyByItem.get(ri.orderItemId) || 0) + ri.quantity);
+          } else {
+            restockedQtyByProduct.set(ri.productId, (restockedQtyByProduct.get(ri.productId) || 0) + ri.quantity);
+          }
+        }
+      }
       let c = 0;
-      for (const it of items) {
+      for (const it of o.items) {
+        let retQty = restockedQtyByItem.get(it.id) || 0;
+        if (retQty === 0) {
+          const prodRem = restockedQtyByProduct.get(it.productId) || 0;
+          if (prodRem > 0) {
+            retQty = Math.min(it.quantity, prodRem);
+            restockedQtyByProduct.set(it.productId, prodRem - retQty);
+          }
+        }
+        const netQty = Math.max(0, it.quantity - retQty);
         c += computeEffectiveItemCogs({
-          quantity: it.quantity,
+          quantity: netQty,
           isFoc: it.isFoc,
           costPriceQar: it.costPriceQar,
           allocatedBatch: it.allocatedBatchId ? batchMap.get(it.allocatedBatchId) || null : null,
@@ -275,8 +308,8 @@ export async function GET(req: NextRequest) {
     };
 
     // Today stats
-    const todayRevenue = Math.round(todayOrders.reduce((s, o) => s + Number(o.totalQar || 0), 0) * 100) / 100;
-    const todayCost = Math.round(todayOrders.reduce((s, o) => s + calcOrderCost(o.items), 0) * 100) / 100;
+    const todayRevenue = Math.round(todayOrders.reduce((s, o) => s + calcNetOrderRevenue(o), 0) * 100) / 100;
+    const todayCost = Math.round(todayOrders.reduce((s, o) => s + calcNetOrderCost(o), 0) * 100) / 100;
     const todayProfit = Math.round((todayRevenue - todayCost) * 100) / 100;
     const todayMargin = todayRevenue > 0 ? Math.round((todayProfit / todayRevenue) * 1000) / 10 : 0;
 
@@ -331,16 +364,18 @@ export async function GET(req: NextRequest) {
     let shopifyRevenueQar = 0;
 
     for (const o of periodOrders) {
-      const rev = Number(o.totalQar || 0);
-      const cogs = calcOrderCost(o.items);
+      const rev = calcNetOrderRevenue(o);
+      const cogs = calcNetOrderCost(o);
       const chKey = getChannelKey(o.orderSource, o.paymentMethod);
       const chInfo = getChannelInfo(chKey);
-      const { commQar } = extractOrderSettlementAndCommission({
+      const { commQar: rawCommQar } = extractOrderSettlementAndCommission({
         channelKey: chKey,
         paymentStatus: o.paymentStatus,
         notes: o.notes,
-        netSoldQar: rev,
+        netSoldQar: Number(o.totalQar || 0),
       });
+      const commReversed = (o.returns || []).reduce((s, r) => s + Number(r.commissionReversedQar || 0), 0);
+      const commQar = Math.max(0, Math.round((rawCommQar - commReversed) * 100) / 100);
 
       const netOrderProfit = Math.round((rev - cogs - commQar) * 100) / 100;
       const orderMargin = rev > 0 ? Math.round((netOrderProfit / rev) * 1000) / 10 : 0;

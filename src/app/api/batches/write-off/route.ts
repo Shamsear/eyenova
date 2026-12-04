@@ -3,9 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, writeAuditLog } from '@/lib/server-auth';
 import {
+  applyTreasuryMutationInTx,
   BusinessValidationError,
   syncProductAndStoreStockFromBatchesInTx,
 } from '@/lib/pos-helpers';
+import { syncShopifyInventoryItemQuantity } from '@/lib/shopify';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,9 +49,10 @@ export async function POST(req: NextRequest) {
           axis: number | null;
           costPriceQar: string;
           isFoc: boolean;
+          shopifyInventoryItemId: string | null;
         }[]
       >(
-        `SELECT "id", "productId", "storeId", "batchNumber", COALESCE("quantity", 0) AS "quantity", "power", "cylinder", "axis", COALESCE("costPriceQar", 0)::text AS "costPriceQar", COALESCE("isFoc", false) AS "isFoc" FROM "ProductBatch" WHERE "id" = $1 FOR UPDATE`,
+        `SELECT "id", "productId", "storeId", "batchNumber", COALESCE("quantity", 0) AS "quantity", "power", "cylinder", "axis", COALESCE("costPriceQar", 0)::text AS "costPriceQar", COALESCE("isFoc", false) AS "isFoc", "shopifyInventoryItemId"::text AS "shopifyInventoryItemId" FROM "ProductBatch" WHERE "id" = $1 FOR UPDATE`,
         batchId
       );
 
@@ -140,6 +143,35 @@ export async function POST(req: NextRequest) {
         details: `Written off ${qtyToDeduct} unit(s) of ${prod?.titleEn || b.productId} (Lot ${b.batchNumber}, Reason: ${rawReason}, Loss: ${totalLossQar.toFixed(2)} QAR)`,
       });
 
+      if (totalLossQar > 0) {
+        await applyTreasuryMutationInTx(tx, {
+          txType: 'INVENTORY_WRITEOFF',
+          cashDelta: 0,
+          bankDelta: 0,
+          profitImpactQar: -totalLossQar,
+          paymentChannel: 'BANK',
+          referenceType: 'INVENTORY_WRITEOFF',
+          referenceId: b.id,
+          operatorName: auth.session.fullName || 'Admin',
+          notes: `Batch Write-Off (${dbWriteoffReason}): ${qtyToDeduct} units = -${totalLossQar.toFixed(2)} QAR`,
+        });
+      }
+
+      let remainingShopifyInvQty: number | null = null;
+      if (b.shopifyInventoryItemId) {
+        const shRows = await tx.$queryRawUnsafe<{ total: bigint }[]>(
+          `
+          SELECT COALESCE(SUM("quantity"), 0)::bigint AS "total"
+          FROM "ProductBatch"
+          WHERE "shopifyInventoryItemId"::text = $1
+            AND ("status" IS NULL OR "status" = 'ACTIVE')
+            AND ("expiryDate" IS NULL OR "expiryDate" >= CURRENT_DATE)
+          `,
+          b.shopifyInventoryItemId
+        );
+        remainingShopifyInvQty = Math.max(0, Number(shRows[0]?.total ?? 0));
+      }
+
       return {
         batchId: b.id,
         batchNumber: b.batchNumber,
@@ -147,8 +179,17 @@ export async function POST(req: NextRequest) {
         remainingBatchQty: newBatchQty,
         newProductStock: newProdQty,
         totalLossQar,
+        shopifyInventoryItemId: b.shopifyInventoryItemId,
+        remainingShopifyInvQty,
       };
     });
+
+    if (result.shopifyInventoryItemId && result.remainingShopifyInvQty !== null) {
+      syncShopifyInventoryItemQuantity(
+        result.shopifyInventoryItemId,
+        result.remainingShopifyInvQty
+      ).catch(() => {});
+    }
 
     return NextResponse.json({ success: true, ...result });
   } catch (error: unknown) {

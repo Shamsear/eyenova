@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, writeAuditLog } from '@/lib/server-auth';
+import { rebalanceFinancialAuditLedgerInTx } from '@/lib/finance-helpers';
 import {
   allocateAndDeductFefoBatchesInTx,
   applyTreasuryMutationInTx,
   BusinessValidationError,
   cleanOptStr,
+  isPendingCashMethod,
   resolveActiveStoreId,
   restoreStockInTx,
 } from '@/lib/pos-helpers';
@@ -35,7 +37,7 @@ function computeTargetDistribution(
     if (Number.isNaN(card)) card = Math.max(0, Math.round((total - cash) * 100) / 100);
     return { channel: 'SPLIT', cash, bank: card };
   }
-  if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'ONLINE', 'ONLINE_CARD', 'BANK', 'TRANSFER'].includes(up)) {
+  if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD_QPAY', 'APPLE_PAY', 'FAWRAN', 'ONLINE', 'ONLINE_CARD', 'BANK', 'TRANSFER'].includes(up)) {
     return { channel: 'BANK', cash: 0, bank: total };
   }
   return { channel: 'CASH', cash: total, bank: 0 };
@@ -129,12 +131,21 @@ export async function PATCH(
 
       const effectiveSource = String(orderSource || channel || oldOrder?.orderSource || 'IN_STORE_POS').toUpperCase();
       const effectivePayment = String(paymentMethod || oldOrder?.paymentMethod || 'CASH').toUpperCase();
+      const effectivePayRef = paymentReference !== undefined ? cleanOptStr(paymentReference) : oldOrder?.paymentReference;
       const isAggregator =
         ['SNOONU', 'TALABAT', 'RAFEEQ'].includes(effectiveSource) ||
         ['SNOONU', 'TALABAT', 'RAFEEQ'].includes(effectivePayment);
       const isOnline =
         ['WHATSAPP', 'WEBSITE', 'SHOPIFY_ONLINE'].includes(effectiveSource) ||
         ['WHATSAPP', 'WEBSITE'].includes(effectivePayment);
+      const isPendingCash = !isAggregator && isPendingCashMethod(effectivePayment, effectivePayRef);
+      const methodChangedToPendingCash =
+        isPendingCash && oldOrder && effectivePayment !== (oldOrder.paymentMethod || '').toUpperCase();
+      const wasHistoricallySettledCash =
+        isPendingCash &&
+        oldOrder?.paymentStatus === 'PAID' &&
+        inv.status === 'PAID' &&
+        inv.paidAt !== null;
 
       const newTotal = totalQar !== undefined ? Number(totalQar) : Number(inv.totalQar || 0);
       if (!Number.isFinite(newTotal) || newTotal < 0) {
@@ -162,11 +173,16 @@ export async function PATCH(
         invoiceData.createdAt = parsedDate;
       }
 
-      const targetInvStatus = status
-        ? String(status).toUpperCase()
-        : isAggregator
-        ? 'PENDING_SETTLEMENT'
-        : inv.status;
+      const requestedStatus = status ? String(status).toUpperCase() : null;
+      if (isPendingCash && !wasHistoricallySettledCash && requestedStatus === 'PAID') {
+        throw new BusinessValidationError(
+          'Pending Cash / COD invoices cannot be marked PAID directly in Edit. Use Bank Settlement or Collect COD Delivery.'
+        );
+      }
+      const targetInvStatus =
+        isAggregator || methodChangedToPendingCash || (isPendingCash && !wasHistoricallySettledCash && requestedStatus !== 'PAID')
+          ? 'PENDING_SETTLEMENT'
+          : requestedStatus || inv.status;
       invoiceData.status = targetInvStatus;
       if (targetInvStatus === 'PENDING_SETTLEMENT') {
         invoiceData.paidAt = null;
@@ -203,7 +219,7 @@ export async function PATCH(
           orderData.orderStatus = oldOrder.orderStatus === 'DELIVERED' ? 'DELIVERED' : 'CONFIRMED';
         } else if (targetInvStatus === 'PENDING_SETTLEMENT') {
           orderData.paymentStatus = 'PENDING';
-          orderData.orderStatus = 'OUT_FOR_DELIVERY';
+          orderData.orderStatus = isAggregator ? 'OUT_FOR_DELIVERY' : oldOrder.orderStatus || 'CONFIRMED';
         } else {
           orderData.paymentStatus = 'PENDING';
         }
@@ -282,11 +298,12 @@ export async function PATCH(
         // Reconcile Treasury Cash/Bank distribution if paid status or payment method or total changed
         const wasPaid = oldOrder.paymentStatus === 'PAID' || inv.status === 'PAID';
         const isNowPaid = targetInvStatus === 'PAID';
+        const hasSplitCardPending = targetInvStatus === 'PENDING_SETTLEMENT' && effectivePayment === 'SPLIT';
 
-        if (wasPaid || isNowPaid) {
+        if (wasPaid || isNowPaid || hasSplitCardPending) {
           let oldCash = 0;
           let oldBank = 0;
-          if (wasPaid) {
+          if (wasPaid || oldOrder.paymentMethod === 'SPLIT') {
             const ledRows = await tx.$queryRawUnsafe<{ cash: string; bank: string }[]>(
               `
               SELECT COALESCE(SUM("cashAmountQar"), 0)::text AS "cash", COALESCE(SUM("bankAmountQar"), 0)::text AS "bank"
@@ -302,7 +319,7 @@ export async function PATCH(
             if (Math.abs(ledCash) > 0.001 || Math.abs(ledBank) > 0.001) {
               oldCash = ledCash;
               oldBank = ledBank;
-            } else {
+            } else if (wasPaid) {
               const fallback = computeTargetDistribution(
                 oldOrder.paymentMethod || 'CASH',
                 Number(oldOrder.totalQar || inv.totalQar || 0),
@@ -313,15 +330,27 @@ export async function PATCH(
             }
           }
 
-          const targetDist = isNowPaid
-            ? computeTargetDistribution(
-                effectivePayment,
-                newTotal,
-                paymentReference !== undefined ? paymentReference : oldOrder.paymentReference,
-                splitCashAmount !== undefined ? Number(splitCashAmount) : undefined,
-                splitCardAmount !== undefined ? Number(splitCardAmount) : undefined
-              )
-            : { channel: 'PENDING', cash: 0, bank: 0 };
+          let targetDist: { channel: string; cash: number; bank: number };
+          if (isNowPaid) {
+            targetDist = computeTargetDistribution(
+              effectivePayment,
+              newTotal,
+              effectivePayRef,
+              splitCashAmount !== undefined ? Number(splitCashAmount) : undefined,
+              splitCardAmount !== undefined ? Number(splitCardAmount) : undefined
+            );
+          } else if (hasSplitCardPending) {
+            const splitDist = computeTargetDistribution(
+              'SPLIT',
+              newTotal,
+              effectivePayRef,
+              splitCashAmount !== undefined ? Number(splitCashAmount) : undefined,
+              splitCardAmount !== undefined ? Number(splitCardAmount) : undefined
+            );
+            targetDist = { channel: 'BANK', cash: 0, bank: splitDist.bank };
+          } else {
+            targetDist = { channel: 'PENDING', cash: 0, bank: 0 };
+          }
 
           const cashShift = Math.round((targetDist.cash - oldCash) * 100) / 100;
           const bankShift = Math.round((targetDist.bank - oldBank) * 100) / 100;
@@ -351,6 +380,7 @@ export async function PATCH(
             },
             data: { timestamp: parsedDate },
           });
+          await rebalanceFinancialAuditLedgerInTx(tx);
         }
       }
 

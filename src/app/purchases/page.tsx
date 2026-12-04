@@ -44,6 +44,7 @@ import {
   ViewEditShipmentModal,
   ViewPoModal,
 } from '@/components/purchases/ViewAndEditModals';
+import { VendorDetailsModal } from '@/components/purchases/VendorDetailsModal';
 import {
   LowStockItemDto,
   PurchaseOrderDto,
@@ -76,10 +77,11 @@ export default function PurchasesPage() {
   const [createPoOpen, setCreatePoOpen] = useState(false);
   const [editingPo, setEditingPo] = useState<PurchaseOrderDto | null>(null);
   const [prefillReorder, setPrefillReorder] = useState<{
-    productId: string;
+    productId?: string;
     power?: string | null;
     supplierId?: string;
     costPriceQar?: number;
+    suggestedQty?: number;
   } | null>(null);
 
   const [receivePoOpen, setReceivePoOpen] = useState(false);
@@ -98,6 +100,7 @@ export default function PurchasesPage() {
 
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierDto | null>(null);
+  const [viewVendorId, setViewVendorId] = useState<string | null>(null);
   const [returnModalOpen, setReturnModalOpen] = useState(false);
   const [rtvSupplierId, setRtvSupplierId] = useState<string | null>(null);
 
@@ -308,6 +311,7 @@ export default function PurchasesPage() {
       power: item.power,
       supplierId: matchedSupplier?.id || data.suppliers[0]?.id,
       costPriceQar: item.costPriceQar,
+      suggestedQty: Math.max(1, (item.minStockAlert || 3) * 2 - item.currentStock),
     });
     setCreatePoOpen(true);
   };
@@ -882,6 +886,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-left">Power</th>
                   <th className="px-4 py-3 text-center">Current Stock</th>
                   <th className="px-4 py-3 text-center">Min Alert</th>
+                  <th className="px-4 py-3 text-center">Suggested Order</th>
                   <th className="px-4 py-3 text-right">Cost Price</th>
                   <th className="px-4 py-3 text-right">Quick Action</th>
                 </tr>
@@ -889,7 +894,7 @@ export default function PurchasesPage() {
               <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredLowStock.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
+                    <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
                       All active items and optical power tiers are above alert thresholds.
                     </td>
                   </tr>
@@ -917,6 +922,9 @@ export default function PurchasesPage() {
                       </td>
                       <td className="px-4 py-3 text-center font-mono text-slate-500">
                         {item.minStockAlert}
+                      </td>
+                      <td className="px-4 py-3 text-center font-mono font-bold text-[#1D4ED8]">
+                        +{Math.max(1, (item.minStockAlert || 3) * 2 - item.currentStock)}
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums">{formatQar(item.costPriceQar)}</td>
                       <td className="px-4 py-3 text-right">
@@ -1045,10 +1053,14 @@ export default function PurchasesPage() {
                   </tr>
                 ) : (
                   filteredSuppliers.map((sup) => (
-                    <tr key={sup.id} className="hover:bg-[#EFF6FF]/65 transition-colors">
+                    <tr
+                      key={sup.id}
+                      onClick={() => setViewVendorId(sup.id)}
+                      className="hover:bg-[#EFF6FF]/65 transition-colors cursor-pointer"
+                    >
                       <td className="px-4 py-3">
                         <div className="font-bold text-[#0B1220] flex items-center gap-1.5">
-                          <span>{sup.name}</span>
+                          <span className="hover:text-[#1D4ED8] hover:underline">{sup.name}</span>
                           {sup.isMultiBrand && (
                             <span className="px-1.5 py-0.5 text-[9px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] rounded">
                               Multi-Brand
@@ -1082,8 +1094,16 @@ export default function PurchasesPage() {
                       <td className="px-4 py-3 text-right font-mono font-bold text-rose-600 tabular-nums">
                         {formatQar(sup.unpaidBalanceQar)}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setViewVendorId(sup.id)}
+                            className="p-1.5 text-slate-600 hover:text-[#1D4ED8] hover:bg-[#EFF6FF] rounded-lg cursor-pointer"
+                            title="View full vendor orders, pending payments & history"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -1130,7 +1150,7 @@ export default function PurchasesPage() {
       {/* Modals (conditionally mounted with keys so state initializes cleanly per target) */}
       {createPoOpen && (
         <CreatePoModal
-          key={`cpo-${editingPo?.id || prefillReorder?.productId || 'new'}`}
+          key={`cpo-${editingPo?.id || prefillReorder?.productId || prefillReorder?.supplierId || 'new'}`}
           open={createPoOpen}
           editingPo={editingPo}
           prefillReorder={prefillReorder}
@@ -1234,6 +1254,42 @@ export default function PurchasesPage() {
         />
       )}
 
+      {viewVendorId && (
+        <VendorDetailsModal
+          key={`vendor-details-${viewVendorId}`}
+          open={Boolean(viewVendorId)}
+          supplier={data?.suppliers.find((s) => s.id === viewVendorId) || null}
+          orders={data?.orders || []}
+          payments={data?.payments || []}
+          shipments={data?.shipments || []}
+          supplierReturns={data?.supplierReturns || []}
+          supplyContacts={data?.supplyContacts || []}
+          onClose={() => setViewVendorId(null)}
+          onPayPo={(po) => {
+            setPayingPo(po);
+            setPayPoOpen(true);
+          }}
+          onViewPo={(po) => {
+            setViewingPo(po);
+            setViewPoOpen(true);
+          }}
+          onPdfPo={(po) => downloadPurchasePdf(buildPdfModelFromPo(po), data?.companyProfile)}
+          onCreatePo={(sid) => {
+            setEditingPo(null);
+            setPrefillReorder({ supplierId: sid });
+            setCreatePoOpen(true);
+          }}
+          onReturnToVendor={(sid) => {
+            setRtvSupplierId(sid);
+            setReturnModalOpen(true);
+          }}
+          onEditVendor={(sup) => {
+            setEditingSupplier(sup);
+            setVendorModalOpen(true);
+          }}
+        />
+      )}
+
       {returnModalOpen && (
         <SupplierReturnModal
           key={`rtv-${rtvSupplierId || 'new'}`}
@@ -1241,6 +1297,7 @@ export default function PurchasesPage() {
           suppliers={data?.suppliers || []}
           orders={data?.orders || []}
           products={data?.products || []}
+          damagedWriteOffs={data?.damagedWriteOffs || []}
           preselectedSupplierId={rtvSupplierId}
           operatorName={operatorName}
           onClose={() => setReturnModalOpen(false)}

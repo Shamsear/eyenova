@@ -112,7 +112,7 @@ export function downloadRxCardPdf(
   autoTable(doc, {
     startY: 54,
     margin: { left: margin, right: margin },
-    head: [['EYE', 'POWER (SPH)', 'CYLINDER (CYL)', 'AXIS', 'ADD POWER']],
+    head: [['EYE', 'POWER (SPH)', 'CYLINDER (CYL)', 'AXIS', 'ADD POWER', 'B.C.', 'DIA']],
     body: [
       [
         'OD (Right Eye)',
@@ -120,6 +120,8 @@ export function downloadRxCardPdf(
         fmtRxVal(rx?.odCyl),
         rx?.odAxis !== null && rx?.odAxis !== undefined ? `${rx.odAxis}°` : '—',
         fmtRxVal(rx?.odAdd),
+        fmtRxVal(rx?.odBaseCurve),
+        fmtRxVal(rx?.odDiameter),
       ],
       [
         'OS (Left Eye)',
@@ -127,13 +129,15 @@ export function downloadRxCardPdf(
         fmtRxVal(rx?.osCyl),
         rx?.osAxis !== null && rx?.osAxis !== undefined ? `${rx.osAxis}°` : '—',
         fmtRxVal(rx?.osAdd),
+        fmtRxVal(rx?.osBaseCurve ?? rx?.odBaseCurve),
+        fmtRxVal(rx?.osDiameter ?? rx?.odDiameter),
       ],
     ],
     theme: 'grid',
-    styles: { fontSize: 9.5, cellPadding: 3.2, halign: 'center' },
-    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
+    styles: { fontSize: 9, cellPadding: 2.8, halign: 'center' },
+    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold', fontSize: 8 },
     columnStyles: {
-      0: { halign: 'left', fontStyle: 'bold', cellWidth: 38 },
+      0: { halign: 'left', fontStyle: 'bold', cellWidth: 34 },
     },
   });
 

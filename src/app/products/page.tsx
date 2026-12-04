@@ -107,7 +107,10 @@ export default function ProductsPage() {
   const [editBaseCurve, setEditBaseCurve] = useState('');
   const [editDiameter, setEditDiameter] = useState('');
   const [editWaterContent, setEditWaterContent] = useState('');
+  const [editMaterial, setEditMaterial] = useState('');
   const [editReplacementSchedule, setEditReplacementSchedule] = useState('');
+  const [editDescriptionEn, setEditDescriptionEn] = useState('');
+  const [editTags, setEditTags] = useState('');
 
   // Add Batch Form State inside Product Modal
   const [batchNo, setBatchNo] = useState('');
@@ -165,7 +168,10 @@ export default function ProductsPage() {
     setEditBaseCurve(p.baseCurve ? String(p.baseCurve) : '');
     setEditDiameter(p.diameter ? String(p.diameter) : '');
     setEditWaterContent(p.waterContent || '');
+    setEditMaterial(p.material || '');
     setEditReplacementSchedule(p.replacementSchedule || '');
+    setEditDescriptionEn(p.descriptionEn || '');
+    setEditTags(Array.isArray(p.tags) ? p.tags.join(', ') : '');
     setEditError('');
     setBatchError('');
     const initialTiers: PowerPriceTier[] = Array.isArray(p.powerPriceTiers)
@@ -220,8 +226,8 @@ export default function ProductsPage() {
     setEditTiers((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const handleUpdateTierPrice = (id: string, price: number) => {
-    setEditTiers((prev) => prev.map((t) => (t.id === id ? { ...t, priceQar: price } : t)));
+  const handleUpdateTierField = (id: string, patch: Partial<PowerPriceTier>) => {
+    setEditTiers((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   };
 
   const handleApplyPreset = (presetType: 'PLANO_VS_RX' | 'THREE_TIER' | 'TORIC') => {
@@ -413,10 +419,16 @@ export default function ProductsPage() {
         minStockAlert: parseInt(editMinStockAlert, 10) || 3,
         sku: editSku.trim() || editingProduct.sku,
         barcode: editBarcode.trim() || null,
-        baseCurve: editingProduct.baseCurve ?? null,
-        diameter: editingProduct.diameter ?? null,
-        waterContent: editingProduct.waterContent ?? null,
-        replacementSchedule: editingProduct.replacementSchedule ?? null,
+        baseCurve: editBaseCurve.trim() ? parseFloat(editBaseCurve) : null,
+        diameter: editDiameter.trim() ? parseFloat(editDiameter) : null,
+        waterContent: editWaterContent.trim() || null,
+        material: editMaterial.trim() || null,
+        replacementSchedule: editReplacementSchedule.trim() || null,
+        descriptionEn: editDescriptionEn.trim() || null,
+        tags: editTags
+          .split(/[,;]/)
+          .map((t) => t.trim())
+          .filter(Boolean),
       };
 
       const res = await fetch('/api/products', {
@@ -431,10 +443,15 @@ export default function ProductsPage() {
           ...editingProduct,
           ...payload,
           stockQuantity: data.product?.stockQuantity ?? payload.stockQuantity,
+          shopifyProductId: data.product?.shopifyProductId ?? editingProduct.shopifyProductId ?? null,
         };
         setProducts((prev) => prev.map((p) => (p.id === editingProduct.id ? updated : p)));
         setEditingProduct(null);
-        showToast('Product Updated', `Saved changes for ${updated.titleEn}`, true);
+        showToast(
+          'Product Updated',
+          `Saved changes for ${updated.titleEn}${data.shopifySynced ? ' & synced to Shopify' : ''}`,
+          true
+        );
       } else {
         setEditError(data.error || 'Failed to update product');
       }
@@ -1464,6 +1481,94 @@ export default function ProductsPage() {
                       </div>
                     </div>
 
+                    {/* Optical Specs & Tags (Synced to Shopify) */}
+                    <div className="p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          Optical Specifications &amp; Shopify Metadata
+                        </span>
+                        {editingProduct.shopifyProductId && (
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700">
+                            Shopify #{editingProduct.shopifyProductId}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Base Curve</label>
+                          <input
+                            type="text"
+                            value={editBaseCurve}
+                            onChange={(e) => setEditBaseCurve(e.target.value)}
+                            placeholder="8.6"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Diameter</label>
+                          <input
+                            type="text"
+                            value={editDiameter}
+                            onChange={(e) => setEditDiameter(e.target.value)}
+                            placeholder="14.2"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Water %</label>
+                          <input
+                            type="text"
+                            value={editWaterContent}
+                            onChange={(e) => setEditWaterContent(e.target.value)}
+                            placeholder="38%"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Material</label>
+                          <input
+                            type="text"
+                            value={editMaterial}
+                            onChange={(e) => setEditMaterial(e.target.value)}
+                            placeholder="Polymacon"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Replacement</label>
+                          <input
+                            type="text"
+                            value={editReplacementSchedule}
+                            onChange={(e) => setEditReplacementSchedule(e.target.value)}
+                            placeholder="Monthly"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs bg-white"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Product Tags (comma-separated)</label>
+                          <input
+                            type="text"
+                            value={editTags}
+                            onChange={(e) => setEditTags(e.target.value)}
+                            placeholder="monthly, colored, best-seller"
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Description (En)</label>
+                          <input
+                            type="text"
+                            value={editDescriptionEn}
+                            onChange={(e) => setEditDescriptionEn(e.target.value)}
+                            placeholder="Optional storefront description..."
+                            className="w-full px-2 py-1 rounded border border-[#CBD5E1] text-xs bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     {/* Form Action Buttons */}
                     <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#E2E8F0]">
                       <button
@@ -1757,7 +1862,7 @@ export default function ProductsPage() {
                                       step="0.5"
                                       min="0"
                                       value={tier.priceQar}
-                                      onChange={(e) => handleUpdateTierPrice(tier.id, parseFloat(e.target.value) || 0)}
+                                      onChange={(e) => handleUpdateTierField(tier.id, { priceQar: parseFloat(e.target.value) || 0 })}
                                       className="w-20 min-h-[34px] px-2 py-1 text-right font-bold text-[15px] sm:text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white focus:border-[#1D4ED8] focus:outline-hidden"
                                     />
                                     <span className="text-[10px] text-slate-500 font-semibold">QAR</span>
@@ -1765,31 +1870,62 @@ export default function ProductsPage() {
                                 </div>
                               </div>
 
-                              {/* Desktop Table Grid View */}
-                              <div className="hidden sm:grid sm:grid-cols-12 gap-2 items-center text-xs">
-                                <div className="col-span-4 font-medium text-[#0B1220] truncate flex items-center gap-1.5 min-w-0" title={tier.name}>
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
-                                  <span className="truncate">{tier.name}</span>
+                              {/* Desktop Table Grid View (Inline Editable Name, Min, Max, Cyl, Add, Price) */}
+                              <div className="hidden sm:grid sm:grid-cols-12 gap-1.5 items-center text-xs">
+                                <div className="col-span-3 min-w-0">
+                                  <input
+                                    type="text"
+                                    value={tier.name}
+                                    onChange={(e) => handleUpdateTierField(tier.id, { name: e.target.value })}
+                                    className="w-full px-2 py-1 text-xs font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white focus:border-[#1D4ED8] focus:outline-hidden"
+                                    placeholder="Tier name"
+                                  />
                                 </div>
 
-                                <div className="col-span-4 font-mono text-[11px] text-slate-600">
-                                  {tier.requiresCylinder ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[10px] font-semibold">
-                                      Toric (Cyl)
-                                    </span>
-                                  ) : tier.requiresAdd ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">
-                                      Multifocal (Add)
-                                    </span>
-                                  ) : (tier.minPower === 0 && tier.maxPower === 0) || tier.name.toLowerCase().includes('plano') ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
-                                      Plano 0.00
-                                    </span>
-                                  ) : tier.minPower !== null && tier.minPower !== undefined && tier.maxPower !== null && tier.maxPower !== undefined ? (
-                                    <span>{tier.minPower > 0 ? `+${tier.minPower}` : tier.minPower} to {tier.maxPower > 0 ? `+${tier.maxPower}` : tier.maxPower}</span>
-                                  ) : (
-                                    <span className="text-slate-400 italic">All powers</span>
-                                  )}
+                                <div className="col-span-3 flex items-center gap-1 font-mono text-[11px]">
+                                  <input
+                                    type="number"
+                                    step="0.25"
+                                    value={tier.minPower ?? ''}
+                                    onChange={(e) =>
+                                      handleUpdateTierField(tier.id, {
+                                        minPower: e.target.value.trim() === '' ? null : parseFloat(e.target.value),
+                                      })
+                                    }
+                                    placeholder="Min"
+                                    className="w-1/2 px-1.5 py-1 text-center text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white"
+                                  />
+                                  <input
+                                    type="number"
+                                    step="0.25"
+                                    value={tier.maxPower ?? ''}
+                                    onChange={(e) =>
+                                      handleUpdateTierField(tier.id, {
+                                        maxPower: e.target.value.trim() === '' ? null : parseFloat(e.target.value),
+                                      })
+                                    }
+                                    placeholder="Max"
+                                    className="w-1/2 px-1.5 py-1 text-center text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white"
+                                  />
+                                </div>
+
+                                <div className="col-span-2 flex items-center gap-2 justify-center text-[10px] font-semibold">
+                                  <label className="inline-flex items-center gap-1 cursor-pointer" title="Requires Cylinder (Toric)">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(tier.requiresCylinder)}
+                                      onChange={(e) => handleUpdateTierField(tier.id, { requiresCylinder: e.target.checked })}
+                                    />
+                                    <span>Cyl</span>
+                                  </label>
+                                  <label className="inline-flex items-center gap-1 cursor-pointer" title="Requires Add Power (Multifocal)">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(tier.requiresAdd)}
+                                      onChange={(e) => handleUpdateTierField(tier.id, { requiresAdd: e.target.checked })}
+                                    />
+                                    <span>Add</span>
+                                  </label>
                                 </div>
 
                                 <div className="col-span-3 flex justify-end items-center gap-1 font-mono">
@@ -1798,7 +1934,7 @@ export default function ProductsPage() {
                                     step="0.5"
                                     min="0"
                                     value={tier.priceQar}
-                                    onChange={(e) => handleUpdateTierPrice(tier.id, parseFloat(e.target.value) || 0)}
+                                    onChange={(e) => handleUpdateTierField(tier.id, { priceQar: parseFloat(e.target.value) || 0 })}
                                     className="w-20 px-2 py-1 text-right font-bold text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded focus:bg-white focus:border-[#1D4ED8] focus:outline-hidden"
                                   />
                                   <span className="text-[10px] text-slate-500 font-semibold">QAR</span>

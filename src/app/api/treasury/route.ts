@@ -10,6 +10,7 @@ import {
 } from '@/lib/server-auth';
 import { applyTreasuryMutationInTx, BusinessValidationError } from '@/lib/pos-helpers';
 import { getQatarDateParts, qatarDayToUtc } from '@/lib/finance-helpers';
+import { recalculateTreasuryLedgerInTx } from '@/lib/treasury-audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,19 +61,22 @@ export async function GET(req: NextRequest) {
 
     if (activeShift) {
       drawerCashierName = activeShift.cashierName || 'Active Shift';
-      const since = activeShift.openedAt > todayStartUtc ? activeShift.openedAt : activeShift.openedAt;
+      const since = activeShift.openedAt;
       const shiftOrders = await prisma.order.findMany({
         where: {
-          createdAt: { gte: since },
-          paymentStatus: 'PAID',
+          OR: [
+            { createdAt: { gte: since }, orderSource: { notIn: ['TALABAT', 'SNOONU', 'RAFEEQ'] } },
+          ],
           orderStatus: { notIn: ['CANCELLED', 'VOIDED'] },
         },
         select: {
           totalQar: true,
           paymentMethod: true,
+          paymentStatus: true,
+          paymentReference: true,
           orderSource: true,
-          salespersonName: true,
           notes: true,
+          invoice: { take: 1, select: { status: true, paidAt: true } },
         },
       });
 
@@ -80,15 +84,23 @@ export async function GET(req: NextRequest) {
       let liveSplitCash = 0;
       for (const ord of shiftOrders) {
         const m = (ord.paymentMethod || '').toUpperCase();
-        const src = (ord.orderSource || '').toUpperCase();
-        if (src === 'TALABAT' || src === 'SNOONU' || src === 'RAFEEQ') continue;
-        if (m === 'IN_STORE_PAYMENT' || m === 'CASH' || m === 'IN_STORE_POS') {
-          const splitMatch = (ord.notes || '').match(/\[Split:\s*Cash\s+([0-9.]+)/i);
-          if (splitMatch && Number(splitMatch[1]) >= 0) {
-            liveSplitCash += Number(splitMatch[1]);
-          } else {
-            liveCash += Number(ord.totalQar || 0);
-          }
+        const payStatus = (ord.paymentStatus || '').toUpperCase();
+        const inv = ord.invoice?.[0];
+        const invStatus = (inv?.status || '').toUpperCase();
+        const isPaid = payStatus === 'PAID' || invStatus === 'PAID' || Boolean(inv?.paidAt);
+        if (!isPaid) continue;
+        // Skip orders settled directly via bank payout (e.g. Aggregators / Bank-settled POD)
+        if (/payout:|settled/i.test(ord.notes || '')) continue;
+
+        if (m === 'SPLIT') {
+          const refMatch = (ord.paymentReference || '').match(/Cash\s+([0-9]+(?:\.[0-9]+)?)/i);
+          const noteMatch = (ord.notes || '').match(/\[Split:\s*Cash\s+([0-9.]+)/i);
+          const amt = Number(refMatch?.[1] || noteMatch?.[1] || 0);
+          if (amt > 0) liveSplitCash += amt;
+        } else if (
+          ['IN_STORE_PAYMENT', 'CASH', 'IN_STORE_POS', 'IN_STORE_CASH', 'CASH_ON_DELIVERY', 'COD', 'PAY_ON_DELIVERY'].includes(m)
+        ) {
+          liveCash += Number(ord.totalQar || 0);
         }
       }
 
@@ -100,7 +112,8 @@ export async function GET(req: NextRequest) {
           Number(activeShift.cashIn || 0) +
           effCashSales +
           effSplitCash -
-          Number(activeShift.pettyCashOut || 0)
+          Number(activeShift.pettyCashOut || 0) -
+          Number(activeShift.cashRefunds || 0)
       );
     }
 
@@ -117,13 +130,29 @@ export async function GET(req: NextRequest) {
         amount = Math.max(Math.abs(cashAmt), Math.abs(bankAmt));
       }
 
+      const netSplit = cashAmt + bankAmt;
+      const isKnownOutflow =
+        txTypeStr === 'SALARY_PAYOUT' ||
+        txTypeStr === 'SALARY_ADVANCE' ||
+        txTypeStr === 'STORE_EXPENSE' ||
+        txTypeStr === 'PO_PAYMENT' ||
+        txTypeStr === 'SUPPLIER_PAYMENT' ||
+        txTypeStr === 'REFUND' ||
+        txTypeStr === 'ORDER_REFUND' ||
+        txTypeStr === 'INVENTORY_WRITEOFF' ||
+        txTypeStr === 'AGGREGATOR_COMMISSION' ||
+        txTypeStr === 'DRAWER_SHORTAGE';
+
       const isIncoming =
         !isTransfer &&
+        !isKnownOutflow &&
+        netSplit >= 0 &&
         (txTypeStr === 'SALE_REVENUE' ||
           txTypeStr === 'SHOPIFY_SALE' ||
           txTypeStr === 'CAPITAL_TOPUP' ||
           txTypeStr === 'DELIVERY_COLLECTION' ||
           txTypeStr === 'AGGREGATOR_SETTLEMENT' ||
+          netSplit > 0 ||
           rawAmt > 0);
 
       return {
@@ -243,6 +272,24 @@ export async function POST(req: NextRequest) {
           enforceSufficiency: true,
         });
 
+        if (supervisor) {
+          const cleanSupName = supervisor.replace(/\s*\([^)]*\)\s*$/, '').trim();
+          const phoneMatch = supervisor.match(/\(([^)]+)\)/);
+          const existingContact = await tx.supplyContact.findFirst({
+            where: { name: { equals: cleanSupName, mode: 'insensitive' } },
+          });
+          if (!existingContact && cleanSupName) {
+            await tx.supplyContact.create({
+              data: {
+                id: `SUPC_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name: cleanSupName,
+                phone: phoneMatch ? phoneMatch[1].trim() : null,
+                role: 'CASH_HANDLER',
+              },
+            });
+          }
+        }
+
         await writeAuditLog(tx, {
           action: 'TREASURY_TRANSFER',
           userId: sessionUser.userId,
@@ -267,61 +314,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'SYNC') {
-      // Safe sequential ledger reconciliation matching POS SyncTreasuryFromTransactionsAsync
-      const balances = await prisma.$transaction(async (tx) => {
-        const rows = await tx.$queryRawUnsafe<
-          { id: string; cashAmountQar: string; bankAmountQar: string }[]
-        >(
-          `SELECT "id", COALESCE("cashAmountQar", 0)::text AS "cashAmountQar", COALESCE("bankAmountQar", 0)::text AS "bankAmountQar" FROM "FinancialAuditLedger" ORDER BY "timestamp" ASC, "id" ASC FOR UPDATE`
-        );
-
-        let runningCash = 0;
-        let runningBank = 0;
-        for (const r of rows) {
-          const bBefore = runningCash + runningBank;
-          runningCash = Math.round((runningCash + Number(r.cashAmountQar || 0)) * 100) / 100;
-          runningBank = Math.round((runningBank + Number(r.bankAmountQar || 0)) * 100) / 100;
-          const bAfter = Math.round((runningCash + runningBank) * 100) / 100;
-          await tx.$executeRawUnsafe(
-            `UPDATE "FinancialAuditLedger" SET "balanceBeforeQar" = $1, "balanceAfterQar" = $2, "cashBalanceAfterQar" = $3, "bankBalanceAfterQar" = $4 WHERE "id" = $5`,
-            bBefore,
-            bAfter,
-            runningCash,
-            runningBank,
-            r.id
-          );
-        }
-
-        const totalBal = Math.round((runningCash + runningBank) * 100) / 100;
-        await tx.companyTreasury.upsert({
-          where: { id: 'COMPANY_MAIN' },
-          create: {
-            id: 'COMPANY_MAIN',
-            cashBalanceQar: runningCash,
-            bankBalanceQar: runningBank,
-            balanceQar: totalBal,
-            lastUpdated: new Date(),
-          },
-          update: {
-            cashBalanceQar: runningCash,
-            bankBalanceQar: runningBank,
-            balanceQar: totalBal,
-            lastUpdated: new Date(),
-          },
-        });
-
-        await writeAuditLog(tx, {
-          action: 'TREASURY_RECONCILED',
-          userId: sessionUser.userId,
-          cashierName: operator,
-          storeId: sessionUser.activeStoreId,
-          entityType: 'TREASURY',
-          entityId: 'COMPANY_MAIN',
-          details: `Rebuilt ${rows.length} ledger rows -> Safe: ${runningCash.toFixed(2)}, Bank: ${runningBank.toFixed(2)}, Total: ${totalBal.toFixed(2)} QAR`,
-        });
-
-        return { cashBalance: runningCash, bankBalance: runningBank, totalBalance: totalBal };
-      });
+      const balances = await prisma.$transaction(
+        async (tx) =>
+          recalculateTreasuryLedgerInTx(tx, {
+            userId: sessionUser.userId,
+            operatorName: operator,
+            storeId: sessionUser.activeStoreId,
+          }),
+        { timeout: 30000 }
+      );
 
       return NextResponse.json({
         success: true,
@@ -330,6 +331,7 @@ export async function POST(req: NextRequest) {
           bankBalanceQar: balances.bankBalance,
           balanceQar: balances.totalBalance,
         },
+        rowCount: balances.rowCount,
       });
     }
 

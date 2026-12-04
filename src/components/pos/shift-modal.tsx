@@ -25,9 +25,11 @@ interface ShiftRecord {
   cashSales?: number | string;
   splitCashSales?: number | string;
   cardSales?: number | string;
+  fawranSales?: number | string;
   otherSales?: number | string;
   cashIn?: number | string;
   pettyCashOut?: number | string;
+  cashRefunds?: number | string;
   cashierName?: string;
   storeId?: string;
   openedAt: string;
@@ -85,7 +87,8 @@ export function ShiftModal() {
           Number(data.shift.cashSales || 0) +
           Number(data.shift.splitCashSales || 0) +
           Number(data.shift.cashIn || 0) -
-          Number(data.shift.pettyCashOut || 0);
+          Number(data.shift.pettyCashOut || 0) -
+          Number(data.shift.cashRefunds || 0);
 
         setCountedCash(expected > 0 ? expected.toFixed(2) : '0.00');
         setShift({
@@ -100,12 +103,14 @@ export function ShiftModal() {
           cashSalesAmount: Number(data.shift.cashSales || 0),
           splitCashSalesAmount: Number(data.shift.splitCashSales || 0),
           cardSalesAmount: Number(data.shift.cardSales || 0),
+          fawranSalesAmount: Number(data.shift.fawranSales || 0),
           cashInAmount: Number(data.shift.cashIn || 0),
           pettyCashOutAmount: Number(data.shift.pettyCashOut || 0),
           totalSalesAmount:
             Number(data.shift.cashSales || 0) +
             Number(data.shift.splitCashSales || 0) +
-            Number(data.shift.cardSales || 0),
+            Number(data.shift.cardSales || 0) +
+            Number(data.shift.fawranSales || 0),
           status: 'OPEN',
         });
       } else {
@@ -134,12 +139,34 @@ export function ShiftModal() {
     } finally {
       setLoading(false);
     }
-  }, [store?.id, user?.fullName, applyShiftResponse]);
+  }, [store, user, applyShiftResponse]);
 
   useEffect(() => {
     if (!isShiftModalOpen || !allowShift) return;
-    fetchShift();
-  }, [isShiftModalOpen, allowShift, refreshTick, fetchShift]);
+    let active = true;
+    const storeId = store?.id || 'STORE-MAIN';
+    const cashierName = user?.fullName || '';
+    fetch(
+      `/api/shifts?storeId=${encodeURIComponent(storeId)}&cashierName=${encodeURIComponent(cashierName)}`,
+      { cache: 'no-store' }
+    )
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!active) return;
+        if (!ok) throw new Error(data.error || 'Failed to load shift');
+        applyShiftResponse(data);
+        setError('');
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load shift');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isShiftModalOpen, allowShift, refreshTick, store?.id, user?.fullName, applyShiftResponse]);
 
   if (!isShiftModalOpen || !allowShift) return null;
 
@@ -147,12 +174,14 @@ export function ShiftModal() {
   const cashSalesNum = Number(activeShift?.cashSales || 0);
   const splitCashNum = Number(activeShift?.splitCashSales || 0);
   const cardSalesNum = Number(activeShift?.cardSales || 0);
+  const fawranSalesNum = Number(activeShift?.fawranSales || 0);
   const otherSalesNum = Number(activeShift?.otherSales || 0);
   const cashInNum = Number(activeShift?.cashIn || 0);
   const pettyCashNum = Number(activeShift?.pettyCashOut || 0);
+  const cashRefundsNum = Number(activeShift?.cashRefunds || 0);
 
   const expectedCash =
-    Math.round((openFloatNum + cashSalesNum + splitCashNum + cashInNum - pettyCashNum) * 100) / 100;
+    Math.round((openFloatNum + cashSalesNum + splitCashNum + cashInNum - pettyCashNum - cashRefundsNum) * 100) / 100;
   const countedNum = parseFloat(countedCash) || 0;
   const variance = Math.round((countedNum - expectedCash) * 100) / 100;
 
@@ -306,13 +335,16 @@ export function ShiftModal() {
         cashSales: Number(data.shift.cashSales || 0),
         splitCashSales: Number(data.shift.splitCashSales || 0),
         cardSales: Number(data.shift.cardSales || 0),
+        fawranSales: Number(data.shift.fawranSales || 0),
         otherSales: Number(data.shift.otherSales || 0),
         cashIn: Number(data.shift.cashIn || 0),
         pettyCashOut: Number(data.shift.pettyCashOut || 0),
+        cashRefunds: Number(data.shift.cashRefunds || 0),
         expectedCash: Number(data.shift.expectedCash ?? expectedCash),
         countedCash: Number(data.shift.countedCash ?? countedNum),
         variance: Number(data.shift.variance ?? variance),
         invoicesCount: Number(data.shift.invoicesCount || 0),
+        cogs: Number(data.shift.cogs || 0),
         notes: closeNotes || data.shift.notes,
       });
 
@@ -467,12 +499,16 @@ export function ShiftModal() {
               <AnimatedQar value={cardSalesNum + otherSalesNum} className="font-semibold text-xs text-[#0B1220]" />
             </div>
             <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
+              <span className="text-[10px] text-teal-700 uppercase block font-semibold">Fawran</span>
+              <AnimatedQar value={fawranSalesNum} className="font-semibold text-xs text-teal-800" />
+            </div>
+            <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
               <span className="text-[10px] text-slate-400 uppercase block">Mid-Shift Cash-In</span>
               <AnimatedQar value={cashInNum} prefix="+" className="font-semibold text-xs text-emerald-700" />
             </div>
             <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl">
-              <span className="text-[10px] text-slate-400 uppercase block">Petty Out / Drops</span>
-              <AnimatedQar value={pettyCashNum} prefix="-" className="font-semibold text-xs text-rose-700" />
+              <span className="text-[10px] text-slate-400 uppercase block">Petty Out / Cash Refunds</span>
+              <AnimatedQar value={pettyCashNum + cashRefundsNum} prefix="-" className="font-semibold text-xs text-rose-700" />
             </div>
             <div className="p-2.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl">
               <span className="text-[10px] text-[#1E40AF] uppercase block font-bold">

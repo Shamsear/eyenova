@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   usePosStore,
   getAvailableStockForLine,
@@ -62,6 +62,8 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
     holdCurrentSale,
     setDiscount,
     setDeliveryFee,
+    defaultDeliveryFeeQar,
+    setDefaultDeliveryFeeQar,
     getSubtotal,
     getDiscountTotal,
     getGrandTotal,
@@ -73,7 +75,25 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
 
   const [showDiscountInput, setShowDiscountInput] = useState(false);
   const [discountVal, setDiscountVal] = useState('');
+  const [showDeliveryInput, setShowDeliveryInput] = useState(false);
+  const [deliveryVal, setDeliveryVal] = useState('');
   const [isRxDialogOpen, setIsRxDialogOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const fee = Number(d?.posConfig?.defaultDeliveryFeeQar ?? d?.systemSettings?.defaultDeliveryFeeQar);
+        if (active && Number.isFinite(fee) && fee >= 0) {
+          setDefaultDeliveryFeeQar(fee);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [setDefaultDeliveryFeeQar]);
 
   const subtotal = getSubtotal();
   const discountTotal = getDiscountTotal();
@@ -113,9 +133,19 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
   const handleToggleDeliveryFee = () => {
     if (deliveryFee > 0) {
       setDeliveryFee(0);
+      setShowDeliveryInput(false);
     } else {
-      setDeliveryFee(10);
+      setDeliveryFee(defaultDeliveryFeeQar || 10);
     }
+  };
+
+  const applyDeliveryInput = () => {
+    const num = parseFloat(deliveryVal.trim());
+    if (!isNaN(num) && num >= 0) {
+      setDeliveryFee(Math.round(num * 100) / 100);
+    }
+    setShowDeliveryInput(false);
+    setDeliveryVal('');
   };
 
   const selectedLine = lines.find((l) => l.lineId === selectedLineId);
@@ -731,18 +761,58 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={handleToggleDeliveryFee}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition cursor-pointer flex items-center gap-1 ${
-                  deliveryFee > 0
-                    ? 'bg-[#0B1220] text-white'
-                    : 'bg-slate-200/80 text-slate-600 hover:bg-slate-300'
-                }`}
-              >
-                <Truck size={10} />
-                <span>Delivery {deliveryFee > 0 ? '+10' : 'None'}</span>
-              </button>
+              {showDeliveryInput ? (
+                <div className="flex items-center gap-1 bg-white border border-[#1D4ED8] rounded-md px-1.5 py-0.5">
+                  <Truck size={10} className="text-[#1D4ED8]" />
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={deliveryVal}
+                    onChange={(e) => setDeliveryVal(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') applyDeliveryInput();
+                      if (e.key === 'Escape') setShowDeliveryInput(false);
+                    }}
+                    placeholder={String(defaultDeliveryFeeQar || 10)}
+                    autoFocus
+                    className="w-12 text-[10px] font-mono outline-none bg-transparent"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyDeliveryInput}
+                    className="text-[10px] font-bold text-[#1D4ED8] cursor-pointer px-0.5"
+                  >
+                    OK
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={handleToggleDeliveryFee}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition cursor-pointer flex items-center gap-1 ${
+                      deliveryFee > 0
+                        ? 'bg-[#0B1220] text-white'
+                        : 'bg-slate-200/80 text-slate-600 hover:bg-slate-300'
+                    }`}
+                  >
+                    <Truck size={10} />
+                    <span>Delivery {deliveryFee > 0 ? `+${deliveryFee}` : 'None'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeliveryVal(String(deliveryFee || defaultDeliveryFeeQar || 10));
+                      setShowDeliveryInput(true);
+                    }}
+                    title="Enter custom delivery fee (QAR)"
+                    className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/80 hover:bg-slate-300 text-slate-700 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
@@ -767,7 +837,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
         </div>
 
         {/* Row 1: Hold / Recall / Pre-selected Tender Methods */}
-        <div className="grid grid-cols-5 gap-1.5 text-[11px] font-semibold font-mono">
+        <div className="grid grid-cols-6 gap-1.5 text-[11px] font-semibold font-mono">
           <button
             type="button"
             onClick={handleHoldSale}
@@ -789,7 +859,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
             )}
           </button>
           {isAggregatorChannel ? (
-            <div className="col-span-3 min-h-[36px] flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[10px] font-medium px-1.5 gap-1">
+            <div className="col-span-4 min-h-[36px] flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[10px] font-medium px-1.5 gap-1">
               <Truck size={12} className="text-amber-700 shrink-0" />
               <span className="truncate">Pending Platform Payout</span>
             </div>
@@ -812,6 +882,15 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
                 title="Tender Card (F7)"
               >
                 Card
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentModalOpen(true, 'FAWRAN')}
+                disabled={lines.length === 0}
+                className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-teal-800 hover:border-teal-600 hover:bg-teal-50 hover:text-teal-900 transition disabled:opacity-40 cursor-pointer px-1"
+                title="Fawran Instant Bank Transfer (F9)"
+              >
+                Fawran
               </button>
               <button
                 type="button"

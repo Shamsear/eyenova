@@ -18,11 +18,32 @@ import {
   AlertTriangle,
   Download,
   Sliders,
+  MessageSquare,
+  Store,
+  Plus,
+  Edit3,
+  Power,
+  Trash2,
 } from 'lucide-react';
 import { Morph } from 'cube-motion/react';
 import { KpiCard } from '@/components/ui/kpi-card';
 
-type SettingsTab = 'PROFILE' | 'AI_SMTP' | 'SHOPIFY_AUDIT';
+type SettingsTab = 'PROFILE' | 'AI_SMTP' | 'MESSAGING' | 'STORES' | 'SHOPIFY_AUDIT';
+
+interface StoreBranch {
+  id: string;
+  name: string;
+  code: string;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+  createdAt: string;
+  _count?: {
+    users: number;
+    stocks: number;
+    batches: number;
+  };
+}
 
 interface VariantDiscrepancy {
   variantId: string;
@@ -93,10 +114,49 @@ export default function SettingsPage() {
     rafeeqCommissionPercent: '12',
     defaultDeliveryFeeQar: '10',
     shopifyLocationId: '',
+    msgProviderMode: 'WHATSAPP_WITH_SMS_FALLBACK',
+    waPhoneNumberId: '',
+    waAccessToken: '',
+    waTemplateReceipt: 'eyenova_invoice_receipt',
+    waTemplateOrderStatus: 'eyenova_order_status',
+    waTemplateReorder: 'eyenova_lens_reminder',
+    waTemplateLanguage: 'en',
+    d7ApiToken: '',
+    smsSenderId: 'EyeNova',
+    msgAutoSendBill: 'true',
+    msgAutoSendOrderStatus: 'true',
+    msgAutoSendReorderReminders: 'true',
+    msgReorderTimeQatar: '11:00',
+    msgReorderCooldownDays: '14',
   });
 
+  // Messaging test & logs states
+  const [testMsgPhone, setTestMsgPhone] = useState('');
+  const [testingMsg, setTestingMsg] = useState(false);
+  const [msgTestResult, setMsgTestResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [runningReminders, setRunningReminders] = useState(false);
+  const [msgLogs, setMsgLogs] = useState<
+    { id: string; recipient: string; channel: string; message: string; status: string; referenceId?: string | null; createdAt: string }[]
+  >([]);
+  const [loadingMsgLogs, setLoadingMsgLogs] = useState(false);
+
   // Test states
+  const [isAdminUser, setIsAdminUser] = useState(true);
   const [testingAi, setTestingAi] = useState(false);
+
+  // Store Branches states
+  const [storesList, setStoresList] = useState<StoreBranch[]>([]);
+  const [loadingStores, setLoadingStores] = useState(false);
+  const [savingStore, setSavingStore] = useState(false);
+  const [storeForm, setStoreForm] = useState<{
+    id: string;
+    name: string;
+    code: string;
+    phone: string;
+    address: string;
+    isActive: boolean;
+  }>({ id: '', name: '', code: '', phone: '', address: '', isActive: true });
+  const [storeBanner, setStoreBanner] = useState<{ ok: boolean; text: string } | null>(null);
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [testingEmail, setTestingEmail] = useState(false);
   const [sendingReportNow, setSendingReportNow] = useState(false);
@@ -118,6 +178,7 @@ export default function SettingsPage() {
     try {
       const res = await fetch('/api/settings', { cache: 'no-store' });
       const data = await res.json();
+      setIsAdminUser(data.isAdmin !== false);
       if (data.profile) {
         setCompany({
           nameEn: data.profile.nameEn || '',
@@ -150,6 +211,7 @@ export default function SettingsPage() {
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
+        setIsAdminUser(data.isAdmin !== false);
         if (data.profile) {
           setCompany({
             nameEn: data.profile.nameEn || '',
@@ -271,6 +333,180 @@ export default function SettingsPage() {
     } finally {
       setTestingEmail(false);
       setSendingReportNow(false);
+    }
+  };
+
+  const loadMessagingLogs = async () => {
+    setLoadingMsgLogs(true);
+    try {
+      const res = await fetch('/api/messaging/send?limit=30', { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data.logs)) setMsgLogs(data.logs);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMsgLogs(false);
+    }
+  };
+
+  const loadStores = async () => {
+    setLoadingStores(true);
+    try {
+      const res = await fetch('/api/stores', { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data.stores)) setStoresList(data.stores);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingStores(false);
+    }
+  };
+
+  const handleSaveStore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!storeForm.name.trim() || !storeForm.code.trim()) {
+      setStoreBanner({ ok: false, text: 'Branch Name and Branch Code are required.' });
+      return;
+    }
+    setSavingStore(true);
+    setStoreBanner(null);
+    try {
+      const res = await fetch('/api/stores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(storeForm),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setStoreBanner({ ok: false, text: data.error || 'Failed to save store branch.' });
+      } else {
+        setStoreBanner({ ok: true, text: `Branch '${data.store.name}' (${data.store.code}) saved.` });
+        setStoreForm({ id: '', name: '', code: '', phone: '', address: '', isActive: true });
+        await loadStores();
+      }
+    } catch {
+      setStoreBanner({ ok: false, text: 'Network error saving store branch.' });
+    } finally {
+      setSavingStore(false);
+    }
+  };
+
+  const handleToggleStore = async (branch: StoreBranch) => {
+    setStoreBanner(null);
+    try {
+      const res = await fetch('/api/stores', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: branch.id,
+          name: branch.name,
+          code: branch.code,
+          phone: branch.phone,
+          address: branch.address,
+          isActive: !branch.isActive,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setStoreBanner({ ok: false, text: data.error || 'Failed to update branch status.' });
+      } else {
+        setStoreBanner({
+          ok: true,
+          text: `Branch '${branch.name}' marked ${!branch.isActive ? 'Active' : 'Inactive'}.`,
+        });
+        await loadStores();
+      }
+    } catch {
+      setStoreBanner({ ok: false, text: 'Network error toggling branch.' });
+    }
+  };
+
+  const handleDeleteStore = async (branch: StoreBranch) => {
+    if (!confirm(`Remove or deactivate store branch '${branch.name}' (${branch.code})?`)) return;
+    setStoreBanner(null);
+    try {
+      const res = await fetch(`/api/stores?id=${encodeURIComponent(branch.id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setStoreBanner({ ok: false, text: data.error || 'Failed to delete store branch.' });
+      } else {
+        setStoreBanner({
+          ok: true,
+          text: data.message || `Removed branch '${branch.name}'.`,
+        });
+        if (storeForm.id === branch.id) {
+          setStoreForm({ id: '', name: '', code: '', phone: '', address: '', isActive: true });
+        }
+        await loadStores();
+      }
+    } catch {
+      setStoreBanner({ ok: false, text: 'Network error deleting store branch.' });
+    }
+  };
+
+  const handleTestMessaging = async (mode: 'WHATSAPP_TEMPLATE' | 'SMS') => {
+    if (!testMsgPhone.trim()) {
+      setMsgTestResult({ ok: false, text: 'Enter a Qatar phone number (e.g. +974 6633 7371) first.' });
+      return;
+    }
+    setTestingMsg(true);
+    setMsgTestResult(null);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'TEST_MESSAGING',
+          testPhone: testMsgPhone.trim(),
+          testMode: mode,
+          waPhoneNumberId: systemSettings.waPhoneNumberId,
+          waAccessToken: systemSettings.waAccessToken,
+          d7ApiToken: systemSettings.d7ApiToken,
+          smsSenderId: systemSettings.smsSenderId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setMsgTestResult({ ok: false, text: data.error || 'Messaging test failed' });
+      } else {
+        setMsgTestResult({ ok: true, text: data.message || 'Test message sent!' });
+      }
+      loadMessagingLogs();
+    } catch {
+      setMsgTestResult({ ok: false, text: 'Network error testing messaging provider' });
+    } finally {
+      setTestingMsg(false);
+    }
+  };
+
+  const handleDispatchRemindersNow = async (dryRun = false) => {
+    setRunningReminders(true);
+    setMsgTestResult(null);
+    try {
+      const res = await fetch('/api/reminders/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun, manualTrigger: true }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setMsgTestResult({ ok: false, text: data.error || 'Reminder run failed' });
+      } else if (dryRun) {
+        setMsgTestResult({
+          ok: true,
+          text: `Preview: ${data.dueCount} contact lens customers due for refill (${data.skippedCooldownCount} recently reminded within cooldown).`,
+        });
+      } else {
+        setMsgTestResult({
+          ok: true,
+          text: `Reminders complete: ${data.sentCount} sent, ${data.failedCount} failed, ${data.skippedCooldownCount} skipped (already reminded recently).`,
+        });
+        loadMessagingLogs();
+      }
+    } catch {
+      setMsgTestResult({ ok: false, text: 'Network error dispatching contact lens reminders' });
+    } finally {
+      setRunningReminders(false);
     }
   };
 
@@ -441,6 +677,36 @@ export default function SettingsPage() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setActiveTab('MESSAGING');
+                loadMessagingLogs();
+              }}
+              className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                activeTab === 'MESSAGING'
+                  ? 'bg-[#0B1220] text-white shadow-xs'
+                  : 'bg-[#F8FAFC] text-slate-700 hover:bg-slate-200/70 border border-[#E2E8F0]'
+              }`}
+            >
+              <MessageSquare size={13} />
+              <span>WhatsApp &amp; SMS</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('STORES');
+                loadStores();
+              }}
+              className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                activeTab === 'STORES'
+                  ? 'bg-[#0B1220] text-white shadow-xs'
+                  : 'bg-[#F8FAFC] text-slate-700 hover:bg-slate-200/70 border border-[#E2E8F0]'
+              }`}
+            >
+              <Store size={13} />
+              <span>Store Branches</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('SHOPIFY_AUDIT')}
               className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                 activeTab === 'SHOPIFY_AUDIT'
@@ -458,7 +724,7 @@ export default function SettingsPage() {
             </button>
           </div>
 
-          {activeTab !== 'SHOPIFY_AUDIT' && (
+          {activeTab !== 'SHOPIFY_AUDIT' && activeTab !== 'STORES' && (
             <div className="flex items-center flex-wrap gap-2 shrink-0 justify-start lg:justify-end">
               <button
                 type="button"
@@ -473,7 +739,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => handleSave()}
-                disabled={saving}
+                disabled={saving || !isAdminUser}
                 className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1D4ED8] text-white text-xs font-bold hover:bg-[#1E40AF] transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs min-w-[130px]"
               >
                 {saving ? (
@@ -502,6 +768,15 @@ export default function SettingsPage() {
             </div>
           )}
         </div>
+
+        {!isAdminUser && (
+          <div className="px-3.5 py-2.5 rounded-lg border bg-amber-50 border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+            <AlertTriangle size={14} />
+            <span>
+              Read-only view: Only Admin or Store Admin accounts can save system settings or manage store branches.
+            </span>
+          </div>
+        )}
 
         {statusBanner && (
           <div
@@ -1060,7 +1335,650 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* TAB 3: Shopify Live Inventory Audit & Sync */}
+        {/* TAB 3: WhatsApp Cloud API & D7 SMS Automation */}
+        {activeTab === 'MESSAGING' && (
+          <div className="space-y-4">
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-emerald-900">
+                  Best Qatar Setup: Official Meta WhatsApp Cloud API (~0.044 QAR/msg, 0 QAR/mo) + Optional D7 SMS Fallback (~0.091 QAR/SMS)
+                </p>
+                <p className="text-emerald-800 mt-1">
+                  All settings save to the shared database so both Web POS and Desktop Billing use the exact same automation rules.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleDispatchRemindersNow(true)}
+                  disabled={runningReminders}
+                  className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-900 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Preview Due Reminders
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDispatchRemindersNow(false)}
+                  disabled={runningReminders}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {runningReminders ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                  <span>Send Due Lens Reminders Now</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Meta WhatsApp Cloud API Card */}
+              <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare size={14} className="text-emerald-600" />
+                    <h3 className="font-bold text-xs text-[#0B1220]">
+                      Meta WhatsApp Business Cloud API (Direct)
+                    </h3>
+                  </div>
+                  <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-semibold">
+                    0 QAR/mo Platform Fee
+                  </span>
+                </div>
+                <div className="p-4 space-y-3 text-xs">
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Provider Mode</label>
+                    <select
+                      value={systemSettings.msgProviderMode}
+                      onChange={(e) =>
+                        setSystemSettings({ ...systemSettings, msgProviderMode: e.target.value })
+                      }
+                      className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs text-[#0B1220]"
+                    >
+                      <option value="WHATSAPP_WITH_SMS_FALLBACK">
+                        WhatsApp Cloud API + D7 SMS Fallback (Best in every aspect)
+                      </option>
+                      <option value="WHATSAPP_ONLY">WhatsApp Cloud API Only</option>
+                      <option value="SMS_ONLY">D7 SMS Only</option>
+                      <option value="MANUAL_WA_ME">Manual Click-to-Send (wa.me Free)</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">
+                        Meta Phone Number ID
+                      </label>
+                      <input
+                        type="text"
+                        value={systemSettings.waPhoneNumberId}
+                        onChange={(e) =>
+                          setSystemSettings({ ...systemSettings, waPhoneNumberId: e.target.value })
+                        }
+                        placeholder="e.g. 498123456789012"
+                        className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">
+                        Template Language Code
+                      </label>
+                      <input
+                        type="text"
+                        value={systemSettings.waTemplateLanguage}
+                        onChange={(e) =>
+                          setSystemSettings({ ...systemSettings, waTemplateLanguage: e.target.value })
+                        }
+                        placeholder="en"
+                        className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">
+                      Meta Permanent Access Token (System User)
+                    </label>
+                    <input
+                      type="password"
+                      value={systemSettings.waAccessToken}
+                      onChange={(e) =>
+                        setSystemSettings({ ...systemSettings, waAccessToken: e.target.value })
+                      }
+                      placeholder="EAAG..."
+                      className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Receipt Template</label>
+                      <input
+                        type="text"
+                        value={systemSettings.waTemplateReceipt}
+                        onChange={(e) =>
+                          setSystemSettings({ ...systemSettings, waTemplateReceipt: e.target.value })
+                        }
+                        className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg font-mono text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Status Template</label>
+                      <input
+                        type="text"
+                        value={systemSettings.waTemplateOrderStatus}
+                        onChange={(e) =>
+                          setSystemSettings({
+                            ...systemSettings,
+                            waTemplateOrderStatus: e.target.value,
+                          })
+                        }
+                        className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg font-mono text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Reorder Template</label>
+                      <input
+                        type="text"
+                        value={systemSettings.waTemplateReorder}
+                        onChange={(e) =>
+                          setSystemSettings({ ...systemSettings, waTemplateReorder: e.target.value })
+                        }
+                        className="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg font-mono text-[11px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* D7 SMS Fallback + Automation Toggles */}
+              <div className="space-y-4">
+                <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+                  <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                    <h3 className="font-bold text-xs text-[#0B1220]">
+                      D7 Networks SMS Fallback &amp; Automation Triggers
+                    </h3>
+                    <span className="text-[10px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                      ~0.091 QAR/SMS Fallback
+                    </span>
+                  </div>
+                  <div className="p-4 space-y-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-slate-700 font-semibold mb-1">
+                          D7 API Token (Optional Fallback)
+                        </label>
+                        <input
+                          type="password"
+                          value={systemSettings.d7ApiToken}
+                          onChange={(e) =>
+                            setSystemSettings({ ...systemSettings, d7ApiToken: e.target.value })
+                          }
+                          placeholder="eyJ..."
+                          className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-700 font-semibold mb-1">
+                          Registered Qatar Sender ID
+                        </label>
+                        <input
+                          type="text"
+                          value={systemSettings.smsSenderId}
+                          onChange={(e) =>
+                            setSystemSettings({ ...systemSettings, smsSenderId: e.target.value })
+                          }
+                          placeholder="EyeNova"
+                          className="w-full min-h-[38px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-1 space-y-2 border-t border-slate-100">
+                      <label className="flex items-center gap-2 text-slate-800 font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={systemSettings.msgAutoSendBill === 'true'}
+                          onChange={(e) =>
+                            setSystemSettings({
+                              ...systemSettings,
+                              msgAutoSendBill: e.target.checked ? 'true' : 'false',
+                            })
+                          }
+                          className="accent-[#1D4ED8]"
+                        />
+                        <span>Auto-send Invoice / Bill immediately after POS &amp; Online Checkout</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-slate-800 font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={systemSettings.msgAutoSendOrderStatus === 'true'}
+                          onChange={(e) =>
+                            setSystemSettings({
+                              ...systemSettings,
+                              msgAutoSendOrderStatus: e.target.checked ? 'true' : 'false',
+                            })
+                          }
+                          className="accent-[#1D4ED8]"
+                        />
+                        <span>Auto-send Order Ready / Out for Delivery / Delivered alerts</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-slate-800 font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={systemSettings.msgAutoSendReorderReminders === 'true'}
+                          onChange={(e) =>
+                            setSystemSettings({
+                              ...systemSettings,
+                              msgAutoSendReorderReminders: e.target.checked ? 'true' : 'false',
+                            })
+                          }
+                          className="accent-[#1D4ED8]"
+                        />
+                        <span>Auto-send Daily Contact Lens Refill Reminders (with 14-day duplicate guard)</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label className="block text-slate-700 font-semibold mb-1">
+                          Daily Reminder Time (Qatar)
+                        </label>
+                        <input
+                          type="text"
+                          value={systemSettings.msgReorderTimeQatar}
+                          onChange={(e) =>
+                            setSystemSettings({
+                              ...systemSettings,
+                              msgReorderTimeQatar: e.target.value,
+                            })
+                          }
+                          placeholder="11:00"
+                          className="w-full min-h-[36px] px-3 py-1.5 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-700 font-semibold mb-1">
+                          Min Cooldown Days
+                        </label>
+                        <input
+                          type="number"
+                          value={systemSettings.msgReorderCooldownDays}
+                          onChange={(e) =>
+                            setSystemSettings({
+                              ...systemSettings,
+                              msgReorderCooldownDays: e.target.value,
+                            })
+                          }
+                          placeholder="14"
+                          className="w-full min-h-[36px] px-3 py-1.5 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Test Box */}
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-2.5 text-xs shadow-2xs">
+                  <label className="block text-slate-800 font-bold">
+                    Test Connection (Enter Your Qatar Mobile)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={testMsgPhone}
+                      onChange={(e) => setTestMsgPhone(e.target.value)}
+                      placeholder="+974 6633 7371"
+                      className="flex-1 min-w-[180px] min-h-[36px] px-3 py-1.5 bg-white border border-[#E2E8F0] rounded-lg font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleTestMessaging('WHATSAPP_TEMPLATE')}
+                      disabled={testingMsg}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Test WhatsApp (hello_world)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTestMessaging('SMS')}
+                      disabled={testingMsg}
+                      className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-100 text-[#0B1220] font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      Test D7 SMS
+                    </button>
+                  </div>
+                  {msgTestResult && (
+                    <div
+                      className={`p-2.5 rounded-lg border text-xs ${
+                        msgTestResult.ok
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-rose-50 border-rose-200 text-rose-900'
+                      }`}
+                    >
+                      {msgTestResult.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* NotificationLog History */}
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                <h3 className="font-bold text-xs text-[#0B1220]">
+                  Recent Customer Notifications (NotificationLog)
+                </h3>
+                <button
+                  type="button"
+                  onClick={loadMessagingLogs}
+                  disabled={loadingMsgLogs}
+                  className="px-2.5 py-1 rounded border border-[#E2E8F0] bg-white hover:bg-slate-100 text-[11px] font-semibold cursor-pointer"
+                >
+                  {loadingMsgLogs ? 'Refreshing...' : 'Refresh Logs'}
+                </button>
+              </div>
+              {msgLogs.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No automated notifications logged yet. Once you enter Meta WhatsApp or D7 SMS keys and save, bills, alerts, and reminders appear here.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#F8FAFC] text-[10px] uppercase text-slate-500 border-b border-[#E2E8F0]">
+                      <tr>
+                        <th className="px-3 py-2">Date</th>
+                        <th className="px-3 py-2">Recipient</th>
+                        <th className="px-3 py-2">Channel</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Ref</th>
+                        <th className="px-3 py-2">Message / Error</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {msgLogs.map((l) => (
+                        <tr key={l.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-2 font-mono text-[11px] whitespace-nowrap">
+                            {new Date(l.createdAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' })}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-[11px]">+{l.recipient}</td>
+                          <td className="px-3 py-2 font-mono text-[11px]">{l.channel}</td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                l.status === 'SENT'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {l.status}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
+                            {l.referenceId || '—'}
+                          </td>
+                          <td className="px-3 py-2 text-[11px] text-slate-700 max-w-md truncate">
+                            {l.message}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: Store Branches */}
+        {activeTab === 'STORES' && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <KpiCard
+                label="Total Branches"
+                value={storesList.length}
+                tone="cobalt"
+                icon={<Store size={15} />}
+              />
+              <KpiCard
+                label="Active Branches"
+                value={storesList.filter((s) => s.isActive).length}
+                tone="emerald"
+                icon={<Check size={15} />}
+              />
+              <KpiCard
+                label="Inactive Branches"
+                value={storesList.filter((s) => !s.isActive).length}
+                tone={storesList.some((s) => !s.isActive) ? 'amber' : 'default'}
+                icon={<Power size={15} />}
+              />
+              <KpiCard
+                label="Linked Staff"
+                value={storesList.reduce((acc, s) => acc + (s._count?.users ?? 0), 0)}
+                tone="default"
+                icon={<Building size={15} />}
+              />
+            </div>
+
+            {storeBanner && (
+              <div
+                className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center gap-2 ${
+                  storeBanner.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                {storeBanner.ok ? <Check size={14} /> : <AlertTriangle size={14} />}
+                <span>{storeBanner.text}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-xs text-[#0B1220]">Retail Stores &amp; Warehouses</h3>
+                    <p className="text-[11px] text-slate-500">
+                      Branches synced with EyeNova Desktop POS &amp; Multi-Store Inventory
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadStores}
+                    disabled={loadingStores}
+                    className="px-2.5 py-1 rounded border border-[#E2E8F0] bg-white hover:bg-slate-100 text-[11px] font-semibold cursor-pointer flex items-center gap-1"
+                  >
+                    <RefreshCw size={12} className={loadingStores ? 'animate-spin' : ''} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                {storesList.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    {loadingStores ? 'Loading store branches...' : 'No store branches found.'}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F8FAFC] text-[10px] uppercase text-slate-500 border-b border-[#E2E8F0]">
+                        <tr>
+                          <th className="px-3 py-2">Code</th>
+                          <th className="px-3 py-2">Branch Name</th>
+                          <th className="px-3 py-2">Phone &amp; Address</th>
+                          <th className="px-3 py-2 text-right">Records</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {storesList.map((branch) => (
+                          <tr key={branch.id} className="hover:bg-slate-50">
+                            <td className="px-3 py-2.5 font-mono font-bold text-[#1D4ED8]">{branch.code}</td>
+                            <td className="px-3 py-2.5 font-semibold text-[#0B1220]">{branch.name}</td>
+                            <td className="px-3 py-2.5 text-[11px] text-slate-600">
+                              <div>{branch.phone || '—'}</div>
+                              {branch.address && (
+                                <div className="text-[10px] text-slate-400 max-w-xs truncate">{branch.address}</div>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-[11px] text-slate-600">
+                              {branch._count?.users ?? 0} staff · {branch._count?.batches ?? 0} lots
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                  branch.isActive
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                {branch.isActive ? 'ACTIVE' : 'INACTIVE'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={!isAdminUser}
+                                  onClick={() =>
+                                    setStoreForm({
+                                      id: branch.id,
+                                      name: branch.name,
+                                      code: branch.code,
+                                      phone: branch.phone || '',
+                                      address: branch.address || '',
+                                      isActive: branch.isActive,
+                                    })
+                                  }
+                                  className="p-1.5 rounded border border-[#E2E8F0] hover:bg-slate-100 text-slate-700 cursor-pointer disabled:opacity-40"
+                                  title="Edit branch"
+                                >
+                                  <Edit3 size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!isAdminUser}
+                                  onClick={() => handleToggleStore(branch)}
+                                  className="p-1.5 rounded border border-[#E2E8F0] hover:bg-slate-100 text-slate-700 cursor-pointer disabled:opacity-40"
+                                  title={branch.isActive ? 'Deactivate branch' : 'Activate branch'}
+                                >
+                                  <Power size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!isAdminUser}
+                                  onClick={() => handleDeleteStore(branch)}
+                                  className="p-1.5 rounded border border-rose-200 hover:bg-rose-50 text-rose-700 cursor-pointer disabled:opacity-40"
+                                  title="Delete or deactivate branch"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Add / Edit Store Branch Form */}
+              <form
+                onSubmit={handleSaveStore}
+                className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 shadow-2xs h-fit"
+              >
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+                  <h3 className="font-bold text-xs text-[#0B1220] flex items-center gap-1.5">
+                    <Plus size={13} className="text-[#1D4ED8]" />
+                    <span>{storeForm.id ? 'Edit Store Branch' : 'Add New Store Branch'}</span>
+                  </h3>
+                  {storeForm.id && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStoreForm({ id: '', name: '', code: '', phone: '', address: '', isActive: true })
+                      }
+                      className="text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Branch Code *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={!isAdminUser}
+                    value={storeForm.code}
+                    onChange={(e) => setStoreForm({ ...storeForm, code: e.target.value.toUpperCase() })}
+                    placeholder="e.g. MAIN, LSL-01"
+                    className="w-full min-h-[36px] px-3 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Branch Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={!isAdminUser}
+                    value={storeForm.name}
+                    onChange={(e) => setStoreForm({ ...storeForm, name: e.target.value })}
+                    placeholder="EyeNova Lusail Boulevard"
+                    className="w-full min-h-[36px] px-3 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Phone</label>
+                  <input
+                    type="text"
+                    disabled={!isAdminUser}
+                    value={storeForm.phone}
+                    onChange={(e) => setStoreForm({ ...storeForm, phone: e.target.value })}
+                    placeholder="+974 4412 8890"
+                    className="w-full min-h-[36px] px-3 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs font-mono text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Address</label>
+                  <textarea
+                    rows={3}
+                    disabled={!isAdminUser}
+                    value={storeForm.address}
+                    onChange={(e) => setStoreForm({ ...storeForm, address: e.target.value })}
+                    placeholder="Physical mall / street address"
+                    className="w-full px-3 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-xs text-[#0B1220] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!isAdminUser}
+                    checked={storeForm.isActive}
+                    onChange={(e) => setStoreForm({ ...storeForm, isActive: e.target.checked })}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Active Branch</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={savingStore || !isAdminUser}
+                  className="w-full min-h-[36px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {savingStore ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                  <span>{storeForm.id ? 'Update Store Branch' : 'Create Store Branch'}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: Shopify Live Inventory Audit & Sync */}
         {activeTab === 'SHOPIFY_AUDIT' && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">

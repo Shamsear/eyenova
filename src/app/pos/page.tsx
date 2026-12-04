@@ -92,6 +92,48 @@ export default function PosPage() {
   const lastLine = lines.length > 0 ? lines[lines.length - 1] : null;
   const allowTillActions = canUseShift();
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawPreload = sessionStorage.getItem('eyenova_pos_preload');
+    if (!rawPreload) return;
+    sessionStorage.removeItem('eyenova_pos_preload');
+    try {
+      const payload = JSON.parse(rawPreload);
+      const store = usePosStore.getState();
+      if (payload?.customer) {
+        store.clearCart();
+        store.setCustomer({
+          id: payload.customer.id || null,
+          name: payload.customer.fullName || payload.customer.name || 'Customer',
+          phone: payload.customer.phone || '',
+          email: payload.customer.email || undefined,
+          storeCreditQar: Number(payload.customer.storeCreditQar || 0),
+        });
+      }
+      if (Array.isArray(payload?.items)) {
+        for (const it of payload.items) {
+          if (it?.product) {
+            store.addLine(it.product, {
+              power: it.power !== null && it.power !== undefined ? String(it.power) : undefined,
+              cylinder: it.cylinder !== null && it.cylinder !== undefined ? String(it.cylinder) : undefined,
+              axis: it.axis ?? null,
+              addPower: it.addPower || null,
+              isPlano: Boolean(it.isPlano),
+              quantity: Math.max(1, Number(it.quantity || 1)),
+            });
+          }
+        }
+      }
+      showToast(
+        'Loaded into POS',
+        payload?.items?.length
+          ? `Loaded ${payload.customer?.fullName || 'customer'} & ${payload.items.length} reorder item(s).`
+          : `Selected customer ${payload.customer?.fullName || 'client'} for checkout.`,
+        true
+      );
+    } catch {}
+  }, [showToast]);
+
   // Poll pending online orders for badge & chime alert matching POS OnlineOrderNotifierService
   useEffect(() => {
     if (!isLoggedIn || isStationLocked) return;
@@ -169,6 +211,13 @@ export default function PosPage() {
     onF8: () => {
       if (lines.length > 0) setPaymentModalOpen(true, 'SPLIT');
     },
+    onF9: () => {
+      if (lines.length > 0) setPaymentModalOpen(true, 'FAWRAN');
+    },
+    onF10: () => {
+      if (allowTillActions) setTillActionModalOpen(true, 'ADD_FLOAT');
+    },
+    onF11: () => toggleTestMode(),
     onF12: () => {
       if (lines.length > 0) setPaymentModalOpen(true);
     },

@@ -17,6 +17,18 @@ export interface ProductOptionDto {
   power: string | null;
   cylinder: string | null;
   axis: number | null;
+  batches?: {
+    id: string;
+    storeId: string;
+    batchNumber: string;
+    power: string | null;
+    cylinder: string | null;
+    axis: number | null;
+    quantity: number;
+    costPriceQar: number;
+    isFoc: boolean;
+    expiryDate: string | null;
+  }[];
 }
 
 export interface PoItemDto {
@@ -48,6 +60,8 @@ export interface PoPaymentDto {
   poNumber: string;
   supplierName: string;
   amountQar: number;
+  discountQar?: number;
+  commissionQar?: number;
   paymentChannel: string;
   referenceNumber: string | null;
   notes: string | null;
@@ -72,6 +86,7 @@ export interface PurchaseOrderDto {
   taxQar: number;
   totalAmountQar: number;
   paidAmountQar: number;
+  discountQar?: number;
   cashPaidQar: number;
   bankPaidQar: number;
   creditPaidQar: number;
@@ -145,9 +160,16 @@ export interface SupplierDto {
 export interface SupplierReturnItemDto {
   id: string;
   returnId: string;
+  poItemId?: string | null;
   productId: string;
   productTitle: string;
   sku: string | null;
+  batchId?: string | null;
+  batchNumber?: string | null;
+  power?: string | null;
+  cylinder?: string | null;
+  axis?: number | null;
+  isFoc?: boolean;
   quantity: number;
   unitCostQar: number;
   reason: string | null;
@@ -158,11 +180,14 @@ export interface SupplierReturnDto {
   returnNumber: string;
   supplierId: string;
   supplierName: string;
+  storeId?: string | null;
+  purchaseOrderId?: string | null;
   poNumber: string | null;
   returnDate: string;
   totalAmountQar: number;
+  apReducedQar?: number;
   reason: string;
-  refundDestination: 'SUPPLIER_CREDIT' | 'CASH_SAFE' | 'BANK' | string;
+  refundDestination: 'SUPPLIER_CREDIT' | 'AP_REDUCTION' | 'CASH_SAFE' | 'BANK' | string;
   operatorName: string;
   notes: string | null;
   items: SupplierReturnItemDto[];
@@ -198,6 +223,26 @@ export interface OpenShiftDto {
   drawerCashQar: number;
 }
 
+export interface DamagedWriteOffDto {
+  id: string;
+  productId: string;
+  productTitle: string;
+  sku: string | null;
+  brandName: string | null;
+  batchId: string | null;
+  batchNumber: string | null;
+  power: string | null;
+  cylinder: string | null;
+  axis: number | null;
+  quantity: number;
+  availableQty: number;
+  unitCostQar: number;
+  isFoc: boolean;
+  reason: string;
+  notes: string | null;
+  date: string;
+}
+
 export interface PurchasesTreasuryDto {
   safeCashQar: number;
   bankBalanceQar: number;
@@ -209,7 +254,9 @@ export interface PurchasesDashboardData {
   shipments: ShipmentDto[];
   orders: PurchaseOrderDto[];
   suppliers: SupplierDto[];
+  payments?: PoPaymentDto[];
   supplierReturns: SupplierReturnDto[];
+  damagedWriteOffs?: DamagedWriteOffDto[];
   supplyContacts: SupplyContactDto[];
   lowStock: LowStockItemDto[];
   products: ProductOptionDto[];
@@ -365,5 +412,31 @@ export function getCreditTermBadgeClass(term: string | null | undefined): string
       return 'bg-cyan-50 text-cyan-700 border-cyan-200';
     default:
       return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+}
+
+export function getReceivingStatusBadgeClass(status: PurchaseOrderDto['receivingStatus'] | string | null | undefined): string {
+  switch (status) {
+    case 'FULLY_RECEIVED':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'PARTIALLY_RECEIVED':
+      return 'bg-amber-50 text-amber-700 border-amber-200';
+    case 'ORDERED':
+      return 'bg-blue-50 text-blue-700 border-blue-200';
+    case 'DRAFT':
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    default:
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+  }
+}
+
+export function getPaymentStatusBadgeClass(status: PurchaseOrderDto['paymentStatus'] | string | null | undefined): string {
+  switch (status) {
+    case 'PAID':
+      return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    case 'PARTIALLY_PAID':
+      return 'bg-amber-100 text-amber-800 border-amber-200';
+    default:
+      return 'bg-rose-100 text-rose-700 border-rose-200';
   }
 }

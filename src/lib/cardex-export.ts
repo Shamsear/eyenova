@@ -54,6 +54,9 @@ export interface BrandCardexSummary {
   totalReturnedUnits: number;
   totalAdjustedUnits: number;
   totalWrittenOffUnits: number;
+  calculatedBalance?: number;
+  discrepancyDelta?: number;
+  isBalanced?: boolean;
 }
 
 export interface BrandProductRow {
@@ -351,7 +354,7 @@ export function exportCardexToPdf(
       styles: { lineColor: [226, 232, 240], lineWidth: 0.2 },
     });
 
-    const lastTable = (doc as any).lastAutoTable;
+    const lastTable = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable;
     y = (lastTable ? lastTable.finalY : y + 25) + 6;
   }
 
@@ -486,6 +489,34 @@ export function exportBrandCardexToExcel(
   entries: CardexEntry[]
 ) {
   const wb = XLSX.utils.book_new();
+  const calcBal =
+    brandSummary.calculatedBalance ??
+    brandSummary.totalReceivedUnits -
+      brandSummary.totalSoldUnits +
+      brandSummary.totalReturnedUnits +
+      brandSummary.totalAdjustedUnits -
+      brandSummary.totalWrittenOffUnits;
+  const delta = brandSummary.discrepancyDelta ?? brandSummary.physicalShelfStock - calcBal;
+
+  const summaryRows = [
+    ['EYENOVA OPTICAL - BRAND STOCK TRACEABILITY & AUDIT CARDEX'],
+    ['Generated At (Qatar Time):', formatQatarDateTime(new Date())],
+    ['Brand:', brandSummary.brandName],
+    ['Total Active Products:', brandSummary.totalProductsCount],
+    ['Physical Shelf Stock (pcs):', brandSummary.physicalShelfStock],
+    ['Total Shelf Value (QAR):', brandSummary.totalShelfValueQar.toFixed(2)],
+    [],
+    ['(+) Inbound Units:', brandSummary.totalReceivedUnits],
+    ['(-) Sold Units:', brandSummary.totalSoldUnits],
+    ['(+) Restocked Returns:', brandSummary.totalReturnedUnits],
+    ['(±) Audit Adjustments / RTV:', brandSummary.totalAdjustedUnits],
+    ['(-) Write-Offs:', brandSummary.totalWrittenOffUnits],
+    ['(=) Calculated Balance:', calcBal],
+    ['Discrepancy (Shelf - Book):', delta],
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Brand Summary');
+
   const wsProducts = XLSX.utils.json_to_sheet(
     brandProducts.map((p) => ({
       SKU: p.sku,
@@ -570,7 +601,7 @@ export function exportBrandCardexToPdf(
     startY: y,
     margin: { left: margin, right: margin },
     head: [['Date/Time', 'Product', 'Type', 'Ref #', 'Party', 'Power', 'Delta', 'Bal']],
-    body: entries.slice(0, 250).map((e) => [
+    body: entries.map((e) => [
       formatQatarDateTime(e.timestamp),
       e.productTitle || e.productSku || '—',
       e.typeBadgeText,

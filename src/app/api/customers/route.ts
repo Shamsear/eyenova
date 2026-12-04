@@ -33,6 +33,21 @@ function mapRxRow(r: {
   notes: string | null;
   createdAt: Date;
 }) {
+  const rawNotes = String(r.notes || '');
+  const bcMatch = rawNotes.match(/\[BC:\s*([^\|\]]+?)(?:\s*\|\s*DIA:\s*([^\]]+))?\]/i);
+  const diaOnly = !bcMatch ? rawNotes.match(/\[DIA:\s*([^\]]+)\]/i) : null;
+  const parsePair = (txt?: string) => {
+    if (!txt) return { od: null, os: null };
+    const parts = txt.split('/').map((x) => {
+      const n = parseFloat(x.trim());
+      return Number.isFinite(n) ? n : null;
+    });
+    return { od: parts[0] ?? null, os: parts[1] ?? parts[0] ?? null };
+  };
+  const bc = parsePair(bcMatch?.[1]);
+  const dia = parsePair(bcMatch?.[2] ?? diaOnly?.[1]);
+  const cleanNotes = rawNotes.replace(/\s*\[(?:BC|DIA):[^\]]+\]\s*/gi, ' ').trim() || null;
+
   return {
     id: r.id,
     customerId: r.customerId,
@@ -40,12 +55,16 @@ function mapRxRow(r: {
     odCyl: r.odCyl !== null && r.odCyl !== undefined ? Number(r.odCyl) : null,
     odAxis: r.odAxis ?? null,
     odAdd: r.odAdd !== null && r.odAdd !== undefined ? Number(r.odAdd) : null,
+    odBaseCurve: bc.od,
+    odDiameter: dia.od,
     osSphere: r.osSphere !== null && r.osSphere !== undefined ? Number(r.osSphere) : null,
     osCyl: r.osCyl !== null && r.osCyl !== undefined ? Number(r.osCyl) : null,
     osAxis: r.osAxis ?? null,
     osAdd: r.osAdd !== null && r.osAdd !== undefined ? Number(r.osAdd) : null,
+    osBaseCurve: bc.os,
+    osDiameter: dia.os,
     pd: r.pd !== null && r.pd !== undefined ? Number(r.pd) : null,
-    notes: r.notes || null,
+    notes: cleanNotes,
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -235,22 +254,32 @@ export async function GET(req: NextRequest) {
       }
 
       const normDigits = normalizePhoneDigits(customer.phone);
-      const [rxRows, recentOrder, countsRows] = await Promise.all([
+      const [rxRows, recentOrdersRaw, countsRows] = await Promise.all([
         prisma.customerRx.findMany({
           where: { customerId: detailId },
           orderBy: { createdAt: 'desc' },
           take: 20,
         }),
-        prisma.order.findFirst({
+        prisma.order.findMany({
           where: {
-            OR: [{ userId: detailId }, ...(customer.phone ? [{ customerPhone: customer.phone }] : [])],
+            OR: [
+              { userId: detailId },
+              ...(customer.phone ? [{ customerPhone: customer.phone }] : []),
+              ...(normDigits.length >= 6 ? [{ customerPhone: { endsWith: normDigits } }] : []),
+            ],
             orderStatus: { notIn: ['CANCELLED', 'VOIDED'] },
           },
           orderBy: { createdAt: 'desc' },
+          take: 20,
           include: {
+            invoice: { select: { id: true, invoiceNumber: true, status: true } },
             items: {
               include: {
-                product: true,
+                product: {
+                  include: {
+                    batches: { where: { status: 'ACTIVE', quantity: { gt: 0 } } },
+                  },
+                },
               },
             },
           },
@@ -272,21 +301,49 @@ export async function GET(req: NextRequest) {
         rxCount: Number(cRow?.rxCnt ?? 0),
       };
 
-      const lastOrderItems = (recentOrder?.items || []).map((it) => ({
+      const mapOrderItem = (it: (typeof recentOrdersRaw)[number]['items'][number]) => ({
+        id: it.id,
         productId: it.productId,
+        productTitle: it.product?.titleEn || 'Item',
         power: it.power !== null && it.power !== undefined ? Number(it.power) : null,
         cylinder: it.cylinder !== null && it.cylinder !== undefined ? Number(it.cylinder) : null,
         axis: it.axis ?? null,
+        addPower: it.addPower || null,
         isPlano: Boolean(it.isPlano),
         quantity: it.quantity,
+        unitPriceQar: Number(it.unitPriceQar || 0),
+        totalPriceQar: Number(it.totalPriceQar || 0),
         product: it.product
           ? {
               ...it.product,
+              shopifyProductId: it.product.shopifyProductId ? it.product.shopifyProductId.toString() : null,
               basePriceQar: Number(it.product.basePriceQar || 0),
-              salePriceQar: Number(it.product.salePriceQar || 0),
+              salePriceQar: it.product.salePriceQar !== null ? Number(it.product.salePriceQar) : null,
               costPriceQar: Number(it.product.costPriceQar || 0),
+              batches: (it.product.batches || []).map((b) => ({
+                ...b,
+                costPriceQar: Number(b.costPriceQar || 0),
+              })),
             }
           : null,
+      });
+
+      const recentOrder = recentOrdersRaw[0];
+      const lastOrderItems = (recentOrder?.items || []).map(mapOrderItem);
+      const recentOrders = recentOrdersRaw.map((o) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        orderStatus: o.orderStatus,
+        paymentStatus: o.paymentStatus,
+        paymentMethod: o.paymentMethod,
+        orderSource: o.orderSource,
+        subtotalQar: Number(o.subtotalQar || 0),
+        discountQar: Number(o.discountQar || 0),
+        deliveryFeeQar: Number(o.deliveryFeeQar || 0),
+        totalQar: Number(o.totalQar || 0),
+        createdAt: o.createdAt.toISOString(),
+        invoiceNumber: o.invoice?.[0]?.invoiceNumber || null,
+        items: o.items.map(mapOrderItem),
       }));
 
       return NextResponse.json({
@@ -297,6 +354,7 @@ export async function GET(req: NextRequest) {
         },
         rxHistory: rxRows.map(mapRxRow),
         lastOrderItems,
+        recentOrders,
         historyStats,
       });
     }

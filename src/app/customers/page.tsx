@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Shell } from '@/components/layout/shell';
 import { CustomerItem, CustomerRxItem } from '@/lib/types';
 import { useSessionStore } from '@/stores/session-store';
@@ -28,11 +29,42 @@ import {
   Clock,
   MessageCircle,
   Plus,
+  ShoppingCart,
+  RotateCcw,
 } from 'lucide-react';
 import { SearchableSelect, type SelectOption } from '@/components/shared/searchable-select';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { SlideOverDrawer } from '@/components/ui/slide-over-drawer';
+
+interface CustomerOrderSummary {
+  id: string;
+  orderNumber: string;
+  orderStatus: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  orderSource: string;
+  subtotalQar: number;
+  discountQar: number;
+  deliveryFeeQar: number;
+  totalQar: number;
+  createdAt: string;
+  invoiceNumber?: string | null;
+  items: {
+    id: string;
+    productId: string;
+    productTitle: string;
+    power: number | null;
+    cylinder: number | null;
+    axis: number | null;
+    addPower?: string | null;
+    isPlano: boolean;
+    quantity: number;
+    unitPriceQar: number;
+    totalPriceQar: number;
+    product?: unknown;
+  }[];
+}
 
 interface ReorderReminderItem {
   customerId: string;
@@ -66,6 +98,7 @@ function fmtRxNum(v: number | null | undefined): string {
 }
 
 export default function CustomersPage() {
+  const router = useRouter();
   const { user, isAdmin } = useSessionStore();
   const userIsAdmin = isAdmin();
 
@@ -79,6 +112,8 @@ export default function CustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerItem | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [rxHistory, setRxHistory] = useState<CustomerRxItem[]>([]);
+  const [recentOrders, setRecentOrders] = useState<CustomerOrderSummary[]>([]);
+  const [inspectingOrder, setInspectingOrder] = useState<CustomerOrderSummary | null>(null);
   const [historyStats, setHistoryStats] = useState({ orderCount: 0, invoiceCount: 0, rxCount: 0 });
   const [companyInfo, setCompanyInfo] = useState<{
     nameEn?: string;
@@ -118,10 +153,14 @@ export default function CustomersPage() {
     odCyl: '',
     odAxis: '',
     odAdd: '',
+    odBaseCurve: '',
+    odDiameter: '',
     osSphere: '',
     osCyl: '',
     osAxis: '',
     osAdd: '',
+    osBaseCurve: '',
+    osDiameter: '',
     pd: '',
     notes: '',
   });
@@ -181,6 +220,7 @@ export default function CustomersPage() {
         const d = await res.json();
         if (d.customer) setSelectedCustomer(d.customer);
         setRxHistory(d.rxHistory || []);
+        setRecentOrders(d.recentOrders || []);
         if (d.historyStats) setHistoryStats(d.historyStats);
       }
     } catch (err) {
@@ -341,10 +381,14 @@ export default function CustomersPage() {
         odCyl: '',
         odAxis: '',
         odAdd: '',
+        odBaseCurve: '',
+        odDiameter: '',
         osSphere: '',
         osCyl: '',
         osAxis: '',
         osAdd: '',
+        osBaseCurve: '',
+        osDiameter: '',
         pd: '',
         notes: '',
       });
@@ -354,6 +398,13 @@ export default function CustomersPage() {
     } finally {
       setSavingRx(false);
     }
+  };
+
+  const handleStartSaleInPos = (c: CustomerItem, items?: CustomerOrderSummary['items']) => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('eyenova_pos_preload', JSON.stringify({ customer: c, items: items || [] }));
+    }
+    router.push('/pos');
   };
 
   const totalCredit = customers.reduce((sum, c) => sum + (c.storeCreditQar || 0), 0);
@@ -530,6 +581,18 @@ export default function CustomersPage() {
             className="px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <MessageCircle size={11} /> Remind
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              const found = customers.find((c) => c.id === r.customerId);
+              if (found) handleStartSaleInPos(found);
+            }}
+            title="Start POS Reorder for Customer"
+            className="px-2 py-1 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw size={11} /> POS
           </button>
           <button
             type="button"
@@ -719,6 +782,13 @@ export default function CustomersPage() {
           selectedCustomer && (
             <div className="flex items-center justify-between gap-2 w-full">
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleStartSaleInPos(selectedCustomer)}
+                  className="min-h-[40px] px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShoppingCart size={12} /> POS Sale
+                </button>
                 <button
                   type="button"
                   onClick={() => openEditModal(selectedCustomer)}
@@ -920,7 +990,7 @@ export default function CustomersPage() {
                   <div className="text-[10px] font-mono uppercase text-slate-500 font-semibold">
                     OD (Right Eye)
                   </div>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-6 gap-1.5">
                     <input
                       type="number"
                       step="0.25"
@@ -954,12 +1024,28 @@ export default function CustomersPage() {
                       onChange={(e) => setRxForm({ ...rxForm, odAdd: e.target.value })}
                       className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder="B.C. (8.6)"
+                      value={rxForm.odBaseCurve}
+                      onChange={(e) => setRxForm({ ...rxForm, odBaseCurve: e.target.value })}
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder="DIA (14.2)"
+                      value={rxForm.odDiameter}
+                      onChange={(e) => setRxForm({ ...rxForm, odDiameter: e.target.value })}
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
+                    />
                   </div>
 
                   <div className="text-[10px] font-mono uppercase text-slate-500 font-semibold">
                     OS (Left Eye)
                   </div>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-6 gap-1.5">
                     <input
                       type="number"
                       step="0.25"
@@ -991,6 +1077,22 @@ export default function CustomersPage() {
                       placeholder="ADD (+1.50)"
                       value={rxForm.osAdd}
                       onChange={(e) => setRxForm({ ...rxForm, osAdd: e.target.value })}
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder="B.C. (8.6)"
+                      value={rxForm.osBaseCurve}
+                      onChange={(e) => setRxForm({ ...rxForm, osBaseCurve: e.target.value })}
+                      className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder="DIA (14.2)"
+                      value={rxForm.osDiameter}
+                      onChange={(e) => setRxForm({ ...rxForm, osDiameter: e.target.value })}
                       className="px-2 py-1.5 rounded border border-[#E2E8F0] bg-white font-mono text-[11px] focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
@@ -1047,24 +1149,30 @@ export default function CustomersPage() {
                         </span>
                         <span>{formatQatarDateTime(rx.createdAt)}</span>
                       </div>
-                      <div className="grid grid-cols-5 gap-1 font-mono text-[10px] text-center bg-white border border-[#E2E8F0] rounded p-1.5">
+                      <div className="grid grid-cols-7 gap-1 font-mono text-[10px] text-center bg-white border border-[#E2E8F0] rounded p-1.5">
                         <span className="text-left font-semibold text-slate-700">EYE</span>
                         <span className="text-slate-500">SPH</span>
                         <span className="text-slate-500">CYL</span>
                         <span className="text-slate-500">AXIS</span>
                         <span className="text-slate-500">ADD</span>
+                        <span className="text-slate-500">B.C.</span>
+                        <span className="text-slate-500">DIA</span>
 
                         <span className="text-left font-bold text-[#0B1220]">OD</span>
                         <span>{fmtRxNum(rx.odSphere)}</span>
                         <span>{fmtRxNum(rx.odCyl)}</span>
                         <span>{rx.odAxis !== null ? `${rx.odAxis}°` : '—'}</span>
                         <span>{fmtRxNum(rx.odAdd)}</span>
+                        <span>{rx.odBaseCurve != null ? rx.odBaseCurve.toFixed(1) : '—'}</span>
+                        <span>{rx.odDiameter != null ? rx.odDiameter.toFixed(1) : '—'}</span>
 
                         <span className="text-left font-bold text-[#0B1220]">OS</span>
                         <span>{fmtRxNum(rx.osSphere)}</span>
                         <span>{fmtRxNum(rx.osCyl)}</span>
                         <span>{rx.osAxis !== null ? `${rx.osAxis}°` : '—'}</span>
                         <span>{fmtRxNum(rx.osAdd)}</span>
+                        <span>{(rx.osBaseCurve ?? rx.odBaseCurve) != null ? (rx.osBaseCurve ?? rx.odBaseCurve)!.toFixed(1) : '—'}</span>
+                        <span>{(rx.osDiameter ?? rx.odDiameter) != null ? (rx.osDiameter ?? rx.odDiameter)!.toFixed(1) : '—'}</span>
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-slate-600 pt-0.5">
                         <span>PD: {rx.pd !== null ? `${rx.pd} mm` : '—'}</span>
@@ -1075,9 +1183,121 @@ export default function CustomersPage() {
                 </div>
               )}
             </div>
+
+            {/* Order & Billing History + 1-Click Reorder */}
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-[#0B1220]">
+                  <ShoppingCart size={14} className="text-[#1D4ED8]" />
+                  <span>Order &amp; Billing History</span>
+                </div>
+                <span className="text-[10px] font-mono text-slate-500">{recentOrders.length} recent</span>
+              </div>
+
+              {detailLoading ? (
+                <div className="py-3 text-center text-slate-400 font-mono text-[11px]">Loading order history...</div>
+              ) : recentOrders.length === 0 ? (
+                <div className="py-3 text-center text-slate-400 text-[11px]">No orders recorded yet.</div>
+              ) : (
+                <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-0.5">
+                  {recentOrders.map((ord) => (
+                    <div
+                      key={ord.id}
+                      className="p-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#0B1220]">
+                          <span>{ord.invoiceNumber || ord.orderNumber}</span>
+                          <span className="px-1.5 py-0.2 rounded bg-white border border-[#E2E8F0] text-[9px] text-slate-600 font-normal">
+                            {ord.paymentMethod}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {formatQatarDateTime(ord.createdAt)} · {ord.items.length} item(s) · {formatQar(ord.totalQar)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setInspectingOrder(ord)}
+                          title="Inspect items in order"
+                          className="p-1.5 rounded border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] cursor-pointer"
+                        >
+                          <Eye size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartSaleInPos(selectedCustomer, ord.items)}
+                          title="1-Click Reorder into POS cart"
+                          className="px-2 py-1 rounded border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] text-[10px] font-semibold inline-flex items-center gap-1 hover:bg-[#DBEAFE] cursor-pointer"
+                        >
+                          <RotateCcw size={10} /> Reorder
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </SlideOverDrawer>
+
+      {/* Order Inspector Modal */}
+      <ResponsiveDialog
+        open={Boolean(inspectingOrder)}
+        onClose={() => setInspectingOrder(null)}
+        maxWidthClass="sm:max-w-lg"
+        icon={<Eye size={16} className="text-[#1D4ED8]" />}
+        title={inspectingOrder ? `${inspectingOrder.invoiceNumber || inspectingOrder.orderNumber}` : 'Order Inspector'}
+        subtitle={inspectingOrder ? `${formatQatarDateTime(inspectingOrder.createdAt)} · ${inspectingOrder.orderSource}` : ''}
+      >
+        {inspectingOrder && (
+          <div className="space-y-3 text-xs">
+            <div className="divide-y divide-slate-100 border border-[#E2E8F0] rounded-lg overflow-hidden">
+              {inspectingOrder.items.map((it) => (
+                <div key={it.id} className="p-2.5 flex items-center justify-between gap-2 bg-white">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#0B1220] truncate">{it.productTitle}</div>
+                    <div className="text-[10px] font-mono text-slate-500">
+                      {it.isPlano ? 'Plano (0.00)' : `PWR ${it.power ?? '—'}${it.cylinder ? ` / CYL ${it.cylinder}` : ''}${it.axis ? ` / AX ${it.axis}°` : ''}`} · Qty {it.quantity}
+                    </div>
+                  </div>
+                  <div className="font-mono font-bold text-[#0B1220] shrink-0">{formatQar(it.totalPriceQar)}</div>
+                </div>
+              ))}
+            </div>
+            <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 font-mono text-[11px]">
+              <div className="flex justify-between"><span>Subtotal</span><span>{formatQar(inspectingOrder.subtotalQar)}</span></div>
+              {inspectingOrder.discountQar > 0 && <div className="flex justify-between text-rose-700"><span>Discount</span><span>-{formatQar(inspectingOrder.discountQar)}</span></div>}
+              {inspectingOrder.deliveryFeeQar > 0 && <div className="flex justify-between"><span>Delivery</span><span>{formatQar(inspectingOrder.deliveryFeeQar)}</span></div>}
+              <div className="flex justify-between font-bold text-sm pt-1 border-t border-[#E2E8F0]"><span>Total ({inspectingOrder.paymentMethod})</span><span>{formatQar(inspectingOrder.totalQar)}</span></div>
+            </div>
+            <div className="flex justify-end gap-2">
+              {selectedCustomer && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ord = inspectingOrder;
+                    setInspectingOrder(null);
+                    handleStartSaleInPos(selectedCustomer, ord.items);
+                  }}
+                  className="min-h-[38px] px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw size={12} /> Reorder in POS
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setInspectingOrder(null)}
+                className="min-h-[38px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 font-medium hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </ResponsiveDialog>
 
       {/* Add / Edit Customer Modal */}
       <ResponsiveDialog

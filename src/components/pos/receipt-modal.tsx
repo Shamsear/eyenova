@@ -48,8 +48,18 @@ export function ReceiptModal() {
               onClick={() => downloadReceiptPdf(completedReceipt)}
               className="min-h-[40px] px-2.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1 transition cursor-pointer shadow-2xs"
             >
-              <Download size={13} /> 80mm
+              <Download size={13} /> {Number(completedReceipt.deliveryFee || 0) > 0 ? '80mm (2x)' : '80mm'}
             </button>
+            {Number(completedReceipt.deliveryFee || 0) === 0 && (
+              <button
+                type="button"
+                onClick={() => downloadReceiptPdf(completedReceipt, undefined, { forceTwoCopies: true })}
+                title="Download 2-copy Delivery / Customer + Driver 80mm slip"
+                className="min-h-[40px] px-2.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] rounded-xl text-xs font-semibold text-slate-600 flex items-center gap-1 transition cursor-pointer shadow-2xs"
+              >
+                <Download size={13} /> 2x Slip
+              </button>
+            )}
             <button
               type="button"
               onClick={() => downloadA4InvoicePdf(completedReceipt)}

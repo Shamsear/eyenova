@@ -12,6 +12,7 @@ interface PendingOnlineOrder {
   orderNumber: string;
   orderSource: string;
   orderStatus: string;
+  paymentStatus?: string;
   customerName: string;
   customerPhone: string;
   totalQar: number;
@@ -20,9 +21,10 @@ interface PendingOnlineOrder {
 }
 
 export function PosOnlineOrdersModal() {
-  const { isOnlineOrdersModalOpen, setOnlineOrdersModalOpen } = usePosStore();
+  const { isOnlineOrdersModalOpen, setOnlineOrdersModalOpen, showToast } = usePosStore();
   const [orders, setOrders] = useState<PendingOnlineOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -33,7 +35,7 @@ export function PosOnlineOrdersModal() {
         setOrders(
           data.orders.filter(
             (o: PendingOnlineOrder) =>
-              !['DELIVERED', 'COMPLETED', 'CANCELLED', 'REFUNDED'].includes(
+              !['DELIVERED', 'COMPLETED', 'CANCELLED', 'REFUNDED', 'RTO'].includes(
                 (o.orderStatus || '').toUpperCase()
               )
           )
@@ -48,10 +50,56 @@ export function PosOnlineOrdersModal() {
 
   useEffect(() => {
     if (!isOnlineOrdersModalOpen) return;
-    loadOrders();
-  }, [isOnlineOrdersModalOpen, loadOrders]);
+    let active = true;
+    fetch('/api/online-orders?limit=30', { cache: 'no-store' })
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (active && ok && Array.isArray(data.orders)) {
+          setOrders(
+            data.orders.filter(
+              (o: PendingOnlineOrder) =>
+                !['DELIVERED', 'COMPLETED', 'CANCELLED', 'REFUNDED', 'RTO'].includes(
+                  (o.orderStatus || '').toUpperCase()
+                )
+            )
+          );
+        }
+      })
+      .catch(() => {
+        // ignore transient error
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOnlineOrdersModalOpen]);
 
   if (!isOnlineOrdersModalOpen) return null;
+
+  const handleQuickAction = async (order: PendingOnlineOrder, action: 'DISPATCH' | 'DELIVER') => {
+    setBusyOrderId(order.id);
+    try {
+      const res = await fetch('/api/online-orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id, action }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Action failed');
+      showToast(
+        action === 'DISPATCH' ? 'Order Dispatched' : 'Order Delivered',
+        `${order.orderNumber} updated cleanly`,
+        true
+      );
+      await loadOrders();
+    } catch (err: unknown) {
+      showToast('Update Failed', err instanceof Error ? err.message : 'Failed to update order', false);
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
 
   return (
     <ResponsiveDialog
@@ -128,8 +176,38 @@ export function PosOnlineOrdersModal() {
                   {formatQatarDateTime(o.createdAt)} · Status: {o.orderStatus}
                 </div>
               </div>
-              <div className="text-right font-mono shrink-0">
+              <div className="text-right font-mono shrink-0 flex flex-col items-end gap-1.5">
                 <div className="font-bold text-[#0B1220] tabular-nums">{formatQar(o.totalQar)}</div>
+                <div className="flex items-center gap-1 font-sans">
+                  {['PENDING', 'CONFIRMED', 'PROCESSING'].includes((o.orderStatus || '').toUpperCase()) && (
+                    <button
+                      type="button"
+                      disabled={busyOrderId === o.id || Boolean(o.hasInventoryDeficit)}
+                      onClick={() => handleQuickAction(o, 'DISPATCH')}
+                      className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-semibold hover:bg-sky-100 disabled:opacity-40 cursor-pointer"
+                    >
+                      Dispatch
+                    </button>
+                  )}
+                  {['DISPATCHED', 'OUT_FOR_DELIVERY'].includes((o.orderStatus || '').toUpperCase()) &&
+                    (o.paymentStatus || '').toUpperCase() === 'PAID' && (
+                      <button
+                        type="button"
+                        disabled={busyOrderId === o.id}
+                        onClick={() => handleQuickAction(o, 'DELIVER')}
+                        className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold hover:bg-emerald-100 disabled:opacity-40 cursor-pointer"
+                      >
+                        Deliver
+                      </button>
+                    )}
+                  <Link
+                    href="/online-orders"
+                    onClick={() => setOnlineOrdersModalOpen(false)}
+                    className="px-2 py-0.5 rounded border border-[#E2E8F0] bg-white text-[10px] font-semibold text-[#1D4ED8] hover:underline"
+                  >
+                    Manage →
+                  </Link>
+                </div>
               </div>
             </div>
           ))}

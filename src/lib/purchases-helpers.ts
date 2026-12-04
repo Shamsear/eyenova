@@ -754,6 +754,8 @@ export interface PoPaymentPayload {
   supplierName: string;
   targetPaymentStatus: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
   paymentAmountQar: number;
+  discountQar?: number;
+  commissionQar?: number;
   paymentChannel: string;
   drawerPartQar?: number;
   safePartQar?: number;
@@ -783,8 +785,11 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
   }
   const curTotal = Number(poRows[0].totalAmountQar || 0);
   const curPaid = Number(poRows[0].paidAmountQar || 0);
+  const remainingBeforeDiscount = Math.max(0, Number((curTotal - curPaid).toFixed(2)));
 
   let targetStatus = req.targetPaymentStatus;
+  let discountAmt = Math.max(0, Number((Number(req.discountQar || 0)).toFixed(2)));
+  let commissionAmt = Math.max(0, Number((Number(req.commissionQar || 0)).toFixed(2)));
   let payAmt = Number(req.paymentAmountQar || 0);
   const pChan = (req.paymentChannel || 'BANK').trim().toUpperCase();
   const deductFromTreasury = req.deductFromTreasury ?? pChan !== 'EXTERNAL';
@@ -796,16 +801,33 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
       );
     }
     payAmt = 0;
+    discountAmt = 0;
+    commissionAmt = 0;
   } else {
     if (payAmt < 0) throw new BusinessValidationError('Payment amount cannot be negative.');
+    if (discountAmt > remainingBeforeDiscount + 0.01) {
+      throw new BusinessValidationError(
+        `Discount (${discountAmt.toFixed(2)} QAR) cannot exceed remaining balance due (${remainingBeforeDiscount.toFixed(2)} QAR).`
+      );
+    }
+    if (commissionAmt > 0 && (pChan === 'EXTERNAL' || pChan === 'SUPPLIER_CREDIT' || payAmt <= 0)) {
+      throw new BusinessValidationError(
+        'Commission requires a live cash/bank settlement payment amount and cannot be applied to External or Vendor Credit.'
+      );
+    }
   }
+
+  const effectivePoTotal = Math.max(0, Number((curTotal - discountAmt).toFixed(2)));
 
   let drawerDed = 0;
   let safeDed = 0;
   let bankDed = 0;
   let creditDed = 0;
+  let drawerComm = 0;
+  let safeComm = 0;
+  let bankComm = 0;
 
-  if (payAmt > 0 && pChan !== 'EXTERNAL') {
+  if ((payAmt > 0 || commissionAmt > 0) && pChan !== 'EXTERNAL') {
     if (pChan === 'SUPPLIER_CREDIT') {
       creditDed = payAmt;
     } else if (pChan === 'SPLIT') {
@@ -825,15 +847,31 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
           `Split amounts (Till ${drawerDed.toFixed(2)} + Safe ${safeDed.toFixed(2)} + Bank ${bankDed.toFixed(2)} + Credit ${creditDed.toFixed(2)} = ${splitSum.toFixed(2)} QAR) must match payment amount ${payAmt.toFixed(2)} QAR.`
         );
       }
+      if (commissionAmt > 0) {
+        if (bankDed > 0) bankComm = commissionAmt;
+        else if (safeDed > 0) safeComm = commissionAmt;
+        else if (drawerDed > 0) drawerComm = commissionAmt;
+        else {
+          throw new BusinessValidationError(
+            'Split commission requires at least one Bank, Safe, or Cash Drawer funding portion.'
+          );
+        }
+      }
     } else if (pChan === 'BANK') {
       bankDed = payAmt;
+      bankComm = commissionAmt;
     } else if (pChan === 'CASH_DRAWER') {
       drawerDed = payAmt;
+      drawerComm = commissionAmt;
     } else {
       safeDed = payAmt;
+      safeComm = commissionAmt;
     }
 
-    const cashDed = drawerDed + safeDed;
+    const totalDrawerOut = Number((drawerDed + drawerComm).toFixed(2));
+    const totalSafeOut = Number((safeDed + safeComm).toFixed(2));
+    const totalCashOut = Number((totalDrawerOut + totalSafeOut).toFixed(2));
+    const totalBankOut = Number((bankDed + bankComm).toFixed(2));
 
     if (creditDed > 0) {
       const supRows = await tx.$queryRawUnsafe<{ id: string; bal: string }[]>(
@@ -854,7 +892,7 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
       );
     }
 
-    if (deductFromTreasury && (cashDed > 0 || bankDed > 0)) {
+    if (deductFromTreasury && (totalCashOut > 0 || totalBankOut > 0)) {
       let treasuryRows = await tx.$queryRawUnsafe<
         { balanceQar: string; cashBalanceQar: string; bankBalanceQar: string }[]
       >(
@@ -871,19 +909,19 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
       const curCash = Number(treasuryRows[0].cashBalanceQar || 0);
       const curBank = Number(treasuryRows[0].bankBalanceQar || 0);
 
-      if (bankDed > 0 && curBank + 0.001 < bankDed) {
+      if (totalBankOut > 0 && curBank + 0.001 < totalBankOut) {
         throw new BusinessValidationError(
-          `Insufficient Bank balance (${curBank.toFixed(2)} QAR) for PO payment portion of ${bankDed.toFixed(2)} QAR.`
+          `Insufficient Bank balance (${curBank.toFixed(2)} QAR) for PO payment + commission (${totalBankOut.toFixed(2)} QAR).`
         );
       }
-      if (cashDed > 0 && curCash + 0.001 < cashDed) {
+      if (totalCashOut > 0 && curCash + 0.001 < totalCashOut) {
         throw new BusinessValidationError(
-          `Insufficient Company Cash balance (${curCash.toFixed(2)} QAR) for PO payment portion of ${cashDed.toFixed(2)} QAR.`
+          `Insufficient Company Cash balance (${curCash.toFixed(2)} QAR) for PO payment + commission (${totalCashOut.toFixed(2)} QAR).`
         );
       }
 
-      const newCash = curCash - cashDed;
-      const newBank = curBank - bankDed;
+      const newCash = curCash - totalCashOut;
+      const newBank = curBank - totalBankOut;
       const newTotal = newCash + newBank;
 
       await tx.$executeRawUnsafe(
@@ -894,9 +932,9 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
       );
 
       const parts: string[] = [];
-      if (drawerDed > 0) parts.push(`Till: ${drawerDed.toFixed(2)}`);
-      if (safeDed > 0) parts.push(`Safe: ${safeDed.toFixed(2)}`);
-      if (bankDed > 0) parts.push(`Bank: ${bankDed.toFixed(2)}`);
+      if (totalDrawerOut > 0) parts.push(`Till: ${totalDrawerOut.toFixed(2)}`);
+      if (totalSafeOut > 0) parts.push(`Safe: ${totalSafeOut.toFixed(2)}`);
+      if (totalBankOut > 0) parts.push(`Bank: ${totalBankOut.toFixed(2)}`);
       if (creditDed > 0) parts.push(`Credit: ${creditDed.toFixed(2)}`);
       const srcLabel =
         pChan === 'SPLIT'
@@ -909,8 +947,15 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
           ? 'Vendor Advance Credit'
           : pChan;
 
+      const feeMeta = [
+        discountAmt > 0 ? `Discount: -${discountAmt.toFixed(2)} QAR` : null,
+        commissionAmt > 0 ? `Fee/Comm: ${commissionAmt.toFixed(2)} QAR (${pChan})` : null,
+      ]
+        .filter(Boolean)
+        .join(' | ');
       const auditNotes =
         `${req.auditPrefix || 'PO Payment'} for ${req.poNumber} (${req.supplierName}) [${srcLabel}]` +
+        (feeMeta ? ` [${feeMeta}]` : '') +
         (req.referenceNumber?.trim() ? ` Ref: ${req.referenceNumber.trim()}` : '');
 
       await tx.$executeRawUnsafe(
@@ -923,12 +968,12 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
                 $5, $6, $7, $8, $9, 'PURCHASE_ORDER', $10, $11, $12)
         `,
         crypto.randomUUID(),
-        -(cashDed + bankDed),
+        -(totalCashOut + totalBankOut),
         curTotal,
         newTotal,
         pChan,
-        -cashDed,
-        -bankDed,
+        -totalCashOut,
+        -totalBankOut,
         newCash,
         newBank,
         req.poId,
@@ -936,7 +981,7 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
         auditNotes
       );
 
-      if (drawerDed > 0) {
+      if (totalDrawerOut > 0) {
         let targetShiftId = cleanOptStr(req.shiftId);
         let drawerCash = 0;
 
@@ -973,13 +1018,13 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
           );
         }
 
-        if (drawerCash + 0.001 < drawerDed) {
+        if (drawerCash + 0.001 < totalDrawerOut) {
           throw new BusinessValidationError(
-            `Insufficient cash in register drawer (${drawerCash.toFixed(2)} QAR) for PO payment drawer portion of ${drawerDed.toFixed(2)} QAR.`
+            `Insufficient cash in register drawer (${drawerCash.toFixed(2)} QAR) for PO payment + fee drawer portion of ${totalDrawerOut.toFixed(2)} QAR.`
           );
         }
 
-        const shiftReason = `PO Payment: ${req.poNumber} (${req.supplierName})`;
+        const shiftReason = `PO Payment: ${req.poNumber} (${req.supplierName})${commissionAmt > 0 ? ` incl. Fee ${commissionAmt.toFixed(2)}` : ''}`;
         await tx.$executeRawUnsafe(
           `
           UPDATE "CashRegisterShift"
@@ -987,7 +1032,7 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
               "pettyCashReason" = CASE WHEN "pettyCashReason" IS NULL OR "pettyCashReason" = '' THEN $2 ELSE "pettyCashReason" || '; ' || $2 END
           WHERE "id" = $3
           `,
-          drawerDed,
+          totalDrawerOut,
           shiftReason,
           targetShiftId
         );
@@ -999,22 +1044,24 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
   if (targetStatus === 'UNPAID') {
     newPaid = 0;
   } else if (targetStatus === 'PAID') {
-    newPaid = payAmt > 0 ? curPaid + payAmt : curTotal;
-    if (curTotal > 0 && newPaid < curTotal && payAmt >= curTotal - curPaid) {
-      newPaid = curTotal;
+    newPaid = payAmt > 0 ? curPaid + payAmt : effectivePoTotal;
+    if (effectivePoTotal > 0 && newPaid < effectivePoTotal && payAmt >= effectivePoTotal - curPaid) {
+      newPaid = effectivePoTotal;
     }
-    if (curTotal > 0 && newPaid + 0.01 < curTotal) {
+    if (effectivePoTotal > 0 && newPaid + 0.01 < effectivePoTotal) {
       targetStatus = 'PARTIALLY_PAID';
     }
   } else {
     newPaid = curPaid + payAmt;
-    if (curTotal > 0 && newPaid + 0.01 >= curTotal) {
+    if (effectivePoTotal > 0 && newPaid + 0.01 >= effectivePoTotal) {
       targetStatus = 'PAID';
     }
   }
 
   const cashDedTotal = drawerDed + safeDed;
   const noteParts: string[] = [];
+  if (discountAmt > 0) noteParts.push(`[Discount: -${discountAmt.toFixed(2)} QAR]`);
+  if (commissionAmt > 0) noteParts.push(`[Commission (${pChan}): ${commissionAmt.toFixed(2)} QAR]`);
   if (req.referenceNumber?.trim()) noteParts.push(`[Payment Ref: ${req.referenceNumber.trim()}]`);
   if (req.notes?.trim()) noteParts.push(req.notes.trim());
   const noteToAppend =
@@ -1026,6 +1073,8 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
     `
     UPDATE "PurchaseOrder"
     SET "paymentStatus" = $1::"PoPaymentStatus",
+        "totalAmountQar" = $10,
+        "discountQar" = COALESCE("discountQar", 0) + $11,
         "paidAmountQar" = $2,
         "paymentChannel" = $3,
         "bankPaidQar" = COALESCE("bankPaidQar", 0) + $4,
@@ -1044,10 +1093,12 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
     creditDed,
     req.paymentDueDate ?? null,
     noteToAppend,
-    req.poId
+    req.poId,
+    effectivePoTotal,
+    discountAmt
   );
 
-  if (payAmt > 0) {
+  if (payAmt > 0 || discountAmt > 0 || commissionAmt > 0) {
     await tx.supplierPayment.create({
       data: {
         id: crypto.randomUUID(),
@@ -1055,6 +1106,8 @@ export async function applyPoPaymentInTx(tx: TxClient, req: PoPaymentPayload): P
         poNumber: req.poNumber,
         supplierName: req.supplierName,
         amountQar: payAmt,
+        discountQar: discountAmt,
+        commissionQar: commissionAmt,
         paymentChannel: pChan,
         referenceNumber: cleanOptStr(req.referenceNumber),
         notes: cleanOptStr(req.notes) ?? req.paymentRecordNote ?? 'PO Settlement',

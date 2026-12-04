@@ -148,6 +148,14 @@ export const navSections: NavSection[] = [
         keywords: ['vault', 'bank', 'cash', 'deposit'],
       },
       {
+        title: 'Treasury Full Audit',
+        shortTitle: 'Full Audit',
+        href: '/treasury/audit',
+        icon: ClipboardCheck,
+        adminOnly: true,
+        keywords: ['recalculate', 'cross-check', 'audit', 'vault after', 'ledger'],
+      },
+      {
         title: 'Store Expenses',
         shortTitle: 'Expenses',
         href: '/expenses',

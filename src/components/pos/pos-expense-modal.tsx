@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePosStore } from '@/stores/pos-store';
 import { useSessionStore } from '@/stores/session-store';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-import { formatQar } from '@/lib/utils';
+import { formatQar, toQatarDateTimeInputValue } from '@/lib/utils';
 import { Wallet, AlertTriangle, Loader2 } from 'lucide-react';
 
 const EXPENSE_CATEGORIES = [
@@ -31,8 +31,19 @@ export function PosExpenseModal() {
   );
   const [paidTo, setPaidTo] = useState('');
   const [receiptNo, setReceiptNo] = useState('');
+  const [notes, setNotes] = useState('');
+  const [expenseDate, setExpenseDate] = useState(() => toQatarDateTimeInputValue(new Date()));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isExpenseModalOpen) return;
+    const t = setTimeout(() => {
+      setExpenseDate(toQatarDateTimeInputValue(new Date()));
+      setError('');
+    }, 0);
+    return () => clearTimeout(t);
+  }, [isExpenseModalOpen]);
 
   if (!isExpenseModalOpen) return null;
 
@@ -63,10 +74,12 @@ export function PosExpenseModal() {
           amountQar: amt,
           category,
           paymentSource: source,
+          expenseDate,
           shiftId: shift?.id,
           storeId: store?.id || 'STORE-MAIN',
           paidTo: paidTo.trim() || undefined,
           receiptNumber: receiptNo.trim() || undefined,
+          notes: notes.trim() || undefined,
           recordedBy: user?.fullName || 'Cashier',
         }),
       });
@@ -86,6 +99,7 @@ export function PosExpenseModal() {
       setAmount('');
       setPaidTo('');
       setReceiptNo('');
+      setNotes('');
       setExpenseModalOpen(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Expense failed');
@@ -216,6 +230,19 @@ export function PosExpenseModal() {
         />
       </div>
 
+      <div>
+        <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
+          Expense Date &amp; Time (Qatar) *
+        </label>
+        <input
+          type="datetime-local"
+          required
+          value={expenseDate}
+          onChange={(e) => setExpenseDate(e.target.value)}
+          className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-2.5">
         <input
           type="text"
@@ -230,6 +257,16 @@ export function PosExpenseModal() {
           onChange={(e) => setReceiptNo(e.target.value)}
           placeholder="Receipt # (opt.)"
           className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 font-mono text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+        />
+      </div>
+
+      <div>
+        <input
+          type="text"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Notes / voucher remarks (opt.)"
+          className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#0B1220] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
         />
       </div>
     </ResponsiveDialog>

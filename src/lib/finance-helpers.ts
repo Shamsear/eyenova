@@ -31,6 +31,76 @@ export function qatarDayToUtc(year: number, month: number, day: number, endOfDay
 }
 
 /**
+ * Parses an HTML datetime-local ("YYYY-MM-DDTHH:mm" / "YYYY-MM-DD HH:mm"),
+ * date ("YYYY-MM-DD"), or ISO-8601 string into a UTC Date treating timezone-less
+ * wall-clock inputs as Asia/Qatar (+03:00).
+ */
+export function parseQatarDateTimeInput(
+  raw: unknown,
+  fallback: Date = new Date()
+): Date {
+  if (raw === undefined || raw === null) return fallback;
+  const s = String(raw).trim();
+  if (!s) return fallback;
+
+  // Date-only "YYYY-MM-DD": preserve the Qatar time-of-day from fallback so same-day ordering remains sensible
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const fbShifted = new Date(fallback.getTime() + QATAR_OFFSET_MS);
+    const hh = String(fbShifted.getUTCHours()).padStart(2, '0');
+    const mm = String(fbShifted.getUTCMinutes()).padStart(2, '0');
+    const ss = String(fbShifted.getUTCSeconds()).padStart(2, '0');
+    const parsed = new Date(`${s}T${hh}:${mm}:${ss}+03:00`);
+    if (isNaN(parsed.getTime())) {
+      throw new BusinessValidationError(`Invalid Qatar date input: ${s}`, 400);
+    }
+    return parsed;
+  }
+
+  // Timezone-less datetime ("YYYY-MM-DDTHH:mm" or "YYYY-MM-DD HH:mm:ss") -> Asia/Qatar (+03:00)
+  const localIsoMatch = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?$/);
+  if (localIsoMatch) {
+    const sec = localIsoMatch[3] || '00';
+    const parsed = new Date(`${localIsoMatch[1]}T${localIsoMatch[2]}:${sec}+03:00`);
+    if (isNaN(parsed.getTime())) {
+      throw new BusinessValidationError(`Invalid Qatar date/time input: ${s}`, 400);
+    }
+    return parsed;
+  }
+
+  const parsed = new Date(s);
+  if (isNaN(parsed.getTime())) {
+    throw new BusinessValidationError(`Invalid date/time input: ${s}`, 400);
+  }
+  return parsed;
+}
+
+/**
+ * Recomputes chronological running balances across FinancialAuditLedger using
+ * each entry's true cash/bank delta so backdated or date-edited entries keep
+ * exact chronological balances without altering CompanyTreasury.
+ */
+export async function rebalanceFinancialAuditLedgerInTx(tx: TxClient): Promise<void> {
+  await tx.$executeRawUnsafe(
+    `WITH ordered AS (
+       SELECT
+         "id",
+         SUM(COALESCE("cashAmountQar", 0)) OVER (ORDER BY "timestamp" ASC, "id" ASC) AS "runCash",
+         SUM(COALESCE("bankAmountQar", 0)) OVER (ORDER BY "timestamp" ASC, "id" ASC) AS "runBank",
+         COALESCE("cashAmountQar", 0) + COALESCE("bankAmountQar", 0) AS "netDelta"
+       FROM "FinancialAuditLedger"
+     )
+     UPDATE "FinancialAuditLedger" f
+     SET
+       "cashBalanceAfterQar" = ROUND(o."runCash"::numeric, 2),
+       "bankBalanceAfterQar" = ROUND(o."runBank"::numeric, 2),
+       "balanceAfterQar" = ROUND((o."runCash" + o."runBank")::numeric, 2),
+       "balanceBeforeQar" = ROUND(((o."runCash" + o."runBank") - o."netDelta")::numeric, 2)
+     FROM ordered o
+     WHERE f."id" = o."id"`
+  );
+}
+
+/**
  * Formats a UTC Date as a readable Qatar date label (e.g., "30 Nov 2026").
  */
 export function formatQatarDateLabel(d: Date): string {
@@ -204,7 +274,7 @@ export function getChannelInfo(key: string) {
 export function isCashPaymentMethod(method?: string | null): boolean {
   if (!method) return true;
   const m = method.trim().toUpperCase();
-  if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'POS_CARD', 'VISA', 'MASTERCARD', 'AMEX', 'APPLE_PAY'].includes(m)) {
+  if (['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'POS_CARD', 'VISA', 'MASTERCARD', 'AMEX', 'APPLE_PAY', 'FAWRAN'].includes(m)) {
     return false;
   }
   if (m.includes('CARD') && !m.includes('CASH')) return false;
@@ -215,10 +285,14 @@ export function isCashPaymentMethod(method?: string | null): boolean {
   );
 }
 
+export function isFawranPaymentMethod(method?: string | null): boolean {
+  return (method || '').trim().toUpperCase() === 'FAWRAN';
+}
+
 export function isCardPaymentMethod(method?: string | null): boolean {
   if (!method) return false;
   const m = method.trim().toUpperCase();
-  if (['IN_STORE_PAYMENT', 'IN_STORE_POS', 'CASH', 'CASH_ON_DELIVERY', 'COD'].includes(m)) return false;
+  if (['IN_STORE_PAYMENT', 'IN_STORE_POS', 'CASH', 'CASH_ON_DELIVERY', 'COD', 'FAWRAN'].includes(m)) return false;
   return (
     ['CARD', 'CREDIT_CARD', 'DEBIT_CARD', 'DEBIT_CARD_QPAY', 'POS_CARD', 'VISA', 'MASTERCARD', 'AMEX', 'APPLE_PAY'].includes(m) ||
     m.includes('CARD') ||
@@ -262,9 +336,11 @@ export function extractOrderSettlementAndCommission(order: {
   const netSold = order.netSoldQar;
   const note = order.notes || '';
   const payStatus = (order.paymentStatus || 'PAID').toUpperCase();
+  const isAgg = order.channelKey === 'SNOONU' || order.channelKey === 'TALABAT' || order.channelKey === 'RAFEEQ';
+  const hasPayoutNote = /payout/i.test(note) || /settled/i.test(note);
 
-  if (order.channelKey === 'SNOONU' || order.channelKey === 'TALABAT' || order.channelKey === 'RAFEEQ') {
-    const isPaidAndSettled = payStatus === 'PAID' && (/payout/i.test(note) || /settled/i.test(note));
+  if (isAgg) {
+    const isPaidAndSettled = payStatus === 'PAID' && hasPayoutNote;
     const commMatch = note.match(PAYOUT_COMM_REGEX);
     if (isPaidAndSettled && commMatch && parseFloat(commMatch[1]) >= 0) {
       const commQar = parseFloat(commMatch[1]) || 0;
@@ -280,10 +356,23 @@ export function extractOrderSettlementAndCommission(order: {
     return { commQar: 0, commPct: 0, settlementStatus: 'PENDING_PAYOUT' };
   }
 
+  const commMatch = note.match(PAYOUT_COMM_REGEX);
+  if (payStatus === 'PAID' && hasPayoutNote && commMatch && parseFloat(commMatch[1]) >= 0) {
+    const commQar = parseFloat(commMatch[1]) || 0;
+    const commPct = netSold > 0 ? Math.round((commQar / netSold) * 1000) / 10 : 0;
+    return { commQar, commPct, settlementStatus: 'SETTLED' };
+  }
+  if (payStatus === 'PAID') {
+    const pctMatch = note.match(NOTE_COMM_PCT_REGEX);
+    const commPct = pctMatch ? parseFloat(pctMatch[1]) || 0 : 0;
+    const commQar = commPct > 0 ? Math.round(netSold * (commPct / 100) * 100) / 100 : 0;
+    return { commQar, commPct, settlementStatus: 'SETTLED' };
+  }
+
   return {
     commQar: 0,
     commPct: 0,
-    settlementStatus: payStatus === 'PAID' ? 'SETTLED' : 'PENDING_PAYOUT',
+    settlementStatus: 'PENDING_PAYOUT',
   };
 }
 

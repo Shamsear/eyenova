@@ -54,6 +54,19 @@ export function formatQatarTime(date: Date | string | null | undefined): string 
   }).format(d);
 }
 
+/** Formats a Date/ISO string as "YYYY-MM-DDTHH:mm" in Asia/Qatar (+03:00) for datetime-local inputs. */
+export function toQatarDateTimeInputValue(date?: Date | string | null): string {
+  const d = date ? new Date(date) : new Date();
+  const safe = isNaN(d.getTime()) ? new Date() : d;
+  const shifted = new Date(safe.getTime() + 3 * 60 * 60 * 1000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  const hh = String(shifted.getUTCHours()).padStart(2, '0');
+  const mm = String(shifted.getUTCMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day}T${hh}:${mm}`;
+}
+
 /** Formats an invoice number for display with a single # prefix, preventing double hashes (e.g., ##1019 -> #1019) */
 export function formatInvoiceNumber(invNum: string | null | undefined): string {
   if (!invNum) return '';

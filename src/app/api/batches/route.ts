@@ -136,6 +136,84 @@ export async function GET(req: NextRequest) {
         ? Math.round((totalProfitMarginQar / totalRetailValueQar) * 1000) / 10
         : 0;
 
+    // Fetch Damaged / Write-Offs log separately from active shelf batches
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const woWhere: any = {};
+    if (q) {
+      woWhere.OR = [
+        { power: { contains: q, mode: 'insensitive' } },
+        { writtenOffBy: { contains: q, mode: 'insensitive' } },
+        { notes: { contains: q, mode: 'insensitive' } },
+        { Product: { titleEn: { contains: q, mode: 'insensitive' } } },
+        { Product: { brandName: { contains: q, mode: 'insensitive' } } },
+        { Product: { sku: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
+
+    const writeOffRows = await prisma.inventoryWriteOff.findMany({
+      where: woWhere,
+      include: {
+        Product: {
+          select: {
+            id: true,
+            titleEn: true,
+            brandName: true,
+            sku: true,
+          },
+        },
+      },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
+    });
+
+    const woBatchIds = Array.from(
+      new Set(writeOffRows.map((w) => w.batchId).filter((id): id is string => Boolean(id)))
+    );
+    const woBatches =
+      woBatchIds.length > 0
+        ? await prisma.productBatch.findMany({
+            where: { id: { in: woBatchIds } },
+            select: { id: true, batchNumber: true },
+          })
+        : [];
+    const batchNumberById = new Map(woBatches.map((b) => [b.id, b.batchNumber]));
+
+    let damagedTotalUnits = 0;
+    let damagedTotalLossQar = 0;
+
+    const writeOffs = writeOffRows.map((w) => {
+      const qty = Math.max(0, w.quantity || 0);
+      const loss = Number(w.totalLossQar || 0);
+      damagedTotalUnits += qty;
+      damagedTotalLossQar += loss;
+
+      let specs = w.power ? `${w.power}` : 'Standard';
+      if (w.cylinder) specs += ` / CYL ${w.cylinder}`;
+      if (w.axis) specs += ` / AX ${w.axis}°`;
+
+      return {
+        id: w.id,
+        productId: w.productId,
+        sku: w.Product?.sku || '',
+        brand: w.Product?.brandName || 'EyeNova',
+        product: w.Product?.titleEn || w.productId,
+        batchId: w.batchId || null,
+        batchNo: w.batchId ? batchNumberById.get(w.batchId) || w.batchId : '—',
+        specs,
+        power: w.power || '',
+        cylinder: w.cylinder || '',
+        axis: w.axis,
+        quantity: qty,
+        unitCostQar: Number(w.unitCostQar || 0),
+        totalLossQar: Math.round(loss * 100) / 100,
+        reason: w.reason,
+        writtenOffBy: w.writtenOffBy,
+        dateFormatted: formatQatarDate(w.date),
+        dateIso: w.date.toISOString(),
+        notes: w.notes || '',
+      };
+    });
+
     return NextResponse.json({
       batches: formatted,
       kpis: {
@@ -143,12 +221,18 @@ export async function GET(req: NextRequest) {
         warningCount,
         criticalCount,
         expiredCount,
-        totalBatchesCount: formatted.length,
+        totalBatchesCount: healthyCount + warningCount + criticalCount + expiredCount,
         totalUnits,
         totalCostValueQar,
         totalRetailValueQar,
         totalProfitMarginQar,
         averageMarginPercent,
+      },
+      writeOffs,
+      damagedKpis: {
+        count: writeOffs.length,
+        totalUnits: damagedTotalUnits,
+        totalLossQar: Math.round(damagedTotalLossQar * 100) / 100,
       },
     });
   } catch (error: unknown) {

@@ -12,6 +12,7 @@ interface ThermalReceiptBillProps {
 export function formatMethodText(method: string): string {
   const m = (method || '').toUpperCase();
   if (m === 'CASH') return 'نقداً / Cash';
+  if (m === 'FAWRAN') return 'فورا / Fawran';
   if (m === 'CARD' || m === 'CREDIT_CARD' || m === 'DEBIT_CARD' || m === 'DEBIT_CARD_QPAY') return 'بطاقة / Card';
   if (m === 'SPLIT') return 'دفع مجزأ / Split';
   if (m === 'TRANSFER' || m === 'BANK_TRANSFER') return 'تحويل بنكي / Bank Transfer';

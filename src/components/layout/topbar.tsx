@@ -75,7 +75,8 @@ export function Topbar({ title, subtitle }: TopbarProps) {
             Number(data.shift.cashSales || 0) +
             Number(data.shift.splitCashSales || 0) +
             Number(data.shift.cashIn || 0) -
-            Number(data.shift.pettyCashOut || 0);
+            Number(data.shift.pettyCashOut || 0) -
+            Number(data.shift.cashRefunds || 0);
 
           setShift({
             id: data.shift.id,
@@ -89,12 +90,14 @@ export function Topbar({ title, subtitle }: TopbarProps) {
             cashSalesAmount: Number(data.shift.cashSales || 0),
             splitCashSalesAmount: Number(data.shift.splitCashSales || 0),
             cardSalesAmount: Number(data.shift.cardSales || 0),
+            fawranSalesAmount: Number(data.shift.fawranSales || 0),
             cashInAmount: Number(data.shift.cashIn || 0),
             pettyCashOutAmount: Number(data.shift.pettyCashOut || 0),
             totalSalesAmount:
               Number(data.shift.cashSales || 0) +
               Number(data.shift.splitCashSales || 0) +
-              Number(data.shift.cardSales || 0),
+              Number(data.shift.cardSales || 0) +
+              Number(data.shift.fawranSales || 0),
             status: 'OPEN',
           });
         } else {

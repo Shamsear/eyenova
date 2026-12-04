@@ -3,6 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { isAdminRole } from '@/lib/auth';
 import { requireAdmin, requireSession, writeAuditLog } from '@/lib/server-auth';
 import { callGeminiGenerateContent } from '@/lib/gemini-service';
+import {
+  DEFAULT_MESSAGING_TEMPLATES,
+  MESSAGING_SETTING_KEYS,
+  sendTestMessagingConnection,
+} from '@/lib/messaging-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +32,7 @@ const SYSTEM_SETTING_KEYS = [
   'RAFEEQ_COMMISSION_PERCENT',
   'DEFAULT_DELIVERY_FEE_QAR',
   'SHOPIFY_LOCATION_ID',
+  ...MESSAGING_SETTING_KEYS,
 ] as const;
 
 export async function GET() {
@@ -51,6 +57,25 @@ export async function GET() {
     }
 
     const admin = isAdminRole(auth.session.role);
+    const posRows = await prisma.storeSetting.findMany({
+      where: {
+        key: {
+          in: [
+            'TALABAT_COMMISSION_PERCENT',
+            'SNOONU_COMMISSION_PERCENT',
+            'RAFEEQ_COMMISSION_PERCENT',
+            'DEFAULT_DELIVERY_FEE_QAR',
+          ],
+        },
+      },
+    });
+    const posMap = new Map(posRows.map((r) => [r.key, r.value]));
+    const posConfig = {
+      talabatCommissionPercent: Number(posMap.get('TALABAT_COMMISSION_PERCENT') ?? 18) || 18,
+      snoonuCommissionPercent: Number(posMap.get('SNOONU_COMMISSION_PERCENT') ?? 15) || 15,
+      rafeeqCommissionPercent: Number(posMap.get('RAFEEQ_COMMISSION_PERCENT') ?? 12) || 12,
+      defaultDeliveryFeeQar: Number(posMap.get('DEFAULT_DELIVERY_FEE_QAR') ?? 10) || 10,
+    };
     let systemSettings: Record<string, string> | undefined;
 
     if (admin) {
@@ -80,6 +105,21 @@ export async function GET() {
         rafeeqCommissionPercent: map.get('RAFEEQ_COMMISSION_PERCENT') ?? '12',
         defaultDeliveryFeeQar: map.get('DEFAULT_DELIVERY_FEE_QAR') ?? '10',
         shopifyLocationId: map.get('SHOPIFY_LOCATION_ID') ?? process.env.SHOPIFY_LOCATION_ID ?? '',
+        msgProviderMode: map.get('MSG_PROVIDER_MODE') ?? 'WHATSAPP_WITH_SMS_FALLBACK',
+        waPhoneNumberId: map.get('WA_PHONE_NUMBER_ID') ?? process.env.WA_PHONE_NUMBER_ID ?? '',
+        waAccessToken: map.get('WA_ACCESS_TOKEN') ?? process.env.WA_ACCESS_TOKEN ?? '',
+        waTemplateReceipt: map.get('WA_TEMPLATE_RECEIPT') ?? DEFAULT_MESSAGING_TEMPLATES.receipt,
+        waTemplateOrderStatus:
+          map.get('WA_TEMPLATE_ORDER_STATUS') ?? DEFAULT_MESSAGING_TEMPLATES.orderStatus,
+        waTemplateReorder: map.get('WA_TEMPLATE_REORDER') ?? DEFAULT_MESSAGING_TEMPLATES.reorder,
+        waTemplateLanguage: map.get('WA_TEMPLATE_LANG') ?? DEFAULT_MESSAGING_TEMPLATES.language,
+        d7ApiToken: map.get('D7_API_TOKEN') ?? process.env.D7_API_TOKEN ?? '',
+        smsSenderId: map.get('SMS_SENDER_ID') ?? DEFAULT_MESSAGING_TEMPLATES.senderId,
+        msgAutoSendBill: map.get('MSG_AUTO_SEND_BILL') ?? 'true',
+        msgAutoSendOrderStatus: map.get('MSG_AUTO_SEND_ORDER_STATUS') ?? 'true',
+        msgAutoSendReorderReminders: map.get('MSG_AUTO_SEND_REORDER_REMINDERS') ?? 'true',
+        msgReorderTimeQatar: map.get('MSG_REORDER_TIME_QATAR') ?? '11:00',
+        msgReorderCooldownDays: map.get('MSG_REORDER_COOLDOWN_DAYS') ?? '14',
       };
     }
 
@@ -100,6 +140,7 @@ export async function GET() {
         invoiceFooter: profile.invoiceFooter || '',
       },
       isAdmin: admin,
+      posConfig,
       ...(systemSettings ? { systemSettings } : {}),
     });
   } catch (error: unknown) {
@@ -153,6 +194,49 @@ export async function POST(req: NextRequest) {
         success: true,
         modelUsed: res.modelUsed,
         message: `Connected (${res.modelUsed}): ${res.text}`,
+      });
+    }
+
+    if (action === 'TEST_MESSAGING') {
+      const testPhone = String(body.testPhone || '').trim();
+      const testMode = String(body.testMode || 'WHATSAPP_TEMPLATE').trim().toUpperCase() as
+        | 'WHATSAPP_TEMPLATE'
+        | 'WHATSAPP_TEXT'
+        | 'SMS';
+      // Persist any inline credentials provided during test
+      const inlineMap: Record<string, string | undefined> = {
+        WA_PHONE_NUMBER_ID: typeof body.waPhoneNumberId === 'string' ? body.waPhoneNumberId.trim() : undefined,
+        WA_ACCESS_TOKEN: typeof body.waAccessToken === 'string' ? body.waAccessToken.trim() : undefined,
+        D7_API_TOKEN: typeof body.d7ApiToken === 'string' ? body.d7ApiToken.trim() : undefined,
+        SMS_SENDER_ID: typeof body.smsSenderId === 'string' ? body.smsSenderId.trim() : undefined,
+      };
+      for (const [k, v] of Object.entries(inlineMap)) {
+        if (v !== undefined) {
+          await prisma.storeSetting.upsert({
+            where: { key: k },
+            update: { value: v, updatedAt: new Date() },
+            create: { key: k, value: v },
+          });
+        }
+      }
+
+      const outcome = await sendTestMessagingConnection({
+        phone: testPhone,
+        mode: testMode,
+      });
+
+      if (!outcome.sent) {
+        return NextResponse.json(
+          { error: outcome.error || outcome.skippedReason || 'Messaging test failed.' },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        channel: outcome.channel,
+        providerMessageId: outcome.providerMessageId,
+        message: `✓ Test ${outcome.channel} sent to ${testPhone} (ID: ${outcome.providerMessageId})`,
       });
     }
 
@@ -245,6 +329,20 @@ export async function POST(req: NextRequest) {
           rafeeqCommissionPercent: 'RAFEEQ_COMMISSION_PERCENT',
           defaultDeliveryFeeQar: 'DEFAULT_DELIVERY_FEE_QAR',
           shopifyLocationId: 'SHOPIFY_LOCATION_ID',
+          msgProviderMode: 'MSG_PROVIDER_MODE',
+          waPhoneNumberId: 'WA_PHONE_NUMBER_ID',
+          waAccessToken: 'WA_ACCESS_TOKEN',
+          waTemplateReceipt: 'WA_TEMPLATE_RECEIPT',
+          waTemplateOrderStatus: 'WA_TEMPLATE_ORDER_STATUS',
+          waTemplateReorder: 'WA_TEMPLATE_REORDER',
+          waTemplateLanguage: 'WA_TEMPLATE_LANG',
+          d7ApiToken: 'D7_API_TOKEN',
+          smsSenderId: 'SMS_SENDER_ID',
+          msgAutoSendBill: 'MSG_AUTO_SEND_BILL',
+          msgAutoSendOrderStatus: 'MSG_AUTO_SEND_ORDER_STATUS',
+          msgAutoSendReorderReminders: 'MSG_AUTO_SEND_REORDER_REMINDERS',
+          msgReorderTimeQatar: 'MSG_REORDER_TIME_QATAR',
+          msgReorderCooldownDays: 'MSG_REORDER_COOLDOWN_DAYS',
         };
 
         for (const [field, dbKey] of Object.entries(keyMap)) {

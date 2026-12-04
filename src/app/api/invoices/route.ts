@@ -89,6 +89,18 @@ export async function GET(req: NextRequest) {
                   },
                 },
               },
+              returns: {
+                orderBy: { createdAt: 'desc' },
+                include: {
+                  items: {
+                    include: {
+                      product: {
+                        select: { titleEn: true, sku: true },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -115,6 +127,8 @@ export async function GET(req: NextRequest) {
               : '') ||
             '',
           quantity: i.quantity,
+          returnedQuantity: i.returnedQuantity || 0,
+          remainingQuantity: Math.max(0, i.quantity - (i.returnedQuantity || 0)),
           unitPrice: Number(i.unitPriceQar),
           lensPrice: Number(i.lensPriceQar || 0),
           total: Number(i.totalPriceQar),
@@ -185,6 +199,7 @@ export async function GET(req: NextRequest) {
         totalQar,
         refundedAmountQar,
         issuedAt: inv.issuedAt ? inv.issuedAt.toISOString() : null,
+        paidAt: inv.paidAt ? inv.paidAt.toISOString() : null,
         createdAt: inv.createdAt.toISOString(),
         salespersonName: inv.salespersonName || 'Cashier',
         paymentMethod: inv.order?.paymentMethod || 'CASH',
@@ -193,6 +208,37 @@ export async function GET(req: NextRequest) {
         orderSource: inv.order?.orderSource || 'IN_STORE_POS',
         itemsCount: items.length,
         items,
+        returns:
+          inv.order?.returns.map((r) => ({
+            id: r.id,
+            returnNum: r.returnNum,
+            creditNoteNo: r.creditNoteNo,
+            reason: r.reason,
+            customReason: r.customReason,
+            status: r.status,
+            refundAmount: Number(r.refundAmount || 0),
+            returnChannel: r.returnChannel,
+            refundDestination: r.refundDestination,
+            commissionReversedQar: Number(r.commissionReversedQar || 0),
+            netClawbackQar: Number(r.netClawbackQar || 0),
+            settlementAdjusted: Boolean(r.settlementAdjusted),
+            processedBy: r.processedBy,
+            createdAt: r.createdAt.toISOString(),
+            items: r.items.map((ri) => ({
+              id: ri.id,
+              orderItemId: ri.orderItemId,
+              productId: ri.productId,
+              title: ri.product?.titleEn || 'Product Item',
+              sku: ri.product?.sku || '',
+              quantity: ri.quantity,
+              refundPrice: Number(ri.refundPrice || 0),
+              restocked: ri.restocked,
+              condition: ri.condition,
+              power: ri.power,
+              cylinder: ri.cylinder,
+              axis: ri.axis,
+            })),
+          })) || [],
       };
     });
 
@@ -246,6 +292,13 @@ export async function POST(req: NextRequest) {
         customReason: body.customReason,
         refundDestination: body.refundDestination,
         refundStock: body.refundStock,
+        condition: body.condition,
+        cashSource: body.cashSource,
+        isCodRefusal: body.isCodRefusal,
+        commissionReversedQar:
+          body.commissionReversedQar !== undefined ? Number(body.commissionReversedQar) : undefined,
+        netClawbackQar:
+          body.netClawbackQar !== undefined ? Number(body.netClawbackQar) : undefined,
         managerPin: body.managerPin,
         itemsToReturn: body.itemsToReturn,
       },

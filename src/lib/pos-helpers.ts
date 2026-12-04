@@ -54,44 +54,32 @@ export async function nextSequentialNumber(
     key
   );
 
-  let next = 1;
-  if (rows.length > 0) {
-    const parsed = parseInt(rows[0].value, 10);
-    next = Number.isFinite(parsed) && parsed > 0 ? parsed + 1 : 1;
-    await tx.$executeRawUnsafe(
-      `UPDATE "StoreSetting" SET "value" = $1, "updatedAt" = now() WHERE "key" = $2`,
-      String(next),
-      key
+  const parsed = rows.length > 0 ? parseInt(rows[0].value, 10) : 0;
+  const curSeq = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+
+  let tableMax = 0;
+  const seqTableMap: Record<string, { table: string; column: string }> = {
+    order_seq: { table: '"Order"', column: '"orderNumber"' },
+    invoice_seq: { table: '"Invoice"', column: '"invoiceNumber"' },
+    expense_seq: { table: '"Expense"', column: '"expenseNumber"' },
+    credit_note_seq: { table: '"OrderReturn"', column: '"creditNoteNo"' },
+  };
+  const seqTarget = seqTableMap[key];
+  if (seqTarget) {
+    const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = await tx.$queryRawUnsafe<{ seq: number | null }[]>(
+      `SELECT COALESCE(MAX(substring(${seqTarget.column} from '([0-9]+)$')::bigint), 0)::int AS "seq" FROM ${seqTarget.table} WHERE ${seqTarget.column} ~ $1`,
+      `^${escapedPrefix}-${year}-[0-9]+$`
     );
-  } else {
-    // Seed from existing table records if sequence key hasn't been initialized yet
-    let seedMax = 0;
-    if (key === 'order_seq') {
-      const m = await tx.$queryRawUnsafe<{ seq: number | null }[]>(
-        `SELECT COALESCE(MAX(NULLIF(regexp_replace("orderNumber", '^.*-', ''), '')::bigint), 0)::int AS "seq" FROM "Order" WHERE "orderNumber" LIKE $1`,
-        `${prefix}-${year}-%`
-      );
-      seedMax = Number(m[0]?.seq ?? 0);
-    } else if (key === 'invoice_seq') {
-      const m = await tx.$queryRawUnsafe<{ seq: number | null }[]>(
-        `SELECT COALESCE(MAX(NULLIF(regexp_replace("invoiceNumber", '^.*-', ''), '')::bigint), 0)::int AS "seq" FROM "Invoice" WHERE "invoiceNumber" LIKE $1`,
-        `${prefix}-${year}-%`
-      );
-      seedMax = Number(m[0]?.seq ?? 0);
-    } else if (key === 'expense_seq') {
-      const m = await tx.$queryRawUnsafe<{ seq: number | null }[]>(
-        `SELECT COALESCE(MAX(NULLIF(regexp_replace("expenseNumber", '^.*-', ''), '')::bigint), 0)::int AS "seq" FROM "Expense" WHERE "expenseNumber" LIKE $1`,
-        `${prefix}-${year}-%`
-      );
-      seedMax = Number(m[0]?.seq ?? 0);
-    }
-    next = seedMax + 1;
-    await tx.$executeRawUnsafe(
-      `INSERT INTO "StoreSetting" ("key", "value", "updatedAt") VALUES ($1, $2, now()) ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value", "updatedAt" = now()`,
-      key,
-      String(next)
-    );
+    tableMax = Number(m[0]?.seq ?? 0);
   }
+
+  const next = Math.max(curSeq, tableMax) + 1;
+  await tx.$executeRawUnsafe(
+    `INSERT INTO "StoreSetting" ("key", "value", "updatedAt") VALUES ($1, $2, now()) ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value", "updatedAt" = now()`,
+    key,
+    String(next)
+  );
 
   return `${prefix}-${year}-${String(next).padStart(padDigits, '0')}`;
 }
@@ -634,6 +622,64 @@ export async function applyTreasuryMutationInTx(
   return { cashBalance: newCash, bankBalance: newBank, totalBalance: newTotal };
 }
 
+/**
+ * Updates the active open CashRegisterShift when cash is paid out for a cash refund
+ * or collected during an upgrade exchange from/to the register drawer.
+ */
+export async function adjustShiftCashRefundsInTx(
+  tx: TxClient,
+  opts: {
+    storeId: string;
+    cashierName?: string | null;
+    cashRefundDelta?: number;
+    cashSalesDelta?: number;
+    cardSalesDelta?: number;
+    fawranSalesDelta?: number;
+  }
+): Promise<string | null> {
+  const refundDelta = Math.round((opts.cashRefundDelta || 0) * 100) / 100;
+  const salesDelta = Math.round((opts.cashSalesDelta || 0) * 100) / 100;
+  const cardDelta = Math.round((opts.cardSalesDelta || 0) * 100) / 100;
+  const fawranDelta = Math.round((opts.fawranSalesDelta || 0) * 100) / 100;
+  if (refundDelta === 0 && salesDelta === 0 && cardDelta === 0 && fawranDelta === 0) return null;
+
+  const shiftRows = await tx.$queryRawUnsafe<{ id: string }[]>(
+    `
+    SELECT "id"
+    FROM "CashRegisterShift"
+    WHERE "status" = 'OPEN'
+      AND ($1::text IS NULL OR "storeId" = $1 OR "storeId" IS NULL)
+    ORDER BY
+      CASE WHEN $2::text IS NOT NULL AND LOWER("cashierName") = LOWER($2) THEN 0 ELSE 1 END ASC,
+      "openedAt" DESC
+    LIMIT 1
+    FOR UPDATE
+    `,
+    opts.storeId || null,
+    opts.cashierName || null
+  );
+
+  if (shiftRows.length === 0) return null;
+
+  await tx.$executeRawUnsafe(
+    `
+    UPDATE "CashRegisterShift"
+    SET "cashRefunds" = GREATEST(0, COALESCE("cashRefunds", 0) + $1),
+        "cashSales" = GREATEST(0, COALESCE("cashSales", 0) + $2),
+        "cardSales" = GREATEST(0, COALESCE("cardSales", 0) + $3),
+        "fawranSales" = GREATEST(0, COALESCE("fawranSales", 0) + $4)
+    WHERE "id" = $5
+    `,
+    refundDelta,
+    salesDelta,
+    cardDelta,
+    fawranDelta,
+    shiftRows[0].id
+  );
+
+  return shiftRows[0].id;
+}
+
 export function isAggregatorSourceOrMethod(orderSource?: string | null, paymentMethod?: string | null): boolean {
   const src = (orderSource || '').trim().toUpperCase();
   const pm = (paymentMethod || '').trim().toUpperCase();
@@ -646,6 +692,32 @@ export function isAggregatorSourceOrMethod(orderSource?: string | null, paymentM
 export function isDeferredCodMethod(paymentMethod?: string | null): boolean {
   const pm = (paymentMethod || '').trim().toUpperCase();
   return pm === 'CASH_ON_DELIVERY' || pm === 'COD' || pm === 'PAY_ON_DELIVERY';
+}
+
+export function isPendingCashMethod(
+  paymentMethod?: string | null,
+  paymentReference?: string | null
+): boolean {
+  const pm = (paymentMethod || '').trim().toUpperCase();
+  const ref = (paymentReference || '').trim().toUpperCase();
+  if (pm === 'SPLIT' || ref.includes('SPLIT:')) return false;
+  if (isDeferredCodMethod(pm)) return true;
+  return pm === 'CASH' || pm === 'IN_STORE_PAYMENT' || pm === 'IN_STORE_CASH';
+}
+
+export function extractSplitAmounts(
+  paymentReference?: string | null,
+  totalQar = 0
+): { cash: number; card: number } {
+  const ref = paymentReference || '';
+  const m = ref.match(/Cash\s+([\d.]+).*?Card\s+([\d.]+)/i);
+  if (m) {
+    const cash = Math.max(0, Math.round((parseFloat(m[1]) || 0) * 100) / 100);
+    const card = Math.max(0, Math.round((parseFloat(m[2]) || 0) * 100) / 100);
+    return { cash, card };
+  }
+  const half = Math.max(0, Math.round((totalQar / 2) * 100) / 100);
+  return { cash: half, card: Math.max(0, Math.round((totalQar - half) * 100) / 100) };
 }
 
 export function mapDbPaymentMethod(
@@ -663,6 +735,7 @@ export function mapDbPaymentMethod(
       : 'AGGREGATOR';
   }
   if (pm === 'STORE_CREDIT') return 'STORE_CREDIT';
+  if (pm === 'FAWRAN') return 'FAWRAN';
   if (pm === 'CARD' || pm === 'CREDIT_CARD') return 'CREDIT_CARD';
   if (pm === 'QPAY' || pm === 'DEBIT_CARD_QPAY') return 'DEBIT_CARD_QPAY';
   if (pm === 'APPLE_PAY') return 'APPLE_PAY';

@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
+
+const emptySubscribe = () => () => {};
 
 export interface SlideOverDrawerProps {
   open: boolean;
@@ -26,6 +29,12 @@ export function SlideOverDrawer({
   footer,
   widthClass = 'sm:w-[480px]',
 }: SlideOverDrawerProps) {
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -38,7 +47,9 @@ export function SlideOverDrawer({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
@@ -88,6 +99,7 @@ export function SlideOverDrawer({
           </motion.aside>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

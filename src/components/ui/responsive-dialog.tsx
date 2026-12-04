@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
+
+const emptySubscribe = () => () => {};
 
 export interface ResponsiveDialogProps {
   open: boolean;
@@ -32,6 +35,12 @@ export function ResponsiveDialog({
   bodyClassName,
   headerExtra,
 }: ResponsiveDialogProps) {
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -44,11 +53,13 @@ export function ResponsiveDialog({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, disableDismiss, onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-[#0B1220]/55 backdrop-blur-xs flex items-center justify-center p-2.5 pb-[max(4.5rem,calc(env(safe-area-inset-bottom)+4rem))] sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0B1220]/55 backdrop-blur-xs flex items-center justify-center p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
           onClick={() => {
             if (!disableDismiss) onClose();
           }}
@@ -63,7 +74,7 @@ export function ResponsiveDialog({
             onClick={(e) => e.stopPropagation()}
             className={cn(
               'bg-white w-full border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden',
-              'rounded-2xl max-h-[calc(100dvh-5.75rem-env(safe-area-inset-bottom))] sm:max-h-[88dvh]',
+              'rounded-2xl max-h-[90dvh] sm:max-h-[88dvh]',
               maxWidthClass
             )}
           >
@@ -112,6 +123,7 @@ export function ResponsiveDialog({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

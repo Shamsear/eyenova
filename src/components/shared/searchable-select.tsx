@@ -316,9 +316,9 @@ export function SearchableSelect({
                 coords.isMobile
                   ? {
                       position: 'fixed',
-                      left: '10px',
-                      right: '10px',
-                      bottom: 'max(4.25rem, calc(env(safe-area-inset-bottom) + 3.75rem))',
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
                       zIndex: 99999,
                     }
                   : {
@@ -337,7 +337,7 @@ export function SearchableSelect({
               }
               className={
                 coords.isMobile
-                  ? 'bg-white border border-[#E2E8F0] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[60dvh] text-sm animate-in fade-in slide-in-from-bottom-4 duration-150'
+                  ? 'bg-white border-t border-[#E2E8F0] rounded-t-2xl shadow-2xl overflow-hidden flex flex-col max-h-[68dvh] pb-[max(0.75rem,env(safe-area-inset-bottom))] text-sm animate-in fade-in slide-in-from-bottom-4 duration-150'
                   : 'bg-white border border-[#E2E8F0] rounded-xl shadow-xl overflow-hidden flex flex-col text-xs animate-in fade-in zoom-in-95 duration-100'
               }
             >

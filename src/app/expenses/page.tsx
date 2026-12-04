@@ -599,9 +599,29 @@ export default function ExpensesPage() {
             ? `Payroll-linked (${editingExpense?.linkedSalaryId}) — amount & source locked`
             : 'Petty Cash & Treasury Disbursement'
         }
-        bodyClassName="p-4 sm:p-5"
+        bodyClassName="p-3.5 sm:p-5"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="min-h-[42px] px-4 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="expense-voucher-form"
+              disabled={submitting}
+              className="min-h-[42px] px-4 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+            >
+              {submitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+              <span>{editingExpense ? 'Update Voucher' : 'Save Expense'}</span>
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-3 text-xs">
+        <form id="expense-voucher-form" onSubmit={handleSave} className="space-y-2.5 sm:space-y-3 text-xs">
           {errorMessage && (
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
               {errorMessage}
@@ -750,23 +770,6 @@ export default function ExpensesPage() {
             </div>
           )}
 
-          <div className="pt-3 flex justify-end gap-2 border-t border-[#E2E8F0]">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="min-h-[42px] px-4 rounded-lg border border-[#E2E8F0] text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[42px] px-4 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
-            >
-              {submitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-              <span>{editingExpense ? 'Update Voucher' : 'Save Expense'}</span>
-            </button>
-          </div>
         </form>
       </ResponsiveDialog>
 
@@ -778,9 +781,29 @@ export default function ExpensesPage() {
         icon={<Trash2 size={16} className="text-rose-600" />}
         title={`Delete ${deletingExpense?.expenseNumber || 'Expense'}?`}
         subtitle="Reverses Treasury & Register Shift Cash Drawer Impact"
-        bodyClassName="p-4 sm:p-5"
+        bodyClassName="p-3.5 sm:p-5"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeletingExpense(null)}
+              className="min-h-[38px] px-3.5 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="expense-delete-form"
+              disabled={isDeleting}
+              className="min-h-[38px] px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {isDeleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+              <span>Confirm Delete</span>
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={handleConfirmDelete} className="space-y-3 text-xs">
+        <form id="expense-delete-form" onSubmit={handleConfirmDelete} className="space-y-3 text-xs">
           {deleteError && (
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
               {deleteError}
@@ -813,23 +836,6 @@ export default function ExpensesPage() {
             </div>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
-            <button
-              type="button"
-              onClick={() => setDeletingExpense(null)}
-              className="min-h-[38px] px-3.5 rounded-lg border border-[#E2E8F0] text-slate-700 font-medium hover:bg-[#F8FAFC] cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isDeleting}
-              className="min-h-[38px] px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {isDeleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-              <span>Confirm Delete</span>
-            </button>
-          </div>
         </form>
       </ResponsiveDialog>
     </Shell>

@@ -48,7 +48,7 @@ export function ResponsiveDialog({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-[#0B1220]/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0B1220]/55 backdrop-blur-xs flex items-center justify-center p-2.5 pb-[max(4.5rem,calc(env(safe-area-inset-bottom)+4rem))] sm:p-4"
           onClick={() => {
             if (!disableDismiss) onClose();
           }}
@@ -56,22 +56,17 @@ export function ResponsiveDialog({
           aria-modal="true"
         >
           <motion.div
-            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+            initial={{ opacity: 0, y: 14, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.985 }}
+            exit={{ opacity: 0, y: 10, scale: 0.985 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
             className={cn(
               'bg-white w-full border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden',
-              'rounded-t-2xl sm:rounded-2xl max-h-[92dvh] sm:max-h-[88dvh]',
+              'rounded-2xl max-h-[calc(100dvh-5.75rem-env(safe-area-inset-bottom))] sm:max-h-[88dvh]',
               maxWidthClass
             )}
           >
-            {/* Mobile Sheet Handle */}
-            <div className="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0">
-              <span className="w-9 h-1 rounded-full bg-slate-300" aria-hidden="true" />
-            </div>
-
             {(title || headerExtra) && (
               <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -110,7 +105,7 @@ export function ResponsiveDialog({
             </div>
 
             {footer && (
-              <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] shrink-0">
                 {footer}
               </div>
             )}

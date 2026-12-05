@@ -78,7 +78,11 @@ function parseOpticalDecimal(raw: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
-function extractRx(props: Array<{ name?: string | null; value?: string | null }> | null | undefined) {
+function extractRx(
+  props: Array<{ name?: string | null; value?: string | null }> | null | undefined,
+  variantTitle?: string | null,
+  productType?: string | null
+) {
   let power: number | null = null;
   let cylinder: number | null = null;
   let axis: number | null = null;
@@ -108,6 +112,34 @@ function extractRx(props: Array<{ name?: string | null; value?: string | null }>
     } else if (k.includes('axis')) {
       const parsed = parseOpticalDecimal(v);
       if (parsed !== null) axis = Math.round(parsed);
+    }
+  }
+
+  const pType = String(productType || '').toUpperCase();
+  const skipVariantFallback = pType === 'LENS_SOLUTION_CARE' || pType === 'LASHES_BEAUTY';
+  const vt = String(variantTitle || '').trim();
+  if (power === null && vt && vt !== 'Default Title' && !skipVariantFallback) {
+    if (/plano|no power|0\.00/i.test(vt)) {
+      power = 0;
+      isPlano = true;
+    } else {
+      const parts = vt.split('/').map((s) => s.trim());
+      const pParsed = parts[0] ? parseOpticalDecimal(parts[0]) : null;
+      if (pParsed !== null) {
+        power = pParsed;
+        isPlano = pParsed === 0;
+      }
+      if (parts[1]) {
+        const cParsed = parseOpticalDecimal(parts[1]);
+        if (cParsed !== null) {
+          cylinder = cParsed;
+          isPlano = false;
+        }
+      }
+      if (parts[2]) {
+        const aParsed = parseOpticalDecimal(parts[2]);
+        if (aParsed !== null) axis = Math.round(aParsed);
+      }
     }
   }
 
@@ -570,8 +602,8 @@ export async function upsertShopifyOrderFromPayload(
         continue;
       }
 
-      const { power, cylinder, axis, isPlano } = extractRx(li.properties);
       const pType = String(product.productType || '').toUpperCase();
+      const { power, cylinder, axis, isPlano } = extractRx(li.properties, li.variant_title, pType);
       const isOptical = pType === 'MEDICAL_CONTACT_LENSES' || pType === 'COLORED_CONTACT_LENSES' || power !== null || cylinder !== null;
       const powerStr = isOptical ? formatPowerValue(power, isPlano) : null;
       const cylStr = isOptical && cylinder !== null ? formatPowerValue(cylinder, false) : null;
@@ -609,7 +641,11 @@ export async function upsertShopifyOrderFromPayload(
       }
 
       const itemCostTotal = round2(costPriceQar * qty);
-      totalOrderCost = round2(totalOrderCost + itemCostTotal);
+      // Only subtract COGS from ledger profit when stock was actually deducted now;
+      // backorder items incur COGS when PO stock is later allocated.
+      if (!isBackorder) {
+        totalOrderCost = round2(totalOrderCost + itemCostTotal);
+      }
       const itemId = `ITEM-SH-${li.id || crypto.randomUUID()}`;
 
       await tx.orderItem.create({

@@ -363,7 +363,11 @@ export async function allocateAndDeductFefoBatchesInTx(
     remaining -= take;
 
     await tx.$executeRawUnsafe(
-      `UPDATE "ProductBatch" SET "quantity" = GREATEST(0, "quantity" - $1), "updatedAt" = now() WHERE "id" = $2`,
+      `UPDATE "ProductBatch"
+       SET "quantity" = GREATEST(0, "quantity" - $1),
+           "status" = CASE WHEN ("quantity" - $1) <= 0 THEN 'DEPLETED' ELSE 'ACTIVE' END,
+           "updatedAt" = now()
+       WHERE "id" = $2`,
       take,
       b.id
     );

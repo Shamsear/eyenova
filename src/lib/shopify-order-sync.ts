@@ -37,6 +37,7 @@ export interface ShopifyOrderPayload {
   fulfillment_status?: string | null;
   payment_gateway_names?: string[] | null;
   subtotal_price?: number | string | null;
+  total_line_items_price?: number | string | null;
   total_discounts?: number | string | null;
   total_price?: number | string | null;
   total_shipping_price_set?: { shop_money?: { amount?: string | number | null } | null } | null;
@@ -486,8 +487,20 @@ export async function upsertShopifyOrderFromPayload(
     const paymentStatus = isPendingBankSettlement ? 'PENDING' : isPaid ? 'PAID' : 'PENDING';
     const orderStatus = fulStatus === 'fulfilled' ? 'DELIVERED' : 'CONFIRMED';
     const invoiceStatus = isPendingBankSettlement ? 'PENDING_SETTLEMENT' : isPaid ? 'PAID' : 'ISSUED';
-    const subtotalQar = round2(payload.subtotal_price);
     const discountQar = round2(payload.total_discounts);
+    const lineItemsSum = round2(
+      (payload.line_items || []).reduce(
+        (sum, li) => sum + round2(li.price) * Math.max(1, Number(li.quantity || 1)),
+        0
+      )
+    );
+    const totalLineItemsPrice = round2(payload.total_line_items_price);
+    const subtotalQar =
+      lineItemsSum > 0
+        ? lineItemsSum
+        : totalLineItemsPrice > 0
+          ? totalLineItemsPrice
+          : round2(payload.subtotal_price);
     const deliveryFeeQar = round2(payload.total_shipping_price_set?.shop_money?.amount);
 
     await tx.order.create({

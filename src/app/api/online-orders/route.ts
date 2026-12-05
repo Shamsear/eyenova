@@ -53,6 +53,16 @@ export async function GET(req: NextRequest) {
 
     const formatted = orders.map((o) => {
       const linkedInv = o.invoice?.[0] || null;
+      const itemsSum = Math.round(
+        o.items.reduce((acc, i) => acc + Number(i.totalPriceQar || 0), 0) * 100
+      ) / 100;
+      const discountQar = Number(o.discountQar || 0);
+      const deliveryFeeQar = Number(o.deliveryFeeQar || 0);
+      const totalQar = Number(o.totalQar || 0);
+      const subtotalQar =
+        itemsSum > 0
+          ? itemsSum
+          : Number(o.subtotalQar || 0) || Math.max(0, totalQar + discountQar - deliveryFeeQar);
       return {
         id: o.id,
         orderNumber: o.orderNumber,
@@ -68,10 +78,10 @@ export async function GET(req: NextRequest) {
         customerEmail: o.customerEmail || null,
         notes: o.notes,
         hasInventoryDeficit: Boolean(o.hasInventoryDeficit || linkedInv?.hasInventoryDeficit),
-        subtotalQar: Number(o.subtotalQar || 0),
-        discountQar: Number(o.discountQar || 0),
-        deliveryFeeQar: Number(o.deliveryFeeQar || 0),
-        totalQar: Number(o.totalQar || 0),
+        subtotalQar,
+        discountQar,
+        deliveryFeeQar,
+        totalQar,
         createdAt: o.createdAt.toISOString(),
         trackingNumber: o.trackingNumber,
         invoiceId: linkedInv?.id || null,

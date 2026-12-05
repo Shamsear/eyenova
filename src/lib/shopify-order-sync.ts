@@ -385,17 +385,32 @@ export async function upsertShopifyOrderFromPayload(
             entityId: existing.orderNumber,
             details: `Auto-reconciled Shopify refund (${creditNoteNo}): -${refundToDeduct.toFixed(2)} QAR from ${dest}`,
           });
-        } else if (shRefund > 0.01 && Math.abs(round2(inv?.refundedAmountQar) - shRefund) > 0.05 && existingReturnTotal === 0) {
-          discrepancies.push({
-            orderNumber,
-            shopifyOrderId: shId,
-            type: 'REFUND_MISMATCH',
-            detail: `Refund mismatch: Shopify ${shRefund.toFixed(2)} vs POS ${round2(inv?.refundedAmountQar).toFixed(2)} QAR`,
-          });
-        }
-
-        if (isCancelled && !['CANCELLED', 'REFUNDED', 'RTO'].includes(existing.orderStatus) && unrecordedRefund <= 0.01) {
+        } else if (
+          (isCancelled || (finStatus === 'refunded' && unrecordedRefund > 0.01 && ledCashOrBankRemaining <= 0.01 && existingReturnTotal <= 0.01)) &&
+          !['CANCELLED', 'REFUNDED', 'RTO'].includes(existing.orderStatus)
+        ) {
           const now = new Date();
+          const voidRefundAmount = Math.max(0, round2(targetShopifyRefund || (finStatus === 'refunded' ? existing.totalQar : 0)));
+          if (existingReturnTotal <= 0.01) {
+            const returnNum = `RET-SH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+            const creditNoteNo = await nextSequentialNumber(tx, 'credit_note_seq', 'CN', now.getFullYear(), 5);
+            await tx.orderReturn.create({
+              data: {
+                returnNum,
+                creditNoteNo,
+                orderId: existing.id,
+                storeId,
+                reason: isCancelled ? 'SHOPIFY_CANCELLED' : 'SHOPIFY_REFUND',
+                customReason: `Shopify sync unsettled void (${opts?.createdFrom || 'sync'})`,
+                status: 'COMPLETED',
+                refundAmount: voidRefundAmount,
+                returnChannel: 'SHOPIFY',
+                refundDestination: 'PENDING_VOID',
+                processedBy: operatorName,
+                notes: `Auto-voided unsettled Shopify order (${creditNoteNo}) for ${existing.orderNumber}`,
+              },
+            });
+          }
           const itemsToRelease = await tx.orderItem.findMany({
             where: { orderId: existing.id },
             select: {
@@ -435,7 +450,7 @@ export async function upsertShopifyOrderFromPayload(
                   countedQty: 0,
                   deltaQty: rem,
                   reason: 'RETURN',
-                  note: `Shopify Cancelled (${existing.orderNumber}) +${rem}`,
+                  note: `Shopify ${isCancelled ? 'Cancelled' : 'Refunded'} (${existing.orderNumber}) +${rem}`,
                 },
               });
             }
@@ -447,7 +462,11 @@ export async function upsertShopifyOrderFromPayload(
           if (inv && !['CANCELLED', 'REFUNDED'].includes(inv.status)) {
             await tx.invoice.update({
               where: { id: inv.id },
-              data: { status: 'CANCELLED', updatedAt: now },
+              data: {
+                status: 'CANCELLED',
+                ...(voidRefundAmount > 0 ? { refundedAmountQar: voidRefundAmount } : {}),
+                updatedAt: now,
+              },
             });
           }
           await tx.order.update({
@@ -460,12 +479,19 @@ export async function upsertShopifyOrderFromPayload(
             },
           });
           await writeAuditLog(tx, {
-            action: 'SHOPIFY_ORDER_CANCELLED',
+            action: isCancelled ? 'SHOPIFY_ORDER_CANCELLED' : 'SHOPIFY_ORDER_REFUNDED',
             cashierName: operatorName,
             storeId,
             entityType: 'Order',
             entityId: existing.orderNumber,
-            details: `Auto-cancelled via Shopify ${opts?.createdFrom || 'sync'}`,
+            details: `Auto-${isCancelled ? 'cancelled' : 'voided unsettled refund'} via Shopify ${opts?.createdFrom || 'sync'}`,
+          });
+        } else if (shRefund > 0.01 && Math.abs(round2(inv?.refundedAmountQar) - shRefund) > 0.05 && existingReturnTotal === 0) {
+          discrepancies.push({
+            orderNumber,
+            shopifyOrderId: shId,
+            type: 'REFUND_MISMATCH',
+            detail: `Refund mismatch: Shopify ${shRefund.toFixed(2)} vs POS ${round2(inv?.refundedAmountQar).toFixed(2)} QAR`,
           });
         }
       }

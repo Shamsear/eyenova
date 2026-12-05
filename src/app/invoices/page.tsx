@@ -253,7 +253,7 @@ export default function InvoicesPage() {
   const [refundCommReversed, setRefundCommReversed] = useState('');
   const [refundNetClawback, setRefundNetClawback] = useState('');
   const [refundRestock, setRefundRestock] = useState(true);
-  const [refundCondition, setRefundCondition] = useState<'DAMAGED' | 'DEFECTIVE' | 'EXPIRED'>('DAMAGED');
+  const [refundCondition, setRefundCondition] = useState<'NOT_AVAILABLE' | 'DAMAGED' | 'DEFECTIVE' | 'EXPIRED'>('NOT_AVAILABLE');
   const [isCodRefusal, setIsCodRefusal] = useState(false);
   const [managerPin, setManagerPin] = useState('');
   const [returnQtyByLine, setReturnQtyByLine] = useState<Record<string, number>>({});
@@ -378,10 +378,14 @@ export default function InvoicesPage() {
       'MANUFACTURING_DEFECT',
       'EXPIRED_PRODUCT',
     ]);
-    const wasDamage = damageReasons.has(refundReason);
+    const wasNoRestock = damageReasons.has(refundReason) || refundReason === 'OUT_OF_STOCK';
     const isDamage = damageReasons.has(nextReason);
+    const isOutOfStock = nextReason === 'OUT_OF_STOCK';
     setRefundReason(nextReason);
-    if (isDamage) {
+    if (isOutOfStock) {
+      setRefundRestock(false);
+      setRefundCondition('NOT_AVAILABLE');
+    } else if (isDamage) {
       setRefundRestock(false);
       setRefundCondition(
         nextReason === 'EXPIRED_PRODUCT'
@@ -390,7 +394,7 @@ export default function InvoicesPage() {
           ? 'DEFECTIVE'
           : 'DAMAGED'
       );
-    } else if (wasDamage) {
+    } else if (wasNoRestock) {
       setRefundRestock(true);
     }
   };
@@ -412,7 +416,7 @@ export default function InvoicesPage() {
     setRefundCommReversed('');
     setRefundNetClawback('');
     setRefundRestock(true);
-    setRefundCondition('DAMAGED');
+    setRefundCondition('NOT_AVAILABLE');
     setIsCodRefusal(!paid && isCod);
     setManagerPin('');
     setRefundError('');
@@ -1869,6 +1873,7 @@ export default function InvoicesPage() {
                     className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2 text-xs text-[#0B1220] focus:border-[#1D4ED8] focus:outline-none"
                   >
                     <option value="CUSTOMER_RETURN">Customer Return / Changed Mind</option>
+                    <option value="OUT_OF_STOCK">Product Not Available / Out of Stock</option>
                     <option value="WRONGLY_TAKEN_BY_CUSTOMER">Item Wrongly Taken by Customer</option>
                     <option value="WRONG_POWER_TAKEN">Wrong Power Taken (Customer Choice)</option>
                     <option value="WRONG_COLOR_SHADE_TAKEN">Wrong Color / Shade Taken</option>
@@ -1915,16 +1920,29 @@ export default function InvoicesPage() {
 
                 {!refundRestock && (
                   <div className="pt-1.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-rose-700">
-                      Kept Out of Stock — logged to Batches -&gt; Damaged / Write-Offs:
+                    <span
+                      className={`text-[11px] font-medium ${
+                        refundCondition === 'NOT_AVAILABLE' ? 'text-[#1E3A8A]' : 'text-rose-700'
+                      }`}
+                    >
+                      {refundCondition === 'NOT_AVAILABLE'
+                        ? 'Product Not Available — no shelf restock or write-off loss:'
+                        : 'Kept Out of Stock — logged to Batches -> Damaged / Write-Offs:'}
                     </span>
                     <select
                       value={refundCondition}
                       onChange={(e) =>
-                        setRefundCondition(e.target.value as 'DAMAGED' | 'DEFECTIVE' | 'EXPIRED')
+                        setRefundCondition(
+                          e.target.value as 'NOT_AVAILABLE' | 'DAMAGED' | 'DEFECTIVE' | 'EXPIRED'
+                        )
                       }
-                      className="h-8 bg-white border border-rose-300 rounded-lg px-2 text-xs text-rose-900 font-medium focus:outline-none"
+                      className={`h-8 bg-white border rounded-lg px-2 text-xs font-medium focus:outline-none ${
+                        refundCondition === 'NOT_AVAILABLE'
+                          ? 'border-[#C7D2FE] text-[#1E3A8A]'
+                          : 'border-rose-300 text-rose-900'
+                      }`}
                     >
+                      <option value="NOT_AVAILABLE">Not Available (No Write-Off)</option>
                       <option value="DAMAGED">Damaged / Opened Box</option>
                       <option value="DEFECTIVE">Manufacturing Defect</option>
                       <option value="EXPIRED">Expired Shelf Life</option>
@@ -1982,7 +2000,9 @@ export default function InvoicesPage() {
                   <span>
                     {modalPaid
                       ? !refundRestock
-                        ? 'Confirm Return & Log Damage'
+                        ? refundCondition === 'NOT_AVAILABLE'
+                          ? 'Confirm Refund (No Restock)'
+                          : 'Confirm Return & Log Damage'
                         : 'Confirm Return & Restock'
                       : 'Confirm Void / RTO Return'}
                   </span>

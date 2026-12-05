@@ -33,7 +33,7 @@ export type RefundDestinationType =
   | 'AGGREGATOR_CLAWBACK'
   | 'PENDING_VOID';
 
-export type ReturnItemCondition = 'RESTOCKED' | 'DAMAGED' | 'EXPIRED' | 'DEFECTIVE';
+export type ReturnItemCondition = 'RESTOCKED' | 'NOT_AVAILABLE' | 'DAMAGED' | 'EXPIRED' | 'DEFECTIVE';
 
 export interface RefundLineRequest {
   orderItemId?: string;
@@ -478,55 +478,71 @@ export async function processInvoiceRefund(
             restockBatchPrefix: 'RET',
           });
         } else if (!shouldRestock && (!matchedOi || !matchedOi.isBackorder)) {
-          // Record damaged/expired/defective write-off cleanly instead of silently discarding
-          const unitCost = matchedOi?.isFoc
-            ? 0
-            : Number(matchedOi?.costPriceQar || 0) > 0
-              ? Number(matchedOi?.costPriceQar || 0)
-              : Number(matchedOi?.prodCostPriceQar || 0);
-          const itemLoss = Math.round(unitCost * item.quantityToReturn * 100) / 100;
-          totalWriteOffLoss += itemLoss;
+          if (itemCondition === 'NOT_AVAILABLE') {
+            await tx.stockAdjustment.create({
+              data: {
+                id: crypto.randomUUID(),
+                productId: item.productId,
+                storeId,
+                batchId: sourceBatchId,
+                systemQty: 0,
+                countedQty: 0,
+                deltaQty: 0,
+                reason: 'RETURN_UNFULFILLED',
+                note: `${returnNum} (${creditNoteNo}): ${item.quantityToReturn}x refunded as NOT_AVAILABLE (no restock or write-off)`,
+              },
+            });
+          } else {
+            // Record damaged/expired/defective write-off cleanly instead of silently discarding
+            const unitCost = matchedOi?.isFoc
+              ? 0
+              : Number(matchedOi?.costPriceQar || 0) > 0
+                ? Number(matchedOi?.costPriceQar || 0)
+                : Number(matchedOi?.prodCostPriceQar || 0);
+            const itemLoss = Math.round(unitCost * item.quantityToReturn * 100) / 100;
+            totalWriteOffLoss += itemLoss;
 
-          const writeOffReason =
-            itemCondition === 'EXPIRED'
-              ? 'EXPIRED'
-              : itemCondition === 'DEFECTIVE'
-                ? 'DEFECTIVE_BATCH'
-                : 'DAMAGED_LEAKAGE';
+            const writeOffReason =
+              itemCondition === 'EXPIRED'
+                ? 'EXPIRED'
+                : itemCondition === 'DEFECTIVE'
+                  ? 'DEFECTIVE_BATCH'
+                  : 'DAMAGED_LEAKAGE';
 
-          await tx.$executeRawUnsafe(
-            `
-            INSERT INTO "InventoryWriteOff"
-              ("id", "productId", "batchId", "power", "cylinder", "axis", "quantity", "unitCostQar", "totalLossQar", "reason", "writtenOffBy", "date", "notes", "createdAt")
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::"WriteoffReason", $11, now(), $12, now())
-            `,
-            crypto.randomUUID(),
-            item.productId,
-            sourceBatchId,
-            retPower,
-            retCyl,
-            retAxis,
-            item.quantityToReturn,
-            unitCost,
-            itemLoss,
-            writeOffReason,
-            approverName,
-            `Non-restocked return ${returnNum} (${creditNoteNo}) for ${inv.invoiceNumber} — Condition: ${itemCondition}`
-          );
+            await tx.$executeRawUnsafe(
+              `
+              INSERT INTO "InventoryWriteOff"
+                ("id", "productId", "batchId", "power", "cylinder", "axis", "quantity", "unitCostQar", "totalLossQar", "reason", "writtenOffBy", "date", "notes", "createdAt")
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::"WriteoffReason", $11, now(), $12, now())
+              `,
+              crypto.randomUUID(),
+              item.productId,
+              sourceBatchId,
+              retPower,
+              retCyl,
+              retAxis,
+              item.quantityToReturn,
+              unitCost,
+              itemLoss,
+              writeOffReason,
+              approverName,
+              `Non-restocked return ${returnNum} (${creditNoteNo}) for ${inv.invoiceNumber} — Condition: ${itemCondition}`
+            );
 
-          await tx.stockAdjustment.create({
-            data: {
-              id: crypto.randomUUID(),
-              productId: item.productId,
-              storeId,
-              batchId: sourceBatchId,
-              systemQty: 0,
-              countedQty: 0,
-              deltaQty: 0,
-              reason: 'RETURN_SCRAP',
-              note: `${returnNum} (${creditNoteNo}): ${item.quantityToReturn}x returned as ${itemCondition} (not restocked to shelf)`,
-            },
-          });
+            await tx.stockAdjustment.create({
+              data: {
+                id: crypto.randomUUID(),
+                productId: item.productId,
+                storeId,
+                batchId: sourceBatchId,
+                systemQty: 0,
+                countedQty: 0,
+                deltaQty: 0,
+                reason: 'RETURN_SCRAP',
+                note: `${returnNum} (${creditNoteNo}): ${item.quantityToReturn}x returned as ${itemCondition} (not restocked to shelf)`,
+              },
+            });
+          }
         }
 
         await tx.$executeRawUnsafe(

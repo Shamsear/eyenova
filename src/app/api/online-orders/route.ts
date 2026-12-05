@@ -373,7 +373,7 @@ export async function POST(req: NextRequest) {
         .trim()
         .toUpperCase();
       const validCond: ReturnItemCondition = (
-        ['RESTOCKED', 'DAMAGED', 'EXPIRED', 'DEFECTIVE'].includes(condRaw)
+        ['RESTOCKED', 'NOT_AVAILABLE', 'DAMAGED', 'EXPIRED', 'DEFECTIVE'].includes(condRaw)
           ? condRaw
           : restockToInventory
           ? 'RESTOCKED'

@@ -8,10 +8,16 @@ import {
 } from '@/lib/reports-pdf';
 import { FileText, Download } from 'lucide-react';
 
+interface ChannelChoice {
+  channel: string;
+  channelLabel: string;
+}
+
 interface CustomPdfModalProps {
   open: boolean;
   onClose: () => void;
   initialOptions: ReportsPdfOptions;
+  channels: ChannelChoice[];
   onGeneratePdf: (opts: ReportsPdfOptions) => void;
   onExportCsv: (opts: ReportsPdfOptions) => void;
 }
@@ -20,6 +26,7 @@ export function CustomPdfModal({
   open,
   onClose,
   initialOptions,
+  channels,
   onGeneratePdf,
   onExportCsv,
 }: CustomPdfModalProps) {
@@ -51,6 +58,26 @@ export function CustomPdfModal({
     }));
   };
 
+  const handleThisChannelOnlyPdf = () => {
+    const ch = (opts.channelFilter || 'ALL').toUpperCase();
+    if (!ch || ch === 'ALL') return;
+    const chLabel = opts.channelFilterLabel || ch;
+    const next: ReportsPdfOptions = {
+      ...opts,
+      includeSummaryCards: true,
+      includeTimelineBreakdown: false,
+      includeOrdersLedger: true,
+      includeChannelsSummary: true,
+      includePaymentsSummary: false,
+      includePnlAndOpex: false,
+      colOrderChannel: false,
+      colOrderStatus: true,
+      reportTitle: `${chLabel.toUpperCase()} — CHANNEL ONLY REPORT`,
+    };
+    onGeneratePdf(next);
+    onClose();
+  };
+
   const selectAll = () => {
     setOpts((prev) => ({
       ...prev,
@@ -73,12 +100,14 @@ export function CustomPdfModal({
     opts.includePaymentsSummary ||
     opts.includePnlAndOpex;
 
+  const isSingleChannel = Boolean(opts.channelFilter && opts.channelFilter !== 'ALL');
+
   return (
     <ResponsiveDialog
       open={open}
       onClose={onClose}
       title="Custom Report & Section Builder"
-      subtitle="Pick only the sections and columns needed, or click 'Only' on any section"
+      subtitle="Pick a specific Sales Channel, optional sections, and only needed columns"
       maxWidthClass="sm:max-w-2xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,6 +148,42 @@ export function CustomPdfModal({
       }
     >
       <div className="p-4 space-y-3 text-xs">
+        {/* Sales Channel Filter */}
+        <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#EFF6FF]/60 border border-[#BFDBFE]">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#1E40AF] font-bold">
+            Sales Channel:
+          </span>
+          <select
+            value={opts.channelFilter || 'ALL'}
+            onChange={(e) => {
+              const key = e.target.value;
+              const match = channels.find((c) => c.channel === key);
+              setOpts((prev) => ({
+                ...prev,
+                channelFilter: key,
+                channelFilterLabel: key === 'ALL' ? 'All Sales Channels' : (match?.channelLabel || key),
+              }));
+            }}
+            className="flex-1 min-w-[180px] h-8 px-2.5 rounded-lg border border-blue-200 bg-white text-xs font-semibold text-[#0B1220] focus:outline-hidden focus:border-[#1D4ED8]"
+          >
+            <option value="ALL">All Sales Channels</option>
+            {channels.map((ch) => (
+              <option key={ch.channel} value={ch.channel}>
+                {ch.channelLabel}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={!isSingleChannel}
+            onClick={handleThisChannelOnlyPdf}
+            className="h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-bold disabled:opacity-40 cursor-pointer shrink-0"
+            title="Export PDF containing only the selected sales channel"
+          >
+            This Channel PDF Only
+          </button>
+        </div>
+
         {/* Quick Presets */}
         <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-[#E2E8F0]">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-bold mr-1">
@@ -150,7 +215,7 @@ export function CustomPdfModal({
             onClick={() => isolate('CHANNELS')}
             className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 font-semibold cursor-pointer"
           >
-            Channels &amp; Tenders Only
+            Channels &amp; Tenders
           </button>
           <button
             type="button"
@@ -252,6 +317,10 @@ export function CustomPdfModal({
                 <span>Customer</span>
               </label>
               <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colOrderStatus} onChange={() => toggle('colOrderStatus')} />
+                <span>Settle Status</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
                 <input type="checkbox" checked={opts.colOrderSold} onChange={() => toggle('colOrderSold')} />
                 <span>Sold</span>
               </label>
@@ -275,67 +344,82 @@ export function CustomPdfModal({
           )}
         </div>
 
-        {/* 3 & 4. Channels & Tenders */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="p-3 rounded-xl border border-[#E2E8F0] space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 font-bold text-[#0B1220] cursor-pointer">
-                <input type="checkbox" checked={opts.includeChannelsSummary} onChange={() => toggle('includeChannelsSummary')} />
-                <span>3. Sales Channels</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => isolate('CHANNELS')}
-                className="px-2 py-0.5 rounded border border-[#E2E8F0] text-[10px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
-              >
-                Only
-              </button>
-            </div>
-            {opts.includeChannelsSummary && (
-              <div className="flex flex-wrap gap-x-3 gap-y-1 pl-5 text-[11px] text-slate-700">
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={opts.colChannelOrders} onChange={() => toggle('colChannelOrders')} />
-                  <span>Orders</span>
-                </label>
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={opts.colChannelSold} onChange={() => toggle('colChannelSold')} />
-                  <span>Sold</span>
-                </label>
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={opts.colChannelProfit} onChange={() => toggle('colChannelProfit')} />
-                  <span>Profit</span>
-                </label>
-              </div>
-            )}
+        {/* 3. Sales Channels (Full Cost, Commission, Profit & Margin) */}
+        <div className="p-3 rounded-xl border border-[#E2E8F0] space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="inline-flex items-center gap-2 font-bold text-[#0B1220] cursor-pointer">
+              <input type="checkbox" checked={opts.includeChannelsSummary} onChange={() => toggle('includeChannelsSummary')} />
+              <span>3. Performance by Sales Channel (Cost, Commission, Profit &amp; Margin)</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => isolate('CHANNELS')}
+              className="px-2 py-0.5 rounded border border-[#E2E8F0] text-[10px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              Only
+            </button>
           </div>
+          {opts.includeChannelsSummary && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pl-5 text-[11px] text-slate-700">
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelOrders} onChange={() => toggle('colChannelOrders')} />
+                <span>Orders</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelSettled} onChange={() => toggle('colChannelSettled')} />
+                <span>Settled / Pend</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelSold} onChange={() => toggle('colChannelSold')} />
+                <span>Sold</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelCost} onChange={() => toggle('colChannelCost')} />
+                <span>Cost (COGS)</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelComm} onChange={() => toggle('colChannelComm')} />
+                <span>Commission</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelProfit} onChange={() => toggle('colChannelProfit')} />
+                <span>Net Profit</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colChannelMargin} onChange={() => toggle('colChannelMargin')} />
+                <span>Margin %</span>
+              </label>
+            </div>
+          )}
+        </div>
 
-          <div className="p-3 rounded-xl border border-[#E2E8F0] space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 font-bold text-[#0B1220] cursor-pointer">
-                <input type="checkbox" checked={opts.includePaymentsSummary} onChange={() => toggle('includePaymentsSummary')} />
-                <span>4. Payment Tenders</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => isolate('PAYMENTS')}
-                className="px-2 py-0.5 rounded border border-[#E2E8F0] text-[10px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
-              >
-                Only
-              </button>
-            </div>
-            {opts.includePaymentsSummary && (
-              <div className="flex flex-wrap gap-x-3 gap-y-1 pl-5 text-[11px] text-slate-700">
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={opts.colPaymentCount} onChange={() => toggle('colPaymentCount')} />
-                  <span>Tx Count</span>
-                </label>
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={opts.colPaymentTotal} onChange={() => toggle('colPaymentTotal')} />
-                  <span>Total (QAR)</span>
-                </label>
-              </div>
-            )}
+        {/* 4. Payment Tenders */}
+        <div className="p-3 rounded-xl border border-[#E2E8F0] space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="inline-flex items-center gap-2 font-bold text-[#0B1220] cursor-pointer">
+              <input type="checkbox" checked={opts.includePaymentsSummary} onChange={() => toggle('includePaymentsSummary')} />
+              <span>4. Payment Tenders</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => isolate('PAYMENTS')}
+              className="px-2 py-0.5 rounded border border-[#E2E8F0] text-[10px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              Only
+            </button>
           </div>
+          {opts.includePaymentsSummary && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pl-5 text-[11px] text-slate-700">
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colPaymentCount} onChange={() => toggle('colPaymentCount')} />
+                <span>Tx Count</span>
+              </label>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={opts.colPaymentTotal} onChange={() => toggle('colPaymentTotal')} />
+                <span>Total (QAR)</span>
+              </label>
+            </div>
+          )}
         </div>
 
         {/* 5. Income Statement & OPEX */}

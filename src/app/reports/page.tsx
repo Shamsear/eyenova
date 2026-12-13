@@ -312,7 +312,18 @@ export default function ReportsPage() {
   const handleExportCustomCsv = (opt: ReportsPdfOptions) => {
     if (!report) return;
     const lines: string[] = [];
-    if (opt.includeTimelineBreakdown) {
+    const chFilter = (opt.channelFilter || 'ALL').toUpperCase();
+    const hasCh = Boolean(chFilter && chFilter !== 'ALL');
+    const ordersSrc = hasCh
+      ? report.periodOrdersList.filter(
+          (o) => (o.channelKey || '').toUpperCase() === chFilter || o.channelName.toUpperCase() === (opt.channelFilterLabel || '').toUpperCase()
+        )
+      : report.periodOrdersList;
+    const channelsSrc = hasCh
+      ? report.channelBreakdown.filter((c) => c.channel.toUpperCase() === chFilter)
+      : report.channelBreakdown;
+
+    if (opt.includeTimelineBreakdown && !hasCh) {
       const hdr = ['Period'];
       if (opt.colTimelineOrders) hdr.push('Orders');
       if (opt.colTimelineSold) hdr.push('Sold QAR');
@@ -345,7 +356,7 @@ export default function ReportsPage() {
       if (opt.colOrderProfit) hdr.push('Net Profit QAR');
       if (opt.colOrderMargin) hdr.push('Margin %');
       lines.push(hdr.join(','));
-      for (const o of report.periodOrdersList) {
+      for (const o of ordersSrc) {
         const row: string[] = [];
         if (opt.colOrderDate) row.push(`"${o.createdAtDisplay}"`);
         row.push(`"${o.orderNumber}"`);
@@ -360,7 +371,7 @@ export default function ReportsPage() {
       }
       lines.push('');
     }
-    if (opt.includePaymentsSummary) {
+    if (opt.includePaymentsSummary && !hasCh) {
       const hdr = ['Payment Method'];
       if (opt.colPaymentTotal) hdr.push('Total QAR');
       if (opt.colPaymentCount) hdr.push('Order Count');
@@ -375,15 +386,19 @@ export default function ReportsPage() {
     }
     if (opt.includeChannelsSummary) {
       const hdr = ['Sales Channel', 'Channel Label'];
-      if (opt.colChannelSold) hdr.push('Total QAR');
+      if (opt.colChannelOrders) hdr.push('Orders');
+      if (opt.colChannelSold) hdr.push('Sold QAR');
+      if (opt.colChannelCost) hdr.push('Cost QAR');
+      if (opt.colChannelComm) hdr.push('Commission QAR');
       if (opt.colChannelProfit) hdr.push('Net Profit QAR');
-      if (opt.colChannelOrders) hdr.push('Order Count');
       lines.push(hdr.join(','));
-      for (const c of report.channelBreakdown) {
+      for (const c of channelsSrc) {
         const row = [`"${c.channel}"`, `"${c.channelLabel}"`];
-        if (opt.colChannelSold) row.push(c.total.toFixed(2));
-        if (opt.colChannelProfit) row.push(c.netProfit.toFixed(2));
         if (opt.colChannelOrders) row.push(String(c.count));
+        if (opt.colChannelSold) row.push(c.total.toFixed(2));
+        if (opt.colChannelCost) row.push(Number(c.cost || 0).toFixed(2));
+        if (opt.colChannelComm) row.push(Number(c.commission || 0).toFixed(2));
+        if (opt.colChannelProfit) row.push(c.netProfit.toFixed(2));
         lines.push(row.join(','));
       }
       lines.push('');
@@ -1049,6 +1064,7 @@ export default function ReportsPage() {
           open={true}
           onClose={() => setIsCustomPdfOpen(false)}
           initialOptions={pdfOptions}
+          channels={report?.channelBreakdown || []}
           onGeneratePdf={handleGenerateCustomPdf}
           onExportCsv={(opts) => {
             setPdfOptions(opts);

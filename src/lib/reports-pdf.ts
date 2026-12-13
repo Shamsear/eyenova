@@ -15,6 +15,8 @@ export interface ReportsPdfExpenseRow {
 
 export interface ReportsPdfOptions {
   reportTitle?: string;
+  channelFilter?: string;
+  channelFilterLabel?: string;
   landscape?: boolean;
   includeSummaryCards: boolean;
   includeTimelineBreakdown: boolean;
@@ -34,6 +36,7 @@ export interface ReportsPdfOptions {
   colOrderDate: boolean;
   colOrderChannel: boolean;
   colOrderCustomer: boolean;
+  colOrderStatus: boolean;
   colOrderSold: boolean;
   colOrderCost: boolean;
   colOrderComm: boolean;
@@ -41,8 +44,12 @@ export interface ReportsPdfOptions {
   colOrderMargin: boolean;
   // Channels columns (Channel always shown)
   colChannelOrders: boolean;
+  colChannelSettled: boolean;
   colChannelSold: boolean;
+  colChannelCost: boolean;
+  colChannelComm: boolean;
   colChannelProfit: boolean;
+  colChannelMargin: boolean;
   // Payment columns (Tender always shown)
   colPaymentCount: boolean;
   colPaymentTotal: boolean;
@@ -62,6 +69,8 @@ export interface ReportsPdfOptions {
 
 export const DEFAULT_REPORTS_PDF_OPTIONS: ReportsPdfOptions = {
   reportTitle: '',
+  channelFilter: 'ALL',
+  channelFilterLabel: 'All Sales Channels',
   landscape: false,
   includeSummaryCards: true,
   includeTimelineBreakdown: true,
@@ -79,14 +88,19 @@ export const DEFAULT_REPORTS_PDF_OPTIONS: ReportsPdfOptions = {
   colOrderDate: true,
   colOrderChannel: true,
   colOrderCustomer: true,
+  colOrderStatus: false,
   colOrderSold: true,
   colOrderCost: true,
   colOrderComm: true,
   colOrderProfit: true,
   colOrderMargin: true,
   colChannelOrders: true,
+  colChannelSettled: true,
   colChannelSold: true,
+  colChannelCost: true,
+  colChannelComm: true,
   colChannelProfit: true,
+  colChannelMargin: true,
   colPaymentCount: true,
   colPaymentTotal: true,
   includePnlCogs: true,
@@ -153,6 +167,8 @@ export interface ReportsPdfPayload {
     channelLabel: string;
     count: number;
     total: number;
+    cost?: number;
+    commission?: number;
     netProfit: number;
   }[];
   paymentBreakdown: {
@@ -258,48 +274,129 @@ export function downloadReportsPdf(
   const margin = 12;
   const usableW = pageWidth - margin * 2;
 
+  const chFilter = (opt.channelFilter || 'ALL').trim().toUpperCase();
+  const hasChannelFilter = Boolean(chFilter && chFilter !== 'ALL');
+
+  const ordersSource = hasChannelFilter
+    ? data.periodOrdersList.filter((o) => {
+        const key = (o.channelKey || '').toUpperCase();
+        return key === chFilter || o.channelName.toUpperCase() === (opt.channelFilterLabel || '').toUpperCase();
+      })
+    : data.periodOrdersList;
+
+  const channelsSource = hasChannelFilter
+    ? data.channelBreakdown.filter((c) => c.channel.toUpperCase() === chFilter)
+    : data.channelBreakdown;
+
+  const paymentsSource = hasChannelFilter
+    ? Array.from(
+        ordersSource.reduce((map, o) => {
+          const m = o.paymentMethod || 'OTHER';
+          const prev = map.get(m) || { count: 0, total: 0 };
+          prev.count += 1;
+          prev.total += Number(o.netSoldQar || 0);
+          map.set(m, prev);
+          return map;
+        }, new Map<string, { count: number; total: number }>())
+      )
+        .map(([method, v]) => ({ method, count: v.count, total: v.total }))
+        .sort((a, b) => b.total - a.total)
+    : data.paymentBreakdown;
+
+  const timelineSource = hasChannelFilter
+    ? Array.from(
+        ordersSource.reduce((map, o) => {
+          const dayKey = (o.createdAtDisplay || '').slice(0, 10) || 'Period';
+          const cur = map.get(dayKey) || {
+            periodLabel: dayKey,
+            ordersCount: 0,
+            revenue: 0,
+            cost: 0,
+            commission: 0,
+            profit: 0,
+          };
+          cur.ordersCount += 1;
+          cur.revenue += Number(o.netSoldQar || 0);
+          cur.cost += Number(o.totalCogsQar || 0);
+          cur.commission += Number(o.commissionQar || 0);
+          cur.profit += Number(o.netProfitQar || 0);
+          map.set(dayKey, cur);
+          return map;
+        }, new Map<string, { periodLabel: string; ordersCount: number; revenue: number; cost: number; commission: number; profit: number }>())
+      ).map(([, v]) => ({
+        ...v,
+        marginPercent: v.revenue > 0 ? (v.profit / v.revenue) * 100 : 0,
+      }))
+    : data.timeGroupedSales;
+
+  const kpiOrders = hasChannelFilter ? ordersSource.length : data.summary.periodOrders;
+  const kpiSold = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.netSoldQar, 0) : data.summary.grossRevenue;
+  const kpiCost = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.totalCogsQar, 0) : data.summary.totalCost;
+  const kpiComm = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.commissionQar, 0) : data.summary.totalCommission;
+  const kpiProfit = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.netProfitQar, 0) : data.summary.grossProfit;
+  const kpiMargin = kpiSold > 0 ? (kpiProfit / kpiSold) * 100 : 0;
+  const kpiAvg = kpiOrders > 0 ? kpiSold / kpiOrders : 0;
+
+  const chLabelUpper = (opt.channelFilterLabel || chFilter).toUpperCase();
   const badgeTitle =
     (opt.reportTitle || '').trim().toUpperCase() ||
-    `${(data.groupingLabel || 'DAILY').toUpperCase()} SALES & PROFIT REPORT`;
+    (hasChannelFilter
+      ? `${chLabelUpper} — ${(data.groupingLabel || 'DAILY').toUpperCase()} AUDIT`
+      : `${(data.groupingLabel || 'DAILY').toUpperCase()} SALES & PROFIT REPORT`);
   renderBrandHeader(doc, data, badgeTitle);
 
   let y = 28;
   let secNum = 0;
 
+  if (hasChannelFilter) {
+    doc.setFillColor(239, 246, 255);
+    doc.setDrawColor(191, 219, 254);
+    doc.roundedRect(margin, y, usableW, 6.5, 1, 1, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(30, 64, 175);
+    doc.text(
+      `Filtered Sales Channel: ${opt.channelFilterLabel || chFilter} (${ordersSource.length} orders in period)`,
+      margin + 3,
+      y + 4.3
+    );
+    y += 9;
+  }
+
   if (opt.includeSummaryCards) {
     const cards = [
       {
         label: 'TOTAL SOLD',
-        val: `${fmt(data.summary.grossRevenue)} QAR`,
-        sub: `${data.summary.periodOrders} paid orders`,
+        val: `${fmt(kpiSold)} QAR`,
+        sub: `${kpiOrders} paid orders`,
         bg: [239, 246, 255] as [number, number, number],
         fg: [30, 64, 175] as [number, number, number],
       },
       {
         label: 'TOTAL COST (COGS)',
-        val: `${fmt(data.summary.totalCost)} QAR`,
+        val: `${fmt(kpiCost)} QAR`,
         sub: 'Wholesale costs',
         bg: [255, 251, 235] as [number, number, number],
         fg: [146, 64, 14] as [number, number, number],
       },
       {
         label: 'COMMISSIONS',
-        val: `-${fmt(data.summary.totalCommission)} QAR`,
-        sub: 'Delivery apps',
+        val: `-${fmt(kpiComm)} QAR`,
+        sub: 'Settled app / card fees',
         bg: [255, 247, 237] as [number, number, number],
         fg: [154, 52, 18] as [number, number, number],
       },
       {
         label: 'TRADING PROFIT',
-        val: `${fmt(data.summary.grossProfit)} QAR`,
-        sub: `Margin: ${data.summary.grossMargin.toFixed(1)}%`,
+        val: `${fmt(kpiProfit)} QAR`,
+        sub: `Margin: ${kpiMargin.toFixed(1)}%`,
         bg: [240, 253, 244] as [number, number, number],
         fg: [22, 101, 52] as [number, number, number],
       },
       {
         label: 'AVG BASKET',
-        val: `${fmt(data.summary.avgBasket)} QAR`,
-        sub: `OPEX: -${fmt(data.summary.totalOpex)}`,
+        val: `${fmt(kpiAvg)} QAR`,
+        sub: hasChannelFilter ? `${opt.channelFilterLabel || chFilter}` : `OPEX: -${fmt(data.summary.totalOpex)}`,
         bg: [245, 245, 244] as [number, number, number],
         fg: [41, 37, 36] as [number, number, number],
       },
@@ -348,7 +445,7 @@ export function downloadReportsPdf(
     if (opt.colTimelineProfit) { tlHead.push('Profit (QAR)'); tlColStyles[ci++] = { halign: 'right' }; }
     if (opt.colTimelineMargin) { tlHead.push('Margin %'); tlColStyles[ci++] = { halign: 'right' }; }
 
-    const tlBody = data.timeGroupedSales.map((r) => {
+    const tlBody = timelineSource.map((r) => {
       const row: string[] = [r.periodLabel];
       if (opt.colTimelineOrders) row.push(String(r.ordersCount));
       if (opt.colTimelineSold) row.push(fmt(r.revenue));
@@ -358,13 +455,13 @@ export function downloadReportsPdf(
       if (opt.colTimelineMargin) row.push(`${r.marginPercent.toFixed(1)}%`);
       return row;
     });
-    const tlTotal: string[] = [`TOTAL (${data.timeGroupedSales.length} Periods)`];
-    if (opt.colTimelineOrders) tlTotal.push(String(data.summary.periodOrders));
-    if (opt.colTimelineSold) tlTotal.push(`${fmt(data.summary.grossRevenue)} QAR`);
-    if (opt.colTimelineCost) tlTotal.push(`${fmt(data.summary.totalCost)} QAR`);
-    if (opt.colTimelineComm) tlTotal.push(data.summary.totalCommission > 0 ? `-${fmt(data.summary.totalCommission)} QAR` : '0.00 QAR');
-    if (opt.colTimelineProfit) tlTotal.push(`${fmt(data.summary.grossProfit)} QAR`);
-    if (opt.colTimelineMargin) tlTotal.push(`${data.summary.grossMargin.toFixed(1)}%`);
+    const tlTotal: string[] = [`TOTAL (${timelineSource.length} Periods)`];
+    if (opt.colTimelineOrders) tlTotal.push(String(kpiOrders));
+    if (opt.colTimelineSold) tlTotal.push(`${fmt(kpiSold)} QAR`);
+    if (opt.colTimelineCost) tlTotal.push(`${fmt(kpiCost)} QAR`);
+    if (opt.colTimelineComm) tlTotal.push(kpiComm > 0 ? `-${fmt(kpiComm)} QAR` : '0.00 QAR');
+    if (opt.colTimelineProfit) tlTotal.push(`${fmt(kpiProfit)} QAR`);
+    if (opt.colTimelineMargin) tlTotal.push(`${kpiMargin.toFixed(1)}%`);
     tlBody.push(tlTotal);
 
     autoTable(doc, {
@@ -377,7 +474,7 @@ export function downloadReportsPdf(
       headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
       columnStyles: tlColStyles,
       didParseCell: (hookData) => {
-        if (hookData.section === 'body' && hookData.row.index === data.timeGroupedSales.length) {
+        if (hookData.section === 'body' && hookData.row.index === timelineSource.length) {
           hookData.cell.styles.fillColor = [239, 246, 255];
           hookData.cell.styles.fontStyle = 'bold';
         }
@@ -388,7 +485,7 @@ export function downloadReportsPdf(
   }
 
   // Orders Ledger
-  if (opt.includeOrdersLedger && data.periodOrdersList.length > 0) {
+  if (opt.includeOrdersLedger && ordersSource.length > 0) {
     if (y > pageHeight - 50) {
       doc.addPage();
       y = 14;
@@ -397,7 +494,7 @@ export function downloadReportsPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(15, 76, 129);
-    doc.text(`${secNum}. Complete Sales Orders Ledger (${data.periodOrdersList.length} Transactions)`, margin, y);
+    doc.text(`${secNum}. Sales Orders Ledger (${ordersSource.length} Transactions)`, margin, y);
 
     const ordHead: string[] = [];
     const ordColStyles: Record<number, { halign?: 'left' | 'center' | 'right' }> = {};
@@ -406,18 +503,22 @@ export function downloadReportsPdf(
     ordHead.push('Order #'); oci++;
     if (opt.colOrderChannel) { ordHead.push('Channel'); oci++; }
     if (opt.colOrderCustomer) { ordHead.push('Customer'); oci++; }
+    if (opt.colOrderStatus) { ordHead.push('Settle'); ordColStyles[oci++] = { halign: 'center' }; }
     if (opt.colOrderSold) { ordHead.push('Sold'); ordColStyles[oci++] = { halign: 'right' }; }
     if (opt.colOrderCost) { ordHead.push('Cost'); ordColStyles[oci++] = { halign: 'right' }; }
     if (opt.colOrderComm) { ordHead.push('Comm'); ordColStyles[oci++] = { halign: 'right' }; }
     if (opt.colOrderProfit) { ordHead.push('Profit'); ordColStyles[oci++] = { halign: 'right' }; }
     if (opt.colOrderMargin) { ordHead.push('Margin'); ordColStyles[oci++] = { halign: 'right' }; }
 
-    const ordBody = data.periodOrdersList.slice(0, 400).map((o) => {
+    const slicedOrders = ordersSource.slice(0, 400);
+    const ordBody = slicedOrders.map((o) => {
+      const isSettled = String(o.paymentStatus || '').toUpperCase() === 'PAID';
       const row: string[] = [];
       if (opt.colOrderDate) row.push(o.createdAtDisplay);
       row.push(o.orderNumber);
       if (opt.colOrderChannel) row.push(o.channelName);
       if (opt.colOrderCustomer) row.push(o.customerName || 'Walk-in');
+      if (opt.colOrderStatus) row.push(isSettled ? 'SETTLED' : 'PENDING');
       if (opt.colOrderSold) row.push(fmt(o.netSoldQar));
       if (opt.colOrderCost) row.push(fmt(o.totalCogsQar));
       if (opt.colOrderComm) row.push(o.commissionQar > 0 ? `-${fmt(o.commissionQar)}` : '0.00');
@@ -425,6 +526,25 @@ export function downloadReportsPdf(
       if (opt.colOrderMargin) row.push(`${o.profitMarginPercent.toFixed(1)}%`);
       return row;
     });
+
+    const ordSoldTot = slicedOrders.reduce((s, o) => s + o.netSoldQar, 0);
+    const ordCostTot = slicedOrders.reduce((s, o) => s + o.totalCogsQar, 0);
+    const ordCommTot = slicedOrders.reduce((s, o) => s + o.commissionQar, 0);
+    const ordProfitTot = slicedOrders.reduce((s, o) => s + o.netProfitQar, 0);
+    const ordMarginTot = ordSoldTot > 0 ? (ordProfitTot / ordSoldTot) * 100 : 0;
+
+    const ordTotalRow: string[] = [];
+    if (opt.colOrderDate) ordTotalRow.push(`TOTAL (${slicedOrders.length})`);
+    ordTotalRow.push(opt.colOrderDate ? '' : `TOTAL (${slicedOrders.length})`);
+    if (opt.colOrderChannel) ordTotalRow.push('');
+    if (opt.colOrderCustomer) ordTotalRow.push('');
+    if (opt.colOrderStatus) ordTotalRow.push('');
+    if (opt.colOrderSold) ordTotalRow.push(fmt(ordSoldTot));
+    if (opt.colOrderCost) ordTotalRow.push(fmt(ordCostTot));
+    if (opt.colOrderComm) ordTotalRow.push(ordCommTot > 0 ? `-${fmt(ordCommTot)}` : '0.00');
+    if (opt.colOrderProfit) ordTotalRow.push(fmt(ordProfitTot));
+    if (opt.colOrderMargin) ordTotalRow.push(`${ordMarginTot.toFixed(1)}%`);
+    ordBody.push(ordTotalRow);
 
     autoTable(doc, {
       startY: y + 2,
@@ -435,91 +555,162 @@ export function downloadReportsPdf(
       styles: { fontSize: 6.5, cellPadding: 1.5 },
       headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
       columnStyles: ordColStyles,
+      didParseCell: (hookData) => {
+        if (hookData.section === 'body' && hookData.row.index === slicedOrders.length) {
+          hookData.cell.styles.fillColor = [239, 246, 255];
+          hookData.cell.styles.fontStyle = 'bold';
+        }
+      },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     y = ((doc as any).lastAutoTable?.finalY || y + 20) + 6;
   }
 
-  // Channels & Payment Tenders
-  if (opt.includeChannelsSummary || opt.includePaymentsSummary) {
+  // Channels Summary (with Cost, Commission, Net Profit & Margin %)
+  if (opt.includeChannelsSummary) {
     if (y > pageHeight - 55) {
       doc.addPage();
       y = 14;
     }
-    const sideBySide = opt.includeChannelsSummary && opt.includePaymentsSummary;
-    let leftEndY = y;
-    let rightEndY = y;
+    secNum += 1;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 76, 129);
+    doc.text(`${secNum}. Performance by Sales Channel`, margin, y);
 
-    if (opt.includeChannelsSummary) {
-      secNum += 1;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 76, 129);
-      doc.text(`${secNum}. Performance by Sales Channel`, margin, y);
+    const chHead: string[] = ['Channel'];
+    const chStyles: Record<number, { halign?: 'left' | 'center' | 'right' }> = {};
+    let chi = 1;
+    if (opt.colChannelOrders) { chHead.push('Orders'); chStyles[chi++] = { halign: 'center' }; }
+    if (opt.colChannelSettled) { chHead.push('Settled/Pend'); chStyles[chi++] = { halign: 'center' }; }
+    if (opt.colChannelSold) { chHead.push('Sold (QAR)'); chStyles[chi++] = { halign: 'right' }; }
+    if (opt.colChannelCost) { chHead.push('Cost (COGS)'); chStyles[chi++] = { halign: 'right' }; }
+    if (opt.colChannelComm) { chHead.push('Commission'); chStyles[chi++] = { halign: 'right' }; }
+    if (opt.colChannelProfit) { chHead.push('Net Profit'); chStyles[chi++] = { halign: 'right' }; }
+    if (opt.colChannelMargin) { chHead.push('Margin'); chStyles[chi++] = { halign: 'right' }; }
 
-      const chHead: string[] = ['Channel'];
-      const chStyles: Record<number, { halign?: 'left' | 'center' | 'right' }> = {};
-      let chi = 1;
-      if (opt.colChannelOrders) { chHead.push('Orders'); chStyles[chi++] = { halign: 'center' }; }
-      if (opt.colChannelSold) { chHead.push('Sold (QAR)'); chStyles[chi++] = { halign: 'right' }; }
-      if (opt.colChannelProfit) { chHead.push('Net Profit'); chStyles[chi++] = { halign: 'right' }; }
+    let totCnt = 0, totSet = 0, totPend = 0, totSold = 0, totCost = 0, totComm = 0, totProfit = 0;
+    const chBody = channelsSource.map((ch) => {
+      const chOrders = ordersSource.filter((o) => (o.channelKey || '').toUpperCase() === ch.channel.toUpperCase());
+      const ordCnt = chOrders.length > 0 ? chOrders.length : ch.count;
+      const setCnt = chOrders.filter((o) => String(o.paymentStatus || '').toUpperCase() === 'PAID').length;
+      const pendCnt = chOrders.length - setCnt;
+      const sold = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netSoldQar, 0) : ch.total;
+      const cost = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.totalCogsQar, 0) : Number(ch.cost || 0);
+      const comm = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.commissionQar, 0) : Number(ch.commission || 0);
+      const profit = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netProfitQar, 0) : ch.netProfit;
+      const mPct = sold > 0 ? (profit / sold) * 100 : 0;
 
-      autoTable(doc, {
-        startY: y + 2,
-        margin: sideBySide
-          ? { left: margin, right: pageWidth - margin - usableW * 0.54 }
-          : { left: margin, right: margin },
-        head: [chHead],
-        body: data.channelBreakdown.map((ch) => {
-          const row: string[] = [ch.channelLabel];
-          if (opt.colChannelOrders) row.push(String(ch.count));
-          if (opt.colChannelSold) row.push(fmt(ch.total));
-          if (opt.colChannelProfit) row.push(fmt(ch.netProfit));
-          return row;
-        }),
-        theme: 'grid',
-        styles: { fontSize: 7, cellPadding: 1.6 },
-        headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
-        columnStyles: chStyles,
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      leftEndY = (doc as any).lastAutoTable?.finalY || y + 20;
+      totCnt += ordCnt; totSet += setCnt; totPend += pendCnt;
+      totSold += sold; totCost += cost; totComm += comm; totProfit += profit;
+
+      const row: string[] = [ch.channelLabel];
+      if (opt.colChannelOrders) row.push(String(ordCnt));
+      if (opt.colChannelSettled) row.push(`${setCnt} / ${pendCnt}`);
+      if (opt.colChannelSold) row.push(fmt(sold));
+      if (opt.colChannelCost) row.push(fmt(cost));
+      if (opt.colChannelComm) row.push(comm > 0 ? `-${fmt(comm)}` : '0.00');
+      if (opt.colChannelProfit) row.push(fmt(profit));
+      if (opt.colChannelMargin) row.push(`${mPct.toFixed(1)}%`);
+      return row;
+    });
+
+    const totMargin = totSold > 0 ? (totProfit / totSold) * 100 : 0;
+    const chTotRow: string[] = ['TOTAL'];
+    if (opt.colChannelOrders) chTotRow.push(String(totCnt));
+    if (opt.colChannelSettled) chTotRow.push(`${totSet} / ${totPend}`);
+    if (opt.colChannelSold) chTotRow.push(fmt(totSold));
+    if (opt.colChannelCost) chTotRow.push(fmt(totCost));
+    if (opt.colChannelComm) chTotRow.push(totComm > 0 ? `-${fmt(totComm)}` : '0.00');
+    if (opt.colChannelProfit) chTotRow.push(fmt(totProfit));
+    if (opt.colChannelMargin) chTotRow.push(`${totMargin.toFixed(1)}%`);
+    chBody.push(chTotRow);
+
+    autoTable(doc, {
+      startY: y + 2,
+      margin: { left: margin, right: margin },
+      head: [chHead],
+      body: chBody,
+      theme: 'grid',
+      styles: { fontSize: 7, cellPadding: 1.6 },
+      headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
+      columnStyles: chStyles,
+      didParseCell: (hookData) => {
+        if (hookData.section === 'body' && hookData.row.index === channelsSource.length) {
+          hookData.cell.styles.fillColor = [239, 246, 255];
+          hookData.cell.styles.fontStyle = 'bold';
+        }
+      },
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    y = ((doc as any).lastAutoTable?.finalY || y + 20) + 4;
+
+    const pendingOrders = ordersSource.filter((o) => String(o.paymentStatus || '').toUpperCase() !== 'PAID');
+    if (pendingOrders.length > 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(7);
+      doc.setTextColor(100);
+      const pendSum = pendingOrders.reduce((s, o) => s + o.netSoldQar, 0);
+      doc.text(
+        `Note: ${pendingOrders.length} unsettled/pending-payout order(s) (${fmt(pendSum)} QAR) carry 0.00 recorded commission until settled.`,
+        margin,
+        y + 1
+      );
+      y += 5;
+    } else {
+      y += 2;
     }
+  }
 
-    if (opt.includePaymentsSummary) {
-      secNum += 1;
-      const payX = sideBySide ? margin + usableW * 0.56 + 4 : margin;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 76, 129);
-      doc.text(`${secNum}. Payment Tenders`, payX, y);
-
-      const payHead: string[] = ['Tender'];
-      const payStyles: Record<number, { halign?: 'left' | 'center' | 'right' }> = {};
-      let pi = 1;
-      if (opt.colPaymentCount) { payHead.push('Tx'); payStyles[pi++] = { halign: 'center' }; }
-      if (opt.colPaymentTotal) { payHead.push('Total (QAR)'); payStyles[pi++] = { halign: 'right' }; }
-
-      autoTable(doc, {
-        startY: y + 2,
-        margin: { left: payX, right: margin },
-        head: [payHead],
-        body: data.paymentBreakdown.map((p) => {
-          const row: string[] = [p.method];
-          if (opt.colPaymentCount) row.push(String(p.count));
-          if (opt.colPaymentTotal) row.push(fmt(p.total));
-          return row;
-        }),
-        theme: 'grid',
-        styles: { fontSize: 7, cellPadding: 1.6 },
-        headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
-        columnStyles: payStyles,
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      rightEndY = (doc as any).lastAutoTable?.finalY || y + 20;
+  // Payment Tenders Summary
+  if (opt.includePaymentsSummary) {
+    if (y > pageHeight - 45) {
+      doc.addPage();
+      y = 14;
     }
+    secNum += 1;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 76, 129);
+    doc.text(`${secNum}. Payment Tenders`, margin, y);
 
-    y = Math.max(leftEndY, rightEndY) + 8;
+    const payHead: string[] = ['Tender'];
+    const payStyles: Record<number, { halign?: 'left' | 'center' | 'right' }> = {};
+    let pi = 1;
+    if (opt.colPaymentCount) { payHead.push('Tx'); payStyles[pi++] = { halign: 'center' }; }
+    if (opt.colPaymentTotal) { payHead.push('Total (QAR)'); payStyles[pi++] = { halign: 'right' }; }
+
+    const pCntTot = paymentsSource.reduce((s, p) => s + p.count, 0);
+    const pValTot = paymentsSource.reduce((s, p) => s + p.total, 0);
+    const payBody = paymentsSource.map((p) => {
+      const row: string[] = [p.method];
+      if (opt.colPaymentCount) row.push(String(p.count));
+      if (opt.colPaymentTotal) row.push(fmt(p.total));
+      return row;
+    });
+    const payTotRow: string[] = ['TOTAL'];
+    if (opt.colPaymentCount) payTotRow.push(String(pCntTot));
+    if (opt.colPaymentTotal) payTotRow.push(`${fmt(pValTot)} QAR`);
+    payBody.push(payTotRow);
+
+    autoTable(doc, {
+      startY: y + 2,
+      margin: { left: margin, right: margin },
+      head: [payHead],
+      body: payBody,
+      theme: 'grid',
+      styles: { fontSize: 7, cellPadding: 1.6 },
+      headStyles: { fillColor: [15, 76, 129], textColor: 255, fontStyle: 'bold' },
+      columnStyles: payStyles,
+      didParseCell: (hookData) => {
+        if (hookData.section === 'body' && hookData.row.index === paymentsSource.length) {
+          hookData.cell.styles.fillColor = [239, 246, 255];
+          hookData.cell.styles.fontStyle = 'bold';
+        }
+      },
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    y = ((doc as any).lastAutoTable?.finalY || y + 20) + 8;
   }
 
   // P&L Income Statement & OPEX Breakdown
@@ -695,7 +886,9 @@ export function downloadReportsPdf(
   addPdfFooter(doc, company.nameEn || 'EyeNova Optical Trading', 'Official Sales & Profit Audit');
 
   const fileTag =
-    opt.includePnlAndOpex && !opt.includeTimelineBreakdown && !opt.includeOrdersLedger
+    hasChannelFilter
+      ? (opt.channelFilterLabel || chFilter).replace(/[^A-Za-z0-9]+/g, '_')
+      : opt.includePnlAndOpex && !opt.includeTimelineBreakdown && !opt.includeOrdersLedger
       ? 'PnL_OPEX'
       : opt.includeOrdersLedger && !opt.includeTimelineBreakdown
       ? 'OrdersLedger'

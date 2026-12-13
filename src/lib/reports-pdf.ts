@@ -17,6 +17,8 @@ export interface ReportsPdfOptions {
   reportTitle?: string;
   channelFilter?: string;
   channelFilterLabel?: string;
+  statusFilter?: string;
+  statusFilterLabel?: string;
   landscape?: boolean;
   includeSummaryCards: boolean;
   includeTimelineBreakdown: boolean;
@@ -71,6 +73,8 @@ export const DEFAULT_REPORTS_PDF_OPTIONS: ReportsPdfOptions = {
   reportTitle: '',
   channelFilter: 'ALL',
   channelFilterLabel: 'All Sales Channels',
+  statusFilter: 'ALL',
+  statusFilterLabel: 'All Statuses',
   landscape: false,
   includeSummaryCards: true,
   includeTimelineBreakdown: true,
@@ -154,6 +158,7 @@ export interface ReportsPdfPayload {
     customerName: string;
     paymentMethod?: string;
     paymentStatus?: string;
+    settlementStatus?: string;
     paymentReference?: string;
     itemsSummary?: string;
     netSoldQar: number;
@@ -255,6 +260,36 @@ function addPdfFooter(doc: jsPDF, companyName: string, subtitle: string): void {
   }
 }
 
+export const REPORT_STATUS_CHOICES: { key: string; label: string }[] = [
+  { key: 'ALL', label: 'All Statuses (Settled & Pending)' },
+  { key: 'SETTLED', label: 'Settled / Completed Only' },
+  { key: 'PENDING', label: 'Pending / Unsettled Payout Only' },
+  { key: 'PARTIALLY_REFUNDED', label: 'Partially Refunded Only' },
+  { key: 'PAID', label: 'Full Paid (No Partial Refund)' },
+  { key: 'HAS_COMM', label: 'With Recorded Commission Only' },
+];
+
+export function isOrderSettled(o: { settlementStatus?: string; paymentStatus?: string }): boolean {
+  if (o.settlementStatus) {
+    return String(o.settlementStatus).toUpperCase() === 'SETTLED';
+  }
+  return String(o.paymentStatus || '').toUpperCase() === 'PAID';
+}
+
+export function matchesStatusFilter(
+  o: { settlementStatus?: string; paymentStatus?: string; commissionQar?: number },
+  statusFilter?: string
+): boolean {
+  const sf = (statusFilter || 'ALL').trim().toUpperCase();
+  if (!sf || sf === 'ALL') return true;
+  if (sf === 'SETTLED') return isOrderSettled(o);
+  if (sf === 'PENDING' || sf === 'PENDING_PAYOUT' || sf === 'UNSETTLED') return !isOrderSettled(o);
+  if (sf === 'PARTIALLY_REFUNDED') return String(o.paymentStatus || '').toUpperCase() === 'PARTIALLY_REFUNDED';
+  if (sf === 'PAID') return String(o.paymentStatus || '').toUpperCase() === 'PAID';
+  if (sf === 'HAS_COMM') return Number(o.commissionQar || 0) > 0;
+  return true;
+}
+
 /**
  * Generates an A4 Executive Sales & Profit / Custom Section Audit PDF matching POS ReportsPdf.cs.
  */
@@ -275,20 +310,32 @@ export function downloadReportsPdf(
   const usableW = pageWidth - margin * 2;
 
   const chFilter = (opt.channelFilter || 'ALL').trim().toUpperCase();
+  const stFilter = (opt.statusFilter || 'ALL').trim().toUpperCase();
   const hasChannelFilter = Boolean(chFilter && chFilter !== 'ALL');
+  const hasStatusFilter = Boolean(stFilter && stFilter !== 'ALL');
+  const hasOrderFilter = hasChannelFilter || hasStatusFilter;
 
-  const ordersSource = hasChannelFilter
-    ? data.periodOrdersList.filter((o) => {
-        const key = (o.channelKey || '').toUpperCase();
-        return key === chFilter || o.channelName.toUpperCase() === (opt.channelFilterLabel || '').toUpperCase();
-      })
-    : data.periodOrdersList;
+  const ordersSource = data.periodOrdersList
+    .filter((o) => {
+      if (!hasChannelFilter) return true;
+      const key = (o.channelKey || '').toUpperCase();
+      return key === chFilter || o.channelName.toUpperCase() === (opt.channelFilterLabel || '').toUpperCase();
+    })
+    .filter((o) => !hasStatusFilter || matchesStatusFilter(o, stFilter));
 
-  const channelsSource = hasChannelFilter
-    ? data.channelBreakdown.filter((c) => c.channel.toUpperCase() === chFilter)
-    : data.channelBreakdown;
+  const channelsSource = data.channelBreakdown
+    .filter((c) => !hasChannelFilter || c.channel.toUpperCase() === chFilter)
+    .filter(
+      (c) =>
+        !hasOrderFilter ||
+        ordersSource.some(
+          (o) =>
+            (o.channelKey || '').toUpperCase() === c.channel.toUpperCase() ||
+            o.channelName.toUpperCase() === c.channelLabel.toUpperCase()
+        )
+    );
 
-  const paymentsSource = hasChannelFilter
+  const paymentsSource = hasOrderFilter
     ? Array.from(
         ordersSource.reduce((map, o) => {
           const m = o.paymentMethod || 'OTHER';
@@ -303,7 +350,7 @@ export function downloadReportsPdf(
         .sort((a, b) => b.total - a.total)
     : data.paymentBreakdown;
 
-  const timelineSource = hasChannelFilter
+  const timelineSource = hasOrderFilter
     ? Array.from(
         ordersSource.reduce((map, o) => {
           const dayKey = (o.createdAtDisplay || '').slice(0, 10) || 'Period';
@@ -329,26 +376,35 @@ export function downloadReportsPdf(
       }))
     : data.timeGroupedSales;
 
-  const kpiOrders = hasChannelFilter ? ordersSource.length : data.summary.periodOrders;
-  const kpiSold = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.netSoldQar, 0) : data.summary.grossRevenue;
-  const kpiCost = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.totalCogsQar, 0) : data.summary.totalCost;
-  const kpiComm = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.commissionQar, 0) : data.summary.totalCommission;
-  const kpiProfit = hasChannelFilter ? ordersSource.reduce((s, o) => s + o.netProfitQar, 0) : data.summary.grossProfit;
+  const kpiOrders = hasOrderFilter ? ordersSource.length : data.summary.periodOrders;
+  const kpiSold = hasOrderFilter ? ordersSource.reduce((s, o) => s + o.netSoldQar, 0) : data.summary.grossRevenue;
+  const kpiCost = hasOrderFilter ? ordersSource.reduce((s, o) => s + o.totalCogsQar, 0) : data.summary.totalCost;
+  const kpiComm = hasOrderFilter ? ordersSource.reduce((s, o) => s + o.commissionQar, 0) : data.summary.totalCommission;
+  const kpiProfit = hasOrderFilter ? ordersSource.reduce((s, o) => s + o.netProfitQar, 0) : data.summary.grossProfit;
   const kpiMargin = kpiSold > 0 ? (kpiProfit / kpiSold) * 100 : 0;
   const kpiAvg = kpiOrders > 0 ? kpiSold / kpiOrders : 0;
 
   const chLabelUpper = (opt.channelFilterLabel || chFilter).toUpperCase();
+  const stLabelUpper = (opt.statusFilterLabel || stFilter).toUpperCase();
+  const filterTitleParts = [
+    hasChannelFilter ? chLabelUpper : null,
+    hasStatusFilter ? stLabelUpper : null,
+  ].filter(Boolean);
   const badgeTitle =
     (opt.reportTitle || '').trim().toUpperCase() ||
-    (hasChannelFilter
-      ? `${chLabelUpper} — ${(data.groupingLabel || 'DAILY').toUpperCase()} AUDIT`
+    (hasOrderFilter
+      ? `${filterTitleParts.join(' · ')} — ${(data.groupingLabel || 'DAILY').toUpperCase()} AUDIT`
       : `${(data.groupingLabel || 'DAILY').toUpperCase()} SALES & PROFIT REPORT`);
   renderBrandHeader(doc, data, badgeTitle);
 
   let y = 28;
   let secNum = 0;
 
-  if (hasChannelFilter) {
+  if (hasOrderFilter) {
+    const bannerParts = [
+      hasChannelFilter ? `Channel: ${opt.channelFilterLabel || chFilter}` : null,
+      hasStatusFilter ? `Status: ${opt.statusFilterLabel || stFilter}` : null,
+    ].filter(Boolean);
     doc.setFillColor(239, 246, 255);
     doc.setDrawColor(191, 219, 254);
     doc.roundedRect(margin, y, usableW, 6.5, 1, 1, 'FD');
@@ -356,7 +412,7 @@ export function downloadReportsPdf(
     doc.setFontSize(7.5);
     doc.setTextColor(30, 64, 175);
     doc.text(
-      `Filtered Sales Channel: ${opt.channelFilterLabel || chFilter} (${ordersSource.length} orders in period)`,
+      `Active Filters: ${bannerParts.join(' · ')} (${ordersSource.length} orders in period)`,
       margin + 3,
       y + 4.3
     );
@@ -396,7 +452,9 @@ export function downloadReportsPdf(
       {
         label: 'AVG BASKET',
         val: `${fmt(kpiAvg)} QAR`,
-        sub: hasChannelFilter ? `${opt.channelFilterLabel || chFilter}` : `OPEX: -${fmt(data.summary.totalOpex)}`,
+        sub: hasOrderFilter
+          ? [hasChannelFilter ? (opt.channelFilterLabel || chFilter) : null, hasStatusFilter ? (opt.statusFilterLabel || stFilter) : null].filter(Boolean).join(' · ')
+          : `OPEX: -${fmt(data.summary.totalOpex)}`,
         bg: [245, 245, 244] as [number, number, number],
         fg: [41, 37, 36] as [number, number, number],
       },
@@ -512,13 +570,13 @@ export function downloadReportsPdf(
 
     const slicedOrders = ordersSource.slice(0, 400);
     const ordBody = slicedOrders.map((o) => {
-      const isSettled = String(o.paymentStatus || '').toUpperCase() === 'PAID';
+      const settled = isOrderSettled(o);
       const row: string[] = [];
       if (opt.colOrderDate) row.push(o.createdAtDisplay);
       row.push(o.orderNumber);
       if (opt.colOrderChannel) row.push(o.channelName);
       if (opt.colOrderCustomer) row.push(o.customerName || 'Walk-in');
-      if (opt.colOrderStatus) row.push(isSettled ? 'SETTLED' : 'PENDING');
+      if (opt.colOrderStatus) row.push(settled ? 'SETTLED' : 'PENDING');
       if (opt.colOrderSold) row.push(fmt(o.netSoldQar));
       if (opt.colOrderCost) row.push(fmt(o.totalCogsQar));
       if (opt.colOrderComm) row.push(o.commissionQar > 0 ? `-${fmt(o.commissionQar)}` : '0.00');
@@ -592,13 +650,13 @@ export function downloadReportsPdf(
     let totCnt = 0, totSet = 0, totPend = 0, totSold = 0, totCost = 0, totComm = 0, totProfit = 0;
     const chBody = channelsSource.map((ch) => {
       const chOrders = ordersSource.filter((o) => (o.channelKey || '').toUpperCase() === ch.channel.toUpperCase());
-      const ordCnt = chOrders.length > 0 ? chOrders.length : ch.count;
-      const setCnt = chOrders.filter((o) => String(o.paymentStatus || '').toUpperCase() === 'PAID').length;
+      const ordCnt = hasOrderFilter ? chOrders.length : (chOrders.length > 0 ? chOrders.length : ch.count);
+      const setCnt = chOrders.filter((o) => isOrderSettled(o)).length;
       const pendCnt = chOrders.length - setCnt;
-      const sold = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netSoldQar, 0) : ch.total;
-      const cost = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.totalCogsQar, 0) : Number(ch.cost || 0);
-      const comm = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.commissionQar, 0) : Number(ch.commission || 0);
-      const profit = chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netProfitQar, 0) : ch.netProfit;
+      const sold = hasOrderFilter ? chOrders.reduce((s, o) => s + o.netSoldQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netSoldQar, 0) : ch.total);
+      const cost = hasOrderFilter ? chOrders.reduce((s, o) => s + o.totalCogsQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.totalCogsQar, 0) : Number(ch.cost || 0));
+      const comm = hasOrderFilter ? chOrders.reduce((s, o) => s + o.commissionQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.commissionQar, 0) : Number(ch.commission || 0));
+      const profit = hasOrderFilter ? chOrders.reduce((s, o) => s + o.netProfitQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netProfitQar, 0) : ch.netProfit);
       const mPct = sold > 0 ? (profit / sold) * 100 : 0;
 
       totCnt += ordCnt; totSet += setCnt; totPend += pendCnt;
@@ -645,7 +703,7 @@ export function downloadReportsPdf(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     y = ((doc as any).lastAutoTable?.finalY || y + 20) + 4;
 
-    const pendingOrders = ordersSource.filter((o) => String(o.paymentStatus || '').toUpperCase() !== 'PAID');
+    const pendingOrders = ordersSource.filter((o) => !isOrderSettled(o));
     if (pendingOrders.length > 0) {
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(7);
@@ -885,14 +943,16 @@ export function downloadReportsPdf(
 
   addPdfFooter(doc, company.nameEn || 'EyeNova Optical Trading', 'Official Sales & Profit Audit');
 
-  const fileTag =
-    hasChannelFilter
-      ? (opt.channelFilterLabel || chFilter).replace(/[^A-Za-z0-9]+/g, '_')
-      : opt.includePnlAndOpex && !opt.includeTimelineBreakdown && !opt.includeOrdersLedger
-      ? 'PnL_OPEX'
-      : opt.includeOrdersLedger && !opt.includeTimelineBreakdown
-      ? 'OrdersLedger'
-      : data.groupingLabel;
+  const chTag = hasChannelFilter ? (opt.channelFilterLabel || chFilter).replace(/[^A-Za-z0-9]+/g, '_') : '';
+  const stTag = hasStatusFilter ? stFilter.replace(/[^A-Za-z0-9]+/g, '_') : '';
+  const filterTag = [chTag, stTag].filter(Boolean).join('_');
+  const fileTag = filterTag
+    ? filterTag
+    : opt.includePnlAndOpex && !opt.includeTimelineBreakdown && !opt.includeOrdersLedger
+    ? 'PnL_OPEX'
+    : opt.includeOrdersLedger && !opt.includeTimelineBreakdown
+    ? 'OrdersLedger'
+    : data.groupingLabel;
   doc.save(`SalesReport_${fileTag}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 

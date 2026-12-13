@@ -9,6 +9,8 @@ import {
   downloadSingleChannelPdf,
   downloadAllChannelsSeparatelyPdf,
   DEFAULT_REPORTS_PDF_OPTIONS,
+  isOrderSettled,
+  matchesStatusFilter,
   type ReportsPdfOptions,
   type ReportsPdfPayload,
 } from '@/lib/reports-pdf';
@@ -54,6 +56,7 @@ interface OrderLedgerRow {
   customerName: string;
   paymentMethod: string;
   paymentStatus?: string;
+  settlementStatus?: string;
   paymentReference?: string;
   itemsSummary?: string;
   netSoldQar: number;
@@ -313,17 +316,33 @@ export default function ReportsPage() {
     if (!report) return;
     const lines: string[] = [];
     const chFilter = (opt.channelFilter || 'ALL').toUpperCase();
+    const stFilter = (opt.statusFilter || 'ALL').toUpperCase();
     const hasCh = Boolean(chFilter && chFilter !== 'ALL');
-    const ordersSrc = hasCh
-      ? report.periodOrdersList.filter(
-          (o) => (o.channelKey || '').toUpperCase() === chFilter || o.channelName.toUpperCase() === (opt.channelFilterLabel || '').toUpperCase()
-        )
-      : report.periodOrdersList;
-    const channelsSrc = hasCh
-      ? report.channelBreakdown.filter((c) => c.channel.toUpperCase() === chFilter)
-      : report.channelBreakdown;
+    const hasSt = Boolean(stFilter && stFilter !== 'ALL');
+    const hasAnyFilter = hasCh || hasSt;
 
-    if (opt.includeTimelineBreakdown && !hasCh) {
+    const ordersSrc = report.periodOrdersList
+      .filter((o) =>
+        !hasCh
+          ? true
+          : (o.channelKey || '').toUpperCase() === chFilter ||
+            o.channelName.toUpperCase() === (opt.channelFilterLabel || '').toUpperCase()
+      )
+      .filter((o) => !hasSt || matchesStatusFilter(o, stFilter));
+
+    const channelsSrc = report.channelBreakdown
+      .filter((c) => !hasCh || c.channel.toUpperCase() === chFilter)
+      .filter(
+        (c) =>
+          !hasAnyFilter ||
+          ordersSrc.some(
+            (o) =>
+              (o.channelKey || '').toUpperCase() === c.channel.toUpperCase() ||
+              o.channelName.toUpperCase() === c.channelLabel.toUpperCase()
+          )
+      );
+
+    if (opt.includeTimelineBreakdown && !hasAnyFilter) {
       const hdr = ['Period'];
       if (opt.colTimelineOrders) hdr.push('Orders');
       if (opt.colTimelineSold) hdr.push('Sold QAR');
@@ -350,6 +369,7 @@ export default function ReportsPage() {
       hdr.push('Order #');
       if (opt.colOrderChannel) hdr.push('Channel');
       if (opt.colOrderCustomer) hdr.push('Customer');
+      if (opt.colOrderStatus) hdr.push('Settlement');
       if (opt.colOrderSold) hdr.push('Sold QAR');
       if (opt.colOrderCost) hdr.push('Product Cost QAR');
       if (opt.colOrderComm) hdr.push('Commission QAR');
@@ -362,6 +382,7 @@ export default function ReportsPage() {
         row.push(`"${o.orderNumber}"`);
         if (opt.colOrderChannel) row.push(`"${o.channelName}"`);
         if (opt.colOrderCustomer) row.push(`"${o.customerName.replace(/"/g, '""')}"`);
+        if (opt.colOrderStatus) row.push(isOrderSettled(o) ? 'SETTLED' : 'PENDING');
         if (opt.colOrderSold) row.push(o.netSoldQar.toFixed(2));
         if (opt.colOrderCost) row.push(o.totalCogsQar.toFixed(2));
         if (opt.colOrderComm) row.push(o.commissionQar.toFixed(2));
@@ -371,7 +392,7 @@ export default function ReportsPage() {
       }
       lines.push('');
     }
-    if (opt.includePaymentsSummary && !hasCh) {
+    if (opt.includePaymentsSummary && !hasAnyFilter) {
       const hdr = ['Payment Method'];
       if (opt.colPaymentTotal) hdr.push('Total QAR');
       if (opt.colPaymentCount) hdr.push('Order Count');
@@ -387,18 +408,31 @@ export default function ReportsPage() {
     if (opt.includeChannelsSummary) {
       const hdr = ['Sales Channel', 'Channel Label'];
       if (opt.colChannelOrders) hdr.push('Orders');
+      if (opt.colChannelSettled) hdr.push('Settled / Pending');
       if (opt.colChannelSold) hdr.push('Sold QAR');
       if (opt.colChannelCost) hdr.push('Cost QAR');
       if (opt.colChannelComm) hdr.push('Commission QAR');
       if (opt.colChannelProfit) hdr.push('Net Profit QAR');
+      if (opt.colChannelMargin) hdr.push('Margin %');
       lines.push(hdr.join(','));
       for (const c of channelsSrc) {
+        const chOrders = ordersSrc.filter((o) => (o.channelKey || '').toUpperCase() === c.channel.toUpperCase());
+        const ordCnt = hasAnyFilter ? chOrders.length : (chOrders.length > 0 ? chOrders.length : c.count);
+        const setCnt = chOrders.filter((o) => isOrderSettled(o)).length;
+        const pendCnt = chOrders.length - setCnt;
+        const sold = hasAnyFilter ? chOrders.reduce((s, o) => s + o.netSoldQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netSoldQar, 0) : c.total);
+        const cost = hasAnyFilter ? chOrders.reduce((s, o) => s + o.totalCogsQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.totalCogsQar, 0) : Number(c.cost || 0));
+        const comm = hasAnyFilter ? chOrders.reduce((s, o) => s + o.commissionQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.commissionQar, 0) : Number(c.commission || 0));
+        const profit = hasAnyFilter ? chOrders.reduce((s, o) => s + o.netProfitQar, 0) : (chOrders.length > 0 ? chOrders.reduce((s, o) => s + o.netProfitQar, 0) : c.netProfit);
+        const marginPct = sold > 0 ? ((profit / sold) * 100).toFixed(1) : '0.0';
         const row = [`"${c.channel}"`, `"${c.channelLabel}"`];
-        if (opt.colChannelOrders) row.push(String(c.count));
-        if (opt.colChannelSold) row.push(c.total.toFixed(2));
-        if (opt.colChannelCost) row.push(Number(c.cost || 0).toFixed(2));
-        if (opt.colChannelComm) row.push(Number(c.commission || 0).toFixed(2));
-        if (opt.colChannelProfit) row.push(c.netProfit.toFixed(2));
+        if (opt.colChannelOrders) row.push(String(ordCnt));
+        if (opt.colChannelSettled) row.push(`${setCnt} / ${pendCnt}`);
+        if (opt.colChannelSold) row.push(sold.toFixed(2));
+        if (opt.colChannelCost) row.push(cost.toFixed(2));
+        if (opt.colChannelComm) row.push(comm.toFixed(2));
+        if (opt.colChannelProfit) row.push(profit.toFixed(2));
+        if (opt.colChannelMargin) row.push(`${marginPct}%`);
         lines.push(row.join(','));
       }
       lines.push('');
@@ -428,7 +462,11 @@ export default function ReportsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `EyeNova_SalesAudit_${grouping}_${new Date().toISOString().slice(0, 10)}.csv`;
+    const fileFilterTag = [
+      hasCh ? (opt.channelFilterLabel || chFilter).replace(/[^A-Za-z0-9]+/g, '_') : '',
+      hasSt ? stFilter.replace(/[^A-Za-z0-9]+/g, '_') : '',
+    ].filter(Boolean).join('_');
+    a.download = `EyeNova_SalesAudit_${fileFilterTag ? `${fileFilterTag}_` : ''}${grouping}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

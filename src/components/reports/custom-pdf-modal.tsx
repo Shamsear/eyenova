@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import {
   DEFAULT_REPORTS_PDF_OPTIONS,
+  REPORT_STATUS_CHOICES,
   type ReportsPdfOptions,
 } from '@/lib/reports-pdf';
 import { FileText, Download } from 'lucide-react';
@@ -60,8 +61,18 @@ export function CustomPdfModal({
 
   const handleThisChannelOnlyPdf = () => {
     const ch = (opts.channelFilter || 'ALL').toUpperCase();
-    if (!ch || ch === 'ALL') return;
+    const st = (opts.statusFilter || 'ALL').toUpperCase();
+    const hasCh = Boolean(ch && ch !== 'ALL');
+    const hasSt = Boolean(st && st !== 'ALL');
+    if (!hasCh && !hasSt) return;
     const chLabel = opts.channelFilterLabel || ch;
+    const stLabel = opts.statusFilterLabel || st;
+    const title =
+      hasCh && hasSt
+        ? `${chLabel.toUpperCase()} (${stLabel.toUpperCase()}) — FILTERED REPORT`
+        : hasCh
+        ? `${chLabel.toUpperCase()} — CHANNEL ONLY REPORT`
+        : `${stLabel.toUpperCase()} — STATUS AUDIT REPORT`;
     const next: ReportsPdfOptions = {
       ...opts,
       includeSummaryCards: true,
@@ -70,9 +81,9 @@ export function CustomPdfModal({
       includeChannelsSummary: true,
       includePaymentsSummary: false,
       includePnlAndOpex: false,
-      colOrderChannel: false,
+      colOrderChannel: !hasCh,
       colOrderStatus: true,
-      reportTitle: `${chLabel.toUpperCase()} — CHANNEL ONLY REPORT`,
+      reportTitle: title,
     };
     onGeneratePdf(next);
     onClose();
@@ -100,14 +111,16 @@ export function CustomPdfModal({
     opts.includePaymentsSummary ||
     opts.includePnlAndOpex;
 
-  const isSingleChannel = Boolean(opts.channelFilter && opts.channelFilter !== 'ALL');
+  const isFiltered =
+    Boolean(opts.channelFilter && opts.channelFilter !== 'ALL') ||
+    Boolean(opts.statusFilter && opts.statusFilter !== 'ALL');
 
   return (
     <ResponsiveDialog
       open={open}
       onClose={onClose}
       title="Custom Report & Section Builder"
-      subtitle="Pick a specific Sales Channel, optional sections, and only needed columns"
+      subtitle="Filter by Sales Channel or Settlement Status, and pick only needed sections & columns"
       maxWidthClass="sm:max-w-2xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -148,39 +161,66 @@ export function CustomPdfModal({
       }
     >
       <div className="p-4 space-y-3 text-xs">
-        {/* Sales Channel Filter */}
+        {/* Sales Channel & Settlement Status Filter */}
         <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#EFF6FF]/60 border border-[#BFDBFE]">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#1E40AF] font-bold">
-            Sales Channel:
-          </span>
-          <select
-            value={opts.channelFilter || 'ALL'}
-            onChange={(e) => {
-              const key = e.target.value;
-              const match = channels.find((c) => c.channel === key);
-              setOpts((prev) => ({
-                ...prev,
-                channelFilter: key,
-                channelFilterLabel: key === 'ALL' ? 'All Sales Channels' : (match?.channelLabel || key),
-              }));
-            }}
-            className="flex-1 min-w-[180px] h-8 px-2.5 rounded-lg border border-blue-200 bg-white text-xs font-semibold text-[#0B1220] focus:outline-hidden focus:border-[#1D4ED8]"
-          >
-            <option value="ALL">All Sales Channels</option>
-            {channels.map((ch) => (
-              <option key={ch.channel} value={ch.channel}>
-                {ch.channelLabel}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-1.5 flex-1 min-w-[175px]">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[#1E40AF] font-bold shrink-0">
+              Channel:
+            </span>
+            <select
+              value={opts.channelFilter || 'ALL'}
+              onChange={(e) => {
+                const key = e.target.value;
+                const match = channels.find((c) => c.channel === key);
+                setOpts((prev) => ({
+                  ...prev,
+                  channelFilter: key,
+                  channelFilterLabel: key === 'ALL' ? 'All Sales Channels' : (match?.channelLabel || key),
+                }));
+              }}
+              className="flex-1 h-8 px-2 rounded-lg border border-blue-200 bg-white text-xs font-semibold text-[#0B1220] focus:outline-hidden focus:border-[#1D4ED8]"
+            >
+              <option value="ALL">All Sales Channels</option>
+              {channels.map((ch) => (
+                <option key={ch.channel} value={ch.channel}>
+                  {ch.channelLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5 flex-1 min-w-[175px]">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[#1E40AF] font-bold shrink-0">
+              Status:
+            </span>
+            <select
+              value={opts.statusFilter || 'ALL'}
+              onChange={(e) => {
+                const key = e.target.value;
+                const match = REPORT_STATUS_CHOICES.find((s) => s.key === key);
+                setOpts((prev) => ({
+                  ...prev,
+                  statusFilter: key,
+                  statusFilterLabel: match?.label || 'All Statuses',
+                  colOrderStatus: key !== 'ALL' ? true : prev.colOrderStatus,
+                }));
+              }}
+              className="flex-1 h-8 px-2 rounded-lg border border-blue-200 bg-white text-xs font-semibold text-[#0B1220] focus:outline-hidden focus:border-[#1D4ED8]"
+            >
+              {REPORT_STATUS_CHOICES.map((st) => (
+                <option key={st.key} value={st.key}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             type="button"
-            disabled={!isSingleChannel}
+            disabled={!isFiltered}
             onClick={handleThisChannelOnlyPdf}
             className="h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-bold disabled:opacity-40 cursor-pointer shrink-0"
-            title="Export PDF containing only the selected sales channel"
+            title="Export PDF containing only the selected channel and/or status"
           >
-            This Channel PDF Only
+            Filtered PDF Only
           </button>
         </div>
 

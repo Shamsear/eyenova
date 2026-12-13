@@ -364,6 +364,7 @@ export async function GET(req: NextRequest) {
       customerName: string;
       paymentMethod: string;
       paymentStatus: string;
+      settlementStatus: 'SETTLED' | 'PENDING_PAYOUT';
       paymentReference: string;
       itemsSummary: string;
       netSoldQar: number;
@@ -386,7 +387,7 @@ export async function GET(req: NextRequest) {
       const cogs = calcNetOrderCost(o);
       const chKey = getChannelKey(o.orderSource, o.paymentMethod);
       const chInfo = getChannelInfo(chKey);
-      const { commQar: rawCommQar } = extractOrderSettlementAndCommission({
+      const { commQar: rawCommQar, settlementStatus } = extractOrderSettlementAndCommission({
         channelKey: chKey,
         paymentStatus: o.paymentStatus,
         notes: o.notes,
@@ -425,6 +426,7 @@ export async function GET(req: NextRequest) {
         customerName: o.customerName || 'Walk-in Customer',
         paymentMethod: o.paymentMethod || 'CASH',
         paymentStatus: o.paymentStatus || 'PAID',
+        settlementStatus,
         paymentReference: o.paymentReference || '',
         itemsSummary,
         netSoldQar: rev,

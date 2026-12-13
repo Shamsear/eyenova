@@ -603,7 +603,10 @@ export async function allocateBackordersForBatchInTx(
       FROM "Order" o
       JOIN "OrderItem" oi ON oi."orderId" = o."id"
       WHERE oi."productId" = $1
-        AND oi."allocatedBatchId" IS NULL
+        AND (
+          oi."allocatedBatchId" IS NULL
+          OR ((oi."isBackorder" = true OR o."hasInventoryDeficit" = true) AND COALESCE(oi."allocatedQty", 0) < oi."quantity")
+        )
         AND (
           (
             (o."hasInventoryDeficit" = true OR oi."isBackorder" = true OR oi."batchId" = 'NON_BATCHED' OR oi."batchId" IS NULL)

@@ -816,7 +816,12 @@ export async function GET(req: NextRequest) {
     });
 
     returnItems.forEach((ori) => {
-      if (ori.restocked === false) return;
+      const condUpper = String(ori.condition || '').toUpperCase();
+      const isCancelledUnshipped =
+        condUpper === 'CANCELLED_UNSHIPPED' ||
+        condUpper === 'UNSHIPPED_REFUND' ||
+        condUpper === 'UNFULFILLED_CANCELLED';
+      if (ori.restocked === false && !isCancelledUnshipped) return;
       const ret = ori.orderReturn;
       const firstOrderItem = ret?.order?.items?.[0];
       const linkedBatch = ori.batchId ? batchMap.get(ori.batchId) : null;
@@ -834,7 +839,7 @@ export async function GET(req: NextRequest) {
       rawEntries.push({
         timestamp: ret.createdAt,
         transactionType: 'RETURN',
-        typeBadgeText: ori.condition === 'EXCHANGE_IN' ? 'EXCHANGE IN' : 'RETURN',
+        typeBadgeText: isCancelledUnshipped ? 'UNSHIPPED REFUND' : ori.condition === 'EXCHANGE_IN' ? 'EXCHANGE IN' : 'RETURN',
         typeBadgeVariant: 'warning',
         referenceNumber: ret.creditNoteNo || ret.returnNum,
         documentType: 'ORDER_RETURN',

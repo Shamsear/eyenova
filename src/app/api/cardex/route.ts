@@ -185,6 +185,7 @@ export async function GET(req: NextRequest) {
       }
 
       for (const spi of spItems) {
+        if (spi.SupplierPurchase.notes?.includes('Received against PO')) continue;
         const p = prodLookup.get(spi.productId);
         totRec += spi.quantity;
         prodStats.get(spi.productId)!.rec += spi.quantity;
@@ -214,7 +215,9 @@ export async function GET(req: NextRequest) {
 
       for (const oi of orderItems) {
         const ordStatus = String(oi.order.orderStatus || '').toUpperCase();
-        if (ordStatus === 'CANCELLED' || ordStatus === 'VOIDED') continue;
+        const returnedQty = Number(oi.returnedQuantity || 0);
+        if (oi.isBackorder) continue;
+        if ((ordStatus === 'CANCELLED' || ordStatus === 'VOIDED' || ordStatus === 'REFUNDED') && returnedQty <= 0) continue;
         const p = prodLookup.get(oi.productId);
         totSold += oi.quantity;
         prodStats.get(oi.productId)!.sold += oi.quantity;
@@ -737,11 +740,15 @@ export async function GET(req: NextRequest) {
       });
     });
 
-    // 3c. Outbound: POS & Online Sales Orders
+    // 3c. Outbound: POS & Online Sales Orders (exclude unallocated backorders and non-returned cancelled/voided/refunded orders)
     const orderItems = await prisma.orderItem.findMany({
       where: {
         productId,
-        order: { orderStatus: { notIn: ['CANCELLED', 'VOIDED'] } },
+        isBackorder: false,
+        OR: [
+          { order: { orderStatus: { notIn: ['CANCELLED', 'VOIDED', 'REFUNDED'] } } },
+          { returnedQuantity: { gt: 0 } },
+        ],
       },
       include: {
         order: true,

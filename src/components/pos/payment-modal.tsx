@@ -6,6 +6,7 @@ import { useSessionStore } from '@/stores/session-store';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { broadcastCustomerDisplay } from '@/lib/customer-display-sync';
 import { formatQar, formatOpticalSpecs, formatInvoiceNumber } from '@/lib/utils';
+import { buildSplitPaymentReference } from '@/lib/pos-helpers';
 import {
   CreditCard,
   Banknote,
@@ -15,7 +16,6 @@ import {
   Loader2,
   AlertTriangle,
   Truck,
-  ArrowLeftRight,
   UserCheck,
   Zap,
 } from 'lucide-react';
@@ -85,9 +85,15 @@ function PaymentModalBody({
   const [cardApprovalCode, setCardApprovalCode] = useState<string>(() =>
     isAggregatorChannel ? '' : `AUTH-${Math.floor(100000 + Math.random() * 900000)}`
   );
+  const halfSplit = Math.round((grandTotal / 2) * 100) / 100;
   const [splitCash, setSplitCash] = useState<string>(
-    grandTotal > 0 ? (grandTotal / 2).toFixed(2) : ''
+    grandTotal > 0 ? halfSplit.toFixed(2) : ''
   );
+  const [splitCard, setSplitCard] = useState<string>(
+    grandTotal > 0 ? Math.max(0, grandTotal - halfSplit).toFixed(2) : ''
+  );
+  const [splitFawran, setSplitFawran] = useState<string>('0.00');
+  const [splitCredit, setSplitCredit] = useState<string>('0.00');
   const [notes, setNotes] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -158,21 +164,57 @@ function PaymentModalBody({
   const changeDue = Math.max(0, Math.round((cashVal - grandTotal) * 100) / 100);
   const cashShortage = Math.max(0, Math.round((grandTotal - cashVal) * 100) / 100);
 
-  const splitCashVal = parseFloat(splitCash) || 0;
-  const splitCardVal = Math.max(0, Math.round((grandTotal - splitCashVal) * 100) / 100);
+  const r2 = (v: number) => Math.max(0, Math.round(v * 100) / 100);
+  const splitCashVal = r2(parseFloat(splitCash) || 0);
+  const splitCardVal = r2(parseFloat(splitCard) || 0);
+  const splitFawranVal = r2(parseFloat(splitFawran) || 0);
+  const splitCreditVal = r2(parseFloat(splitCredit) || 0);
+  const splitAllocated = r2(splitCashVal + splitCardVal + splitFawranVal + splitCreditVal);
+  const splitRemaining = Math.round((grandTotal - splitAllocated) * 100) / 100;
+  const splitBankPending = r2(splitCardVal + splitFawranVal);
+  const hasRegisteredCustomer = Boolean(customerId && customerName !== 'Walk-in Customer');
+  const splitCreditExceedsBalance =
+    splitCreditVal > 0.005 && (!hasRegisteredCustomer || splitCreditVal > customerStoreCredit + 0.005);
+  const isSplitValid =
+    Math.abs(splitRemaining) <= 0.02 && grandTotal > 0 && !splitCreditExceedsBalance;
 
-  const handleSplitCardChange = (val: string) => {
-    const cardNum = parseFloat(val);
-    if (!isNaN(cardNum)) {
-      const derivedCash = Math.max(0, Math.round((grandTotal - cardNum) * 100) / 100);
-      setSplitCash(derivedCash.toFixed(2));
-    } else {
-      setSplitCash('');
+  const fillSplitField = (target: 'CASH' | 'CARD' | 'FAWRAN' | 'CREDIT') => {
+    const others =
+      (target === 'CASH' ? 0 : splitCashVal) +
+      (target === 'CARD' ? 0 : splitCardVal) +
+      (target === 'FAWRAN' ? 0 : splitFawranVal) +
+      (target === 'CREDIT' ? 0 : splitCreditVal);
+    const needed = r2(Math.max(0, grandTotal - others));
+    if (target === 'CASH') setSplitCash(needed.toFixed(2));
+    else if (target === 'CARD') setSplitCard(needed.toFixed(2));
+    else if (target === 'FAWRAN') setSplitFawran(needed.toFixed(2));
+    else {
+      if (!hasRegisteredCustomer) {
+        setErrorMessage('Attach a registered customer to use Store Credit in split payment.');
+        return;
+      }
+      setSplitCredit(r2(Math.min(customerStoreCredit, needed)).toFixed(2));
     }
   };
 
-  const handleSwapSplit = () => {
-    setSplitCash(splitCardVal.toFixed(2));
+  const applyMaxCreditSplit = () => {
+    if (!hasRegisteredCustomer || customerStoreCredit <= 0) {
+      setErrorMessage('Attach a customer with available store credit balance first.');
+      return;
+    }
+    const creditUse = r2(Math.min(customerStoreCredit, grandTotal));
+    const rem = r2(Math.max(0, grandTotal - creditUse));
+    setSplitCredit(creditUse.toFixed(2));
+    setSplitCash('0.00');
+    setSplitFawran('0.00');
+    setSplitCard(rem.toFixed(2));
+  };
+
+  const clearSplitAmounts = () => {
+    setSplitCash('0.00');
+    setSplitCard('0.00');
+    setSplitFawran('0.00');
+    setSplitCredit('0.00');
   };
 
   const handleCheckout = async () => {
@@ -186,8 +228,27 @@ function PaymentModalBody({
       return;
     }
 
+    if (paymentMethod === 'SPLIT') {
+      if (splitCreditVal > 0.005 && !hasRegisteredCustomer) {
+        setErrorMessage('Attach a registered customer to include Store Credit in Split Payment.');
+        return;
+      }
+      if (splitCreditVal > customerStoreCredit + 0.005) {
+        setErrorMessage(
+          `Split credit (${formatQar(splitCreditVal)}) exceeds customer balance (${formatQar(customerStoreCredit)}).`
+        );
+        return;
+      }
+      if (Math.abs(splitRemaining) > 0.02) {
+        setErrorMessage(
+          `Split tenders (${formatQar(splitAllocated)}) must equal total (${formatQar(grandTotal)}).`
+        );
+        return;
+      }
+    }
+
     if (paymentMethod === 'STORE_CREDIT') {
-      if (!customerId || customerName === 'Walk-in Customer') {
+      if (!hasRegisteredCustomer) {
         setErrorMessage('Please attach a registered customer to redeem Store Credit.');
         return;
       }
@@ -205,7 +266,13 @@ function PaymentModalBody({
     try {
       let finalRef = cardApprovalCode.trim();
       if (paymentMethod === 'SPLIT') {
-        finalRef = `SPLIT: Cash ${splitCashVal.toFixed(2)} QAR, Card ${splitCardVal.toFixed(2)} QAR (Ref: ${cardApprovalCode})`;
+        finalRef = buildSplitPaymentReference(
+          splitCashVal,
+          splitCardVal,
+          splitFawranVal,
+          splitCreditVal,
+          splitBankPending > 0.005 ? cardApprovalCode : null
+        );
       }
 
       const res = await fetch('/api/pos/checkout', {
@@ -221,13 +288,15 @@ function PaymentModalBody({
           paymentMethod,
           paymentReference: isAggregatorPayment
             ? cardApprovalCode.trim() || null
-            : paymentMethod === 'CASH'
+            : paymentMethod === 'CASH' || paymentMethod === 'STORE_CREDIT'
             ? null
             : finalRef,
           cashTendered: paymentMethod === 'CASH' ? cashVal : undefined,
           changeDue: paymentMethod === 'CASH' ? changeDue : undefined,
           splitCash: paymentMethod === 'SPLIT' ? splitCashVal : undefined,
           splitCard: paymentMethod === 'SPLIT' ? splitCardVal : undefined,
+          splitFawran: paymentMethod === 'SPLIT' ? splitFawranVal : undefined,
+          splitCredit: paymentMethod === 'SPLIT' ? splitCreditVal : undefined,
           discountAmount,
           deliveryFee,
           taxRate,
@@ -284,7 +353,9 @@ function PaymentModalBody({
           ? 'Fawran Bank Transfer Complete'
           : paymentMethod === 'CASH_ON_DELIVERY'
           ? 'COD Order Pending Settlement'
-          : paymentMethod === 'CASH' || (paymentMethod === 'SPLIT' && splitCashVal > 0)
+          : paymentMethod === 'SPLIT' && splitBankPending > 0.005
+          ? 'Split Pending Bank Settlement'
+          : paymentMethod === 'CASH'
           ? 'Cash Pending Settlement'
           : 'Payment Completed',
         `Invoice ${formatInvoiceNumber(data.invoice.invoiceNumber)} (${
@@ -311,8 +382,9 @@ function PaymentModalBody({
   const isDisabled =
     submitting ||
     (paymentMethod === 'CASH' && cashVal < grandTotal) ||
+    (paymentMethod === 'SPLIT' && !isSplitValid) ||
     (paymentMethod === 'STORE_CREDIT' &&
-      (!customerId || customerName === 'Walk-in Customer' || customerStoreCredit < grandTotal));
+      (!hasRegisteredCustomer || customerStoreCredit < grandTotal));
 
   return (
     <ResponsiveDialog
@@ -499,11 +571,17 @@ function PaymentModalBody({
               className={`min-h-[36px] flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 paymentMethod === 'STORE_CREDIT'
                   ? 'bg-[#0B1220] text-white'
+                  : hasRegisteredCustomer && customerStoreCredit > 0
+                  ? 'bg-[#EFF6FF] text-[#1D4ED8] hover:bg-blue-100 border border-blue-200'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-[#E2E8F0]'
               }`}
             >
               <Wallet size={13} />
-              <span className="truncate">Credit</span>
+              <span className="truncate">
+                {hasRegisteredCustomer && customerStoreCredit > 0
+                  ? `Credit (${customerStoreCredit.toFixed(0)} QAR)`
+                  : 'Credit'}
+              </span>
             </button>
             <button
               type="button"
@@ -759,66 +837,169 @@ function PaymentModalBody({
           </div>
         )}
 
-        {/* Split Tender Details (Fixed Tailwind grid-cols-[1fr_auto_1fr]) */}
+        {/* Universal Multi-Tender Split ("Split of Everything") */}
         {paymentMethod === 'SPLIT' && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-end">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Cash Portion (QAR)
-                </label>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-700">
+                Allocate Across Any Combination (Cash / Card / Fawran / Store Credit)
+              </span>
+              <div className="flex items-center gap-1.5">
+                {hasRegisteredCustomer && customerStoreCredit > 0 && (
+                  <button
+                    type="button"
+                    onClick={applyMaxCreditSplit}
+                    className="px-2 py-1 rounded-lg bg-[#EFF6FF] hover:bg-blue-100 border border-blue-200 text-[#1D4ED8] text-[10px] font-bold cursor-pointer transition"
+                  >
+                    Use Max Credit ({customerStoreCredit.toFixed(0)})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={clearSplitAmounts}
+                  className="px-2 py-1 rounded-lg bg-[#F8FAFC] hover:bg-slate-200 border border-[#E2E8F0] text-slate-600 text-[10px] font-semibold cursor-pointer transition"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold text-emerald-700">Cash (QAR)</span>
+                  <button
+                    type="button"
+                    onClick={() => fillSplitField('CASH')}
+                    className="text-[10px] font-bold text-[#1D4ED8] hover:underline cursor-pointer"
+                  >
+                    Fill
+                  </button>
+                </div>
                 <input
                   type="number"
                   step="0.01"
                   value={splitCash}
                   onChange={(e) => setSplitCash(e.target.value)}
                   placeholder="0.00"
-                  className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
+                  className="w-full h-9 text-xs font-mono font-semibold text-[#0B1220] bg-white border border-[#E2E8F0] rounded-lg px-2.5 focus:outline-hidden focus:border-[#1D4ED8]"
                 />
               </div>
-              <button
-                type="button"
-                onClick={handleSwapSplit}
-                title="Swap Cash and Card portions"
-                className="h-11 px-3 bg-[#F8FAFC] hover:bg-slate-200 border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0B1220] cursor-pointer transition flex items-center justify-center gap-1.5 shrink-0"
-              >
-                <ArrowLeftRight size={13} />
-                <span>Swap</span>
-              </button>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Card Portion (QAR)
-                </label>
+
+              <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold text-[#1D4ED8]">Card Machine (QAR)</span>
+                  <button
+                    type="button"
+                    onClick={() => fillSplitField('CARD')}
+                    className="text-[10px] font-bold text-[#1D4ED8] hover:underline cursor-pointer"
+                  >
+                    Fill
+                  </button>
+                </div>
                 <input
                   type="number"
                   step="0.01"
-                  value={splitCardVal.toFixed(2)}
-                  onChange={(e) => handleSplitCardChange(e.target.value)}
+                  value={splitCard}
+                  onChange={(e) => setSplitCard(e.target.value)}
                   placeholder="0.00"
-                  className="w-full h-11 text-[16px] sm:text-xs font-mono font-medium text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
+                  className="w-full h-9 text-xs font-mono font-semibold text-[#0B1220] bg-white border border-[#E2E8F0] rounded-lg px-2.5 focus:outline-hidden focus:border-[#1D4ED8]"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold text-teal-700">Fawran Bank (QAR)</span>
+                  <button
+                    type="button"
+                    onClick={() => fillSplitField('FAWRAN')}
+                    className="text-[10px] font-bold text-teal-700 hover:underline cursor-pointer"
+                  >
+                    Fill
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={splitFawran}
+                  onChange={(e) => setSplitFawran(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full h-9 text-xs font-mono font-semibold text-[#0B1220] bg-white border border-[#E2E8F0] rounded-lg px-2.5 focus:outline-hidden focus:border-teal-600"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-[#EFF6FF]/60 border border-blue-200">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold text-[#1E40AF]">
+                    Store Credit {hasRegisteredCustomer ? `(${customerStoreCredit.toFixed(0)} QAR)` : '(No Client)'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => fillSplitField('CREDIT')}
+                    disabled={!hasRegisteredCustomer || customerStoreCredit <= 0}
+                    className="text-[10px] font-bold text-[#1D4ED8] hover:underline disabled:opacity-40 cursor-pointer"
+                  >
+                    Max
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={splitCredit}
+                  onChange={(e) => setSplitCredit(e.target.value)}
+                  disabled={!hasRegisteredCustomer || customerStoreCredit <= 0}
+                  placeholder="0.00"
+                  className="w-full h-9 text-xs font-mono font-semibold text-[#0B1220] bg-white border border-blue-200 rounded-lg px-2.5 focus:outline-hidden focus:border-[#1D4ED8] disabled:bg-slate-100"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Card Auth Code
-              </label>
-              <input
-                type="text"
-                value={cardApprovalCode}
-                onChange={(e) => setCardApprovalCode(e.target.value)}
-                placeholder="AUTH-XXXXXX"
-                className="w-full h-10 text-[16px] sm:text-xs font-mono text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
-              />
+            <div
+              className={`p-2.5 rounded-xl border text-xs flex items-center justify-between font-mono ${
+                splitCreditExceedsBalance || Math.abs(splitRemaining) > 0.02
+                  ? 'bg-rose-50 border-rose-200 text-rose-800'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
+              <span>
+                Allocated: <strong>{formatQar(splitAllocated)}</strong> / {formatQar(grandTotal)}
+              </span>
+              <span className="font-bold">
+                {splitCreditExceedsBalance
+                  ? 'Credit exceeds balance'
+                  : Math.abs(splitRemaining) <= 0.02
+                  ? 'Balanced'
+                  : splitRemaining > 0
+                  ? `Remaining: ${formatQar(splitRemaining)}`
+                  : `Over by: ${formatQar(Math.abs(splitRemaining))}`}
+              </span>
             </div>
 
-            {splitCardVal > 0 && (
-              <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[10.5px] text-amber-900">
-                Cash portion ({formatQar(splitCashVal)}) posts to Cash Safe now. Card portion ({formatQar(splitCardVal)}) stays{' '}
-                <strong>PENDING_SETTLEMENT</strong> until settled in <strong>Bank Settlement &gt; Card / Bank</strong>.
+            {splitBankPending > 0.005 && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Card / Fawran Reference
+                </label>
+                <input
+                  type="text"
+                  value={cardApprovalCode}
+                  onChange={(e) => setCardApprovalCode(e.target.value)}
+                  placeholder="AUTH-XXXXXX / FAWRAN-REF"
+                  className="w-full h-9 text-[16px] sm:text-xs font-mono text-[#0B1220] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 focus:bg-white focus:outline-hidden focus:border-[#1D4ED8]"
+                />
               </div>
             )}
+
+            <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[10.5px] text-amber-900">
+              {splitBankPending > 0.005 ? (
+                <>
+                  Cash ({formatQar(splitCashVal)}) &amp; Credit ({formatQar(splitCreditVal)}) apply immediately. Bank portion ({formatQar(splitBankPending)}) stays{' '}
+                  <strong>PENDING_SETTLEMENT</strong> until settled in <strong>Bank Settlement</strong>.
+                </>
+              ) : (
+                <>Zero card/bank portion — sale settles immediately as <strong>PAID</strong>.</>
+              )}
+            </div>
           </div>
         )}
 

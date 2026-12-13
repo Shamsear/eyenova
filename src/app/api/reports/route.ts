@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
         where: periodWhere,
         include: {
           items: { include: { product: true } },
-          invoice: { select: { refundedAmountQar: true } },
+          invoice: { select: { invoiceNumber: true, refundedAmountQar: true } },
           returns: { include: { items: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -147,7 +147,7 @@ export async function GET(req: NextRequest) {
         },
         include: {
           items: { include: { product: true } },
-          invoice: { select: { refundedAmountQar: true } },
+          invoice: { select: { invoiceNumber: true, refundedAmountQar: true } },
           returns: { include: { items: true } },
         },
       }),
@@ -356,12 +356,16 @@ export async function GET(req: NextRequest) {
     const periodOrdersList: {
       id: string;
       orderNumber: string;
+      invoiceNumber: string;
       createdAt: string;
       createdAtDisplay: string;
       channelKey: string;
       channelName: string;
       customerName: string;
       paymentMethod: string;
+      paymentStatus: string;
+      paymentReference: string;
+      itemsSummary: string;
       netSoldQar: number;
       totalCogsQar: number;
       commissionQar: number;
@@ -402,15 +406,27 @@ export async function GET(req: NextRequest) {
       if (chKey === 'IN_STORE_POS') posRevenueQar += rev;
       else shopifyRevenueQar += rev;
 
+      const itemsSummary = (o.items || [])
+        .map((it) => {
+          const title = it.product?.titleEn || 'Item';
+          const pwr = it.power ? ` (${it.power})` : '';
+          return `${title}${pwr} x${it.quantity}`;
+        })
+        .join(', ') || 'Optical items';
+
       periodOrdersList.push({
         id: o.id,
         orderNumber: o.orderNumber,
+        invoiceNumber: o.invoice?.[0]?.invoiceNumber || '',
         createdAt: o.createdAt.toISOString(),
         createdAtDisplay: formatQatarDateTime(o.createdAt),
         channelKey: chKey,
         channelName: chInfo.name,
         customerName: o.customerName || 'Walk-in Customer',
         paymentMethod: o.paymentMethod || 'CASH',
+        paymentStatus: o.paymentStatus || 'PAID',
+        paymentReference: o.paymentReference || '',
+        itemsSummary,
         netSoldQar: rev,
         totalCogsQar: cogs,
         commissionQar: commQar,

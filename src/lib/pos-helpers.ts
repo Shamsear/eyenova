@@ -721,19 +721,69 @@ export function isPendingBankMethod(
   ].includes(pm);
 }
 
+export interface SplitTenders {
+  cash: number;
+  card: number;
+  fawran: number;
+  credit: number;
+}
+
+export function extractSplitTenders(
+  paymentReference?: string | null,
+  totalQar = 0
+): SplitTenders {
+  const ref = paymentReference || '';
+  const mCash = ref.match(/Cash\s+([\d.]+)/i);
+  const mCard = ref.match(/Card\s+([\d.]+)/i);
+  const mFawran = ref.match(/Fawran\s+([\d.]+)/i);
+  const mCredit = ref.match(/(?:Store\s*)?Credit\s+([\d.]+)/i);
+  if (mCash || mCard || mFawran || mCredit) {
+    const r = (v: number) => Math.max(0, Math.round(v * 100) / 100);
+    return {
+      cash: mCash ? r(parseFloat(mCash[1]) || 0) : 0,
+      card: mCard ? r(parseFloat(mCard[1]) || 0) : 0,
+      fawran: mFawran ? r(parseFloat(mFawran[1]) || 0) : 0,
+      credit: mCredit ? r(parseFloat(mCredit[1]) || 0) : 0,
+    };
+  }
+  const half = Math.max(0, Math.round((totalQar / 2) * 100) / 100);
+  return {
+    cash: half,
+    card: Math.max(0, Math.round((totalQar - half) * 100) / 100),
+    fawran: 0,
+    credit: 0,
+  };
+}
+
+export function buildSplitPaymentReference(
+  cash: number,
+  card: number,
+  fawran: number,
+  credit: number,
+  extraRef?: string | null
+): string {
+  const parts: string[] = [];
+  if (cash > 0.005) parts.push(`Cash ${cash.toFixed(2)} QAR`);
+  if (card > 0.005) parts.push(`Card ${card.toFixed(2)} QAR`);
+  if (fawran > 0.005) parts.push(`Fawran ${fawran.toFixed(2)} QAR`);
+  if (credit > 0.005) parts.push(`Credit ${credit.toFixed(2)} QAR`);
+  if (parts.length === 0) {
+    parts.push(`Cash ${cash.toFixed(2)} QAR`);
+  }
+  const base = `SPLIT: ${parts.join(' + ')}`;
+  const cleanExtra = (extraRef || '').trim();
+  return cleanExtra ? `${base} (${cleanExtra})` : base;
+}
+
 export function extractSplitAmounts(
   paymentReference?: string | null,
   totalQar = 0
 ): { cash: number; card: number } {
-  const ref = paymentReference || '';
-  const m = ref.match(/Cash\s+([\d.]+).*?Card\s+([\d.]+)/i);
-  if (m) {
-    const cash = Math.max(0, Math.round((parseFloat(m[1]) || 0) * 100) / 100);
-    const card = Math.max(0, Math.round((parseFloat(m[2]) || 0) * 100) / 100);
-    return { cash, card };
-  }
-  const half = Math.max(0, Math.round((totalQar / 2) * 100) / 100);
-  return { cash: half, card: Math.max(0, Math.round((totalQar - half) * 100) / 100) };
+  const t = extractSplitTenders(paymentReference, totalQar);
+  return {
+    cash: t.cash,
+    card: Math.max(0, Math.round((t.card + t.fawran) * 100) / 100),
+  };
 }
 
 export function mapDbPaymentMethod(

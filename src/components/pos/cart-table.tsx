@@ -42,8 +42,10 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
   const {
     lines,
     selectedLineId,
+    customerId,
     customerName,
     customerPhone,
+    customerStoreCredit,
     discountAmount,
     discountType,
     deliveryFee,
@@ -837,7 +839,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
         </div>
 
         {/* Row 1: Hold / Recall / Pre-selected Tender Methods */}
-        <div className="grid grid-cols-6 gap-1.5 text-[11px] font-semibold font-mono">
+        <div className="grid grid-cols-7 gap-1 text-[11px] font-semibold font-mono">
           <button
             type="button"
             onClick={handleHoldSale}
@@ -859,7 +861,7 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
             )}
           </button>
           {isAggregatorChannel ? (
-            <div className="col-span-4 min-h-[36px] flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[10px] font-medium px-1.5 gap-1">
+            <div className="col-span-5 min-h-[36px] flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[10px] font-medium px-1.5 gap-1">
               <Truck size={12} className="text-amber-700 shrink-0" />
               <span className="truncate">Pending Platform Payout</span>
             </div>
@@ -894,10 +896,32 @@ export function CartTable({ onCloseSheet }: CartTableProps) {
               </button>
               <button
                 type="button"
+                onClick={() => setPaymentModalOpen(true, 'STORE_CREDIT')}
+                disabled={lines.length === 0}
+                className={`min-h-[36px] flex flex-col items-center justify-center rounded-lg border transition disabled:opacity-40 cursor-pointer px-1 leading-tight ${
+                  customerId && customerStoreCredit > 0
+                    ? 'border-blue-300 bg-[#EFF6FF] text-[#1D4ED8] hover:border-[#1D4ED8] hover:bg-blue-100'
+                    : 'border-[#E2E8F0] bg-white text-slate-700 hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
+                }`}
+                title={
+                  customerId && customerStoreCredit > 0
+                    ? `Pay with Store Credit (${customerStoreCredit.toFixed(2)} QAR available)`
+                    : 'Pay with Store Credit Wallet'
+                }
+              >
+                <span>Credit</span>
+                {customerId && customerStoreCredit > 0 && (
+                  <span className="text-[9px] font-bold tabular-nums">
+                    {customerStoreCredit.toFixed(0)}Q
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setPaymentModalOpen(true, 'SPLIT')}
                 disabled={lines.length === 0}
                 className="min-h-[36px] flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B1220] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition disabled:opacity-40 cursor-pointer px-1"
-                title="Split Payment (F8)"
+                title="Split Payment across Cash, Card, Fawran & Credit (F8)"
               >
                 Split
               </button>

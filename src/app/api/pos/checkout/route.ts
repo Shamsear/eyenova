@@ -21,6 +21,7 @@ import {
   normalizeQatarPhone,
   resolveActiveStoreId,
   restoreStockInTx,
+  buildSplitPaymentReference,
 } from '@/lib/pos-helpers';
 
 function parseOpticalNumber(raw: string | number | null | undefined, isPlano = false): number | null {
@@ -51,6 +52,8 @@ export async function POST(req: NextRequest) {
       changeDue,
       splitCash,
       splitCard,
+      splitFawran,
+      splitCredit,
       discountAmount,
       deliveryFee,
       taxRate,
@@ -75,6 +78,8 @@ export async function POST(req: NextRequest) {
       changeDue?: number;
       splitCash?: number;
       splitCard?: number;
+      splitFawran?: number;
+      splitCredit?: number;
       discountAmount: number;
       deliveryFee: number;
       taxRate: number;
@@ -207,6 +212,27 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const round2Split = (n: number) => Math.max(0, Math.round(n * 100) / 100);
+      const isSplitReq = dbPaymentMethod === 'SPLIT';
+      const cleanSplitCash = isSplitReq ? round2Split(Number(splitCash ?? cashTendered ?? 0) || 0) : 0;
+      const cleanSplitFawran = isSplitReq ? round2Split(Number(splitFawran ?? 0) || 0) : 0;
+      const cleanSplitCredit = isSplitReq ? round2Split(Number(splitCredit ?? 0) || 0) : 0;
+      const cleanSplitCard = isSplitReq
+        ? splitCard !== undefined && splitCard !== null
+          ? round2Split(Number(splitCard) || 0)
+          : round2Split(Math.max(0, grandTotal - cleanSplitCash - cleanSplitFawran - cleanSplitCredit))
+        : 0;
+      if (isSplitReq) {
+        const splitSum = round2Split(cleanSplitCash + cleanSplitCard + cleanSplitFawran + cleanSplitCredit);
+        if (Math.abs(splitSum - grandTotal) > 0.02) {
+          throw new BusinessValidationError(
+            `Split tenders (${splitSum.toFixed(2)} QAR) must equal the invoice total (${grandTotal.toFixed(2)} QAR).`
+          );
+        }
+      }
+      const requiredStoreCredit =
+        dbPaymentMethod === 'STORE_CREDIT' ? grandTotal : isSplitReq ? cleanSplitCredit : 0;
+
       if (finalCustomerId) {
         const custRows = await tx.$queryRawUnsafe<
           { id: string; storeCreditQar: string; isCodBlocked: boolean; blockReason: string | null }[]
@@ -223,20 +249,21 @@ export async function POST(req: NextRequest) {
               `Customer is blocked from Cash on Delivery${cust.blockReason ? ` (${cust.blockReason})` : ''}. Please collect Card or Store Credit.`
             );
           }
-          if (dbPaymentMethod === 'STORE_CREDIT') {
+          if (requiredStoreCredit > 0.005) {
             const avail = Number(cust.storeCreditQar || 0);
-            if (avail + 0.001 < grandTotal) {
+            if (avail + 0.001 < requiredStoreCredit) {
               throw new BusinessValidationError(
-                `Insufficient store credit. Available: ${avail.toFixed(2)} QAR, Required: ${grandTotal.toFixed(2)} QAR.`
+                `Insufficient store credit. Available: ${avail.toFixed(2)} QAR, Required: ${requiredStoreCredit.toFixed(2)} QAR.`
               );
             }
             await tx.customer.update({
               where: { id: finalCustomerId },
-              data: { storeCreditQar: { decrement: grandTotal } },
+              data: { storeCreditQar: { decrement: requiredStoreCredit } },
             });
           }
         }
-      } else if (dbPaymentMethod === 'STORE_CREDIT') {
+      }
+      if (!finalCustomerId && requiredStoreCredit > 0.005) {
         throw new BusinessValidationError('Store Credit payment requires selecting a registered customer.');
       }
 
@@ -397,11 +424,9 @@ export async function POST(req: NextRequest) {
       const orderNumber = existingOrderNum || (await nextSequentialNumber(tx, 'order_seq', 'EN', qYear, 5));
       const invoiceNumber = existingInvoiceNum || (await nextSequentialNumber(tx, 'invoice_seq', 'INV', qYear, 5));
 
-      const cleanSplitCash = paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCash ?? cashTendered ?? 0)) : 0;
-      const cleanSplitCard =
-        paymentMethod === 'SPLIT' ? Math.max(0, Number(splitCard ?? Math.max(0, grandTotal - cleanSplitCash))) : 0;
+      const cleanSplitBankPending = round2Split(cleanSplitCard + cleanSplitFawran);
       const isPendingBank = !isAggregator && !isPayOnDelivery && dbPaymentMethod !== 'SPLIT' && isPendingBankMethod(dbPaymentMethod);
-      const isSplitWithPendingCard = !isAggregator && dbPaymentMethod === 'SPLIT' && cleanSplitCard > 0.005;
+      const isSplitWithPendingCard = !isAggregator && dbPaymentMethod === 'SPLIT' && cleanSplitBankPending > 0.005;
       const hasPendingSettlement = isAggregator || isPayOnDelivery || isPendingBank || isSplitWithPendingCard;
 
       const orderStatus = hasDeficit
@@ -425,8 +450,16 @@ export async function POST(req: NextRequest) {
       const paidAt = hasPendingSettlement ? null : now;
 
       let finalPayRef = cleanOptStr(paymentReference);
-      if (paymentMethod === 'SPLIT' && (!finalPayRef || !finalPayRef.includes('SPLIT'))) {
-        finalPayRef = `SPLIT: Cash ${cleanSplitCash.toFixed(2)} QAR + Card ${cleanSplitCard.toFixed(2)} QAR`;
+      if (isSplitReq) {
+        if (!finalPayRef || !finalPayRef.includes('SPLIT')) {
+          finalPayRef = buildSplitPaymentReference(
+            cleanSplitCash,
+            cleanSplitCard,
+            cleanSplitFawran,
+            cleanSplitCredit,
+            finalPayRef
+          );
+        }
       }
 
       const finalCustomerName =
@@ -615,8 +648,13 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // 7. Post to CompanyTreasury + FinancialAuditLedger for immediately collected Cash / Split-Cash / Store Credit
-      if (!isAggregator && !isPayOnDelivery && !isPendingBank && !(dbPaymentMethod === 'SPLIT' && cleanSplitCash <= 0.005)) {
+      // 7. Post to CompanyTreasury + FinancialAuditLedger for immediately collected Cash / Split (Cash + Credit) / Store Credit
+      if (
+        !isAggregator &&
+        !isPayOnDelivery &&
+        !isPendingBank &&
+        !(dbPaymentMethod === 'SPLIT' && cleanSplitCash <= 0.005 && cleanSplitCredit <= 0.005)
+      ) {
         let ledgerChannel = 'CASH';
         let cashDelta = 0;
         let bankDelta = 0;
@@ -626,8 +664,9 @@ export async function POST(req: NextRequest) {
           ledgerChannel = 'SPLIT';
           cashDelta = cleanSplitCash;
           bankDelta = 0;
-          const cashRatio = grandTotal > 0 ? cleanSplitCash / grandTotal : 1;
-          profitDelta = Math.round(totalGrossProfit * cashRatio * 100) / 100;
+          const immediatePortion = cleanSplitCash + cleanSplitCredit;
+          const immediateRatio = grandTotal > 0 ? Math.min(1, immediatePortion / grandTotal) : 1;
+          profitDelta = Math.round(totalGrossProfit * immediateRatio * 100) / 100;
         } else if (dbPaymentMethod === 'STORE_CREDIT') {
           ledgerChannel = 'STORE_CREDIT';
         } else {
@@ -635,7 +674,11 @@ export async function POST(req: NextRequest) {
           cashDelta = grandTotal;
         }
 
-        if (bankDelta > 0 || cashDelta > 0 || ledgerChannel === 'STORE_CREDIT') {
+        if (bankDelta > 0 || cashDelta > 0 || ledgerChannel === 'STORE_CREDIT' || (ledgerChannel === 'SPLIT' && cleanSplitCredit > 0.005)) {
+          const splitNoteParts: string[] = [];
+          if (cleanSplitCard > 0.005) splitNoteParts.push(`Card ${cleanSplitCard.toFixed(2)} QAR`);
+          if (cleanSplitFawran > 0.005) splitNoteParts.push(`Fawran ${cleanSplitFawran.toFixed(2)} QAR`);
+          if (cleanSplitCredit > 0.005) splitNoteParts.push(`Credit ${cleanSplitCredit.toFixed(2)} QAR`);
           await applyTreasuryMutationInTx(tx, {
             txType: 'SALE_REVENUE',
             cashDelta,
@@ -646,7 +689,7 @@ export async function POST(req: NextRequest) {
             referenceId: orderNumber,
             operatorName,
             notes: `${targetOrderId ? 'Edited ' : ''}POS Sale ${orderNumber} (${dbPaymentMethod} -> ${ledgerChannel}${
-              dbPaymentMethod === 'SPLIT' && cleanSplitCard > 0 ? `, Card ${cleanSplitCard.toFixed(2)} QAR Pending Bank Settlement` : ''
+              dbPaymentMethod === 'SPLIT' && splitNoteParts.length > 0 ? `, ${splitNoteParts.join(' + ')}` : ''
             }) - ${lines.length} items`,
             timestamp: now,
           });
@@ -669,12 +712,14 @@ export async function POST(req: NextRequest) {
 
         if (activeShiftId && !targetOrderId) {
           if (dbPaymentMethod === 'SPLIT') {
-            if (cleanSplitCash > 0 || cleanSplitCard > 0) {
+            if (cleanSplitCash > 0 || cleanSplitCard > 0 || cleanSplitFawran > 0 || cleanSplitCredit > 0) {
               await tx.cashRegisterShift.update({
                 where: { id: activeShiftId },
                 data: {
                   ...(cleanSplitCash > 0 ? { splitCashSales: { increment: cleanSplitCash } } : {}),
                   ...(cleanSplitCard > 0 ? { cardSales: { increment: cleanSplitCard } } : {}),
+                  ...(cleanSplitFawran > 0 ? { fawranSales: { increment: cleanSplitFawran } } : {}),
+                  ...(cleanSplitCredit > 0 ? { otherSales: { increment: cleanSplitCredit } } : {}),
                 },
               });
             }

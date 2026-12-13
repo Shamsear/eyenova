@@ -3,7 +3,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Shell } from '@/components/layout/shell';
 import { formatQar } from '@/lib/utils';
-import { downloadReportsPdf, type ReportsPdfPayload } from '@/lib/reports-pdf';
+import {
+  downloadReportsPdf,
+  downloadChannelAndTendersPdf,
+  downloadSingleChannelPdf,
+  downloadAllChannelsSeparatelyPdf,
+  DEFAULT_REPORTS_PDF_OPTIONS,
+  type ReportsPdfOptions,
+  type ReportsPdfPayload,
+} from '@/lib/reports-pdf';
+import { CustomPdfModal } from '@/components/reports/custom-pdf-modal';
 import { DataTable, Column } from '@/components/shared/data-table';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { KpiStripSkeleton } from '@/components/ui/skeletons';
@@ -37,11 +46,16 @@ interface TimeGroupedRow {
 interface OrderLedgerRow {
   id: string;
   orderNumber: string;
+  invoiceNumber?: string;
   createdAt: string;
   createdAtDisplay: string;
+  channelKey?: string;
   channelName: string;
   customerName: string;
   paymentMethod: string;
+  paymentStatus?: string;
+  paymentReference?: string;
+  itemsSummary?: string;
   netSoldQar: number;
   totalCogsQar: number;
   commissionQar: number;
@@ -159,6 +173,10 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [emailingReport, setEmailingReport] = useState(false);
   const [emailFeedback, setEmailFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [includeOpexInPnl, setIncludeOpexInPnl] = useState(true);
+  const [includeRtvLossInPnl, setIncludeRtvLossInPnl] = useState(true);
+  const [isCustomPdfOpen, setIsCustomPdfOpen] = useState(false);
+  const [pdfOptions, setPdfOptions] = useState<ReportsPdfOptions>(DEFAULT_REPORTS_PDF_OPTIONS);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -199,19 +217,66 @@ export default function ReportsPage() {
     };
   }, [preset, grouping, customFrom, customTo]);
 
-  const handleExportPdf = () => {
-    if (!report) return;
-    const payload: ReportsPdfPayload = {
+  const buildPdfPayload = (): ReportsPdfPayload | null => {
+    if (!report) return null;
+    return {
       groupingLabel: grouping,
       rangeLabel: report.rangeLabel,
       summary: report.summary,
+      periodExpenses: report.periodExpenses,
       timeGroupedSales: report.timeGroupedSales,
       periodOrdersList: report.periodOrdersList,
       channelBreakdown: report.channelBreakdown,
       paymentBreakdown: report.paymentBreakdown,
       company: report.company,
     };
-    downloadReportsPdf(payload);
+  };
+
+  const handleExportPdf = () => {
+    setPdfOptions((prev) => ({
+      ...prev,
+      includePnlOpex: includeOpexInPnl,
+      includePnlRtvLoss: includeRtvLossInPnl,
+    }));
+    setIsCustomPdfOpen(true);
+  };
+
+  const handleGenerateCustomPdf = (opts: ReportsPdfOptions) => {
+    setPdfOptions(opts);
+    const payload = buildPdfPayload();
+    if (payload) downloadReportsPdf(payload, opts);
+  };
+
+  const handleExportPnlOpexPdf = () => {
+    const payload = buildPdfPayload();
+    if (!payload) return;
+    downloadReportsPdf(payload, {
+      ...DEFAULT_REPORTS_PDF_OPTIONS,
+      includeSummaryCards: false,
+      includeTimelineBreakdown: false,
+      includeOrdersLedger: false,
+      includeChannelsSummary: false,
+      includePaymentsSummary: false,
+      includePnlAndOpex: true,
+      includePnlOpex: includeOpexInPnl,
+      includePnlRtvLoss: includeRtvLossInPnl,
+      reportTitle: 'P&L & OPEX BREAKDOWN REPORT',
+    });
+  };
+
+  const handleExportChannelTendersPdf = () => {
+    const payload = buildPdfPayload();
+    if (payload) downloadChannelAndTendersPdf(payload);
+  };
+
+  const handleExportSingleChannelPdf = (channelKey: string) => {
+    const payload = buildPdfPayload();
+    if (payload) downloadSingleChannelPdf(payload, channelKey);
+  };
+
+  const handleExportEachChannelPdfs = () => {
+    const payload = buildPdfPayload();
+    if (payload) downloadAllChannelsSeparatelyPdf(payload);
   };
 
   const handleEmailReport = async () => {
@@ -242,31 +307,106 @@ export default function ReportsPage() {
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = () => handleExportCustomCsv(DEFAULT_REPORTS_PDF_OPTIONS);
+
+  const handleExportCustomCsv = (opt: ReportsPdfOptions) => {
     if (!report) return;
     const lines: string[] = [];
-    lines.push('Period,Orders,Sold QAR,Product Cost QAR,Commission QAR,Net Profit QAR,Profit Margin %');
-    for (const s of report.timeGroupedSales) {
-      lines.push(
-        `"${s.periodLabel}",${s.ordersCount},${s.revenue.toFixed(2)},${s.cost.toFixed(2)},${s.commission.toFixed(2)},${s.profit.toFixed(2)},${s.marginPercent.toFixed(1)}%`
-      );
+    if (opt.includeTimelineBreakdown) {
+      const hdr = ['Period'];
+      if (opt.colTimelineOrders) hdr.push('Orders');
+      if (opt.colTimelineSold) hdr.push('Sold QAR');
+      if (opt.colTimelineCost) hdr.push('Product Cost QAR');
+      if (opt.colTimelineComm) hdr.push('Commission QAR');
+      if (opt.colTimelineProfit) hdr.push('Net Profit QAR');
+      if (opt.colTimelineMargin) hdr.push('Profit Margin %');
+      lines.push(hdr.join(','));
+      for (const s of report.timeGroupedSales) {
+        const row = [`"${s.periodLabel}"`];
+        if (opt.colTimelineOrders) row.push(String(s.ordersCount));
+        if (opt.colTimelineSold) row.push(s.revenue.toFixed(2));
+        if (opt.colTimelineCost) row.push(s.cost.toFixed(2));
+        if (opt.colTimelineComm) row.push(s.commission.toFixed(2));
+        if (opt.colTimelineProfit) row.push(s.profit.toFixed(2));
+        if (opt.colTimelineMargin) row.push(`${s.marginPercent.toFixed(1)}%`);
+        lines.push(row.join(','));
+      }
+      lines.push('');
     }
-    lines.push('');
-    lines.push('Order Date,Order #,Channel,Customer,Sold QAR,Product Cost QAR,Commission QAR,Net Profit QAR,Margin %');
-    for (const o of report.periodOrdersList) {
-      lines.push(
-        `"${o.createdAtDisplay}","${o.orderNumber}","${o.channelName}","${o.customerName.replace(/"/g, '""')}",${o.netSoldQar.toFixed(2)},${o.totalCogsQar.toFixed(2)},${o.commissionQar.toFixed(2)},${o.netProfitQar.toFixed(2)},${o.profitMarginPercent.toFixed(1)}%`
-      );
+    if (opt.includeOrdersLedger) {
+      const hdr: string[] = [];
+      if (opt.colOrderDate) hdr.push('Order Date');
+      hdr.push('Order #');
+      if (opt.colOrderChannel) hdr.push('Channel');
+      if (opt.colOrderCustomer) hdr.push('Customer');
+      if (opt.colOrderSold) hdr.push('Sold QAR');
+      if (opt.colOrderCost) hdr.push('Product Cost QAR');
+      if (opt.colOrderComm) hdr.push('Commission QAR');
+      if (opt.colOrderProfit) hdr.push('Net Profit QAR');
+      if (opt.colOrderMargin) hdr.push('Margin %');
+      lines.push(hdr.join(','));
+      for (const o of report.periodOrdersList) {
+        const row: string[] = [];
+        if (opt.colOrderDate) row.push(`"${o.createdAtDisplay}"`);
+        row.push(`"${o.orderNumber}"`);
+        if (opt.colOrderChannel) row.push(`"${o.channelName}"`);
+        if (opt.colOrderCustomer) row.push(`"${o.customerName.replace(/"/g, '""')}"`);
+        if (opt.colOrderSold) row.push(o.netSoldQar.toFixed(2));
+        if (opt.colOrderCost) row.push(o.totalCogsQar.toFixed(2));
+        if (opt.colOrderComm) row.push(o.commissionQar.toFixed(2));
+        if (opt.colOrderProfit) row.push(o.netProfitQar.toFixed(2));
+        if (opt.colOrderMargin) row.push(`${o.profitMarginPercent.toFixed(1)}%`);
+        lines.push(row.join(','));
+      }
+      lines.push('');
     }
-    lines.push('');
-    lines.push('Payment Method,Total QAR,Order Count');
-    for (const p of report.paymentBreakdown) {
-      lines.push(`"${p.method}",${p.total.toFixed(2)},${p.count}`);
+    if (opt.includePaymentsSummary) {
+      const hdr = ['Payment Method'];
+      if (opt.colPaymentTotal) hdr.push('Total QAR');
+      if (opt.colPaymentCount) hdr.push('Order Count');
+      lines.push(hdr.join(','));
+      for (const p of report.paymentBreakdown) {
+        const row = [`"${p.method}"`];
+        if (opt.colPaymentTotal) row.push(p.total.toFixed(2));
+        if (opt.colPaymentCount) row.push(String(p.count));
+        lines.push(row.join(','));
+      }
+      lines.push('');
     }
-    lines.push('');
-    lines.push('Sales Channel,Channel Label,Total QAR,Net Profit QAR,Order Count');
-    for (const c of report.channelBreakdown) {
-      lines.push(`"${c.channel}","${c.channelLabel}",${c.total.toFixed(2)},${c.netProfit.toFixed(2)},${c.count}`);
+    if (opt.includeChannelsSummary) {
+      const hdr = ['Sales Channel', 'Channel Label'];
+      if (opt.colChannelSold) hdr.push('Total QAR');
+      if (opt.colChannelProfit) hdr.push('Net Profit QAR');
+      if (opt.colChannelOrders) hdr.push('Order Count');
+      lines.push(hdr.join(','));
+      for (const c of report.channelBreakdown) {
+        const row = [`"${c.channel}"`, `"${c.channelLabel}"`];
+        if (opt.colChannelSold) row.push(c.total.toFixed(2));
+        if (opt.colChannelProfit) row.push(c.netProfit.toFixed(2));
+        if (opt.colChannelOrders) row.push(String(c.count));
+        lines.push(row.join(','));
+      }
+      lines.push('');
+    }
+    if (opt.includePnlAndOpex && opt.includeOpexVouchersTable && report.periodExpenses.length > 0) {
+      const hdr: string[] = [];
+      if (opt.colOpexDate) hdr.push('Date');
+      if (opt.colOpexRef) hdr.push('Ref #');
+      hdr.push('Description');
+      if (opt.colOpexCategory) hdr.push('Category');
+      if (opt.colOpexSource) hdr.push('Source');
+      if (opt.colOpexAmount) hdr.push('Amount QAR');
+      lines.push(hdr.join(','));
+      for (const e of report.periodExpenses) {
+        const row: string[] = [];
+        if (opt.colOpexDate) row.push(`"${new Date(e.expenseDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar' })}"`);
+        if (opt.colOpexRef) row.push(`"${e.expenseNumber}"`);
+        row.push(`"${e.title.replace(/"/g, '""')}"`);
+        if (opt.colOpexCategory) row.push(`"${e.category.replace(/_/g, ' ')}"`);
+        if (opt.colOpexSource) row.push(`"${e.paymentSource}"`);
+        if (opt.colOpexAmount) row.push(Number(e.amountQar || 0).toFixed(2));
+        lines.push(row.join(','));
+      }
     }
 
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -597,12 +737,28 @@ export default function ReportsPage() {
         )}
 
         {/* Tab 2: Real-Time P&L Waterfall + OPEX */}
-        {activeTab === 'PNL' && report && sum && (
+        {activeTab === 'PNL' && report && sum && (() => {
+          const effOpex = includeOpexInPnl ? sum.totalOpex : 0;
+          const effRtvLoss = includeRtvLossInPnl ? (sum.totalRtvLoss || 0) : 0;
+          const effNetProfit = sum.grossProfit - effOpex - effRtvLoss;
+          const effNetMargin = sum.grossRevenue > 0 ? (effNetProfit / sum.grossRevenue) * 100 : 0;
+          return (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
                 <h3 className="font-bold text-[#0B1220]">Income Statement (Real-Time P&amp;L)</h3>
-                <span className="font-mono text-[11px] text-slate-500">{report.rangeLabel}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportPnlOpexPdf}
+                    className="px-2.5 py-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] text-[10px] font-semibold hover:bg-[#DBEAFE] flex items-center gap-1 cursor-pointer"
+                    title="Export PDF with Income Statement & OPEX breakdown only"
+                  >
+                    <FileText size={11} />
+                    <span>P&amp;L + OPEX PDF</span>
+                  </button>
+                  <span className="font-mono text-[11px] text-slate-500">{report.rangeLabel}</span>
+                </div>
               </div>
 
               <div className="space-y-2 font-mono">
@@ -630,29 +786,47 @@ export default function ReportsPage() {
                   <span className="font-sans">Trading Gross Profit ({sum.grossMargin.toFixed(1)}%)</span>
                   <span>{formatQar(sum.grossProfit)}</span>
                 </div>
-                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0] text-rose-700">
-                  <span className="font-sans">
-                    4. Less: Operating Expenses ({report.periodExpenses.length} OPEX vouchers)
+                <div className="flex justify-between items-center py-1.5 border-b border-[#E2E8F0] text-rose-700">
+                  <label className="font-sans inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeOpexInPnl}
+                      onChange={(e) => setIncludeOpexInPnl(e.target.checked)}
+                    />
+                    <span className={includeOpexInPnl ? '' : 'line-through opacity-50'}>
+                      4. Less: Operating Expenses ({report.periodExpenses.length} OPEX vouchers)
+                    </span>
+                  </label>
+                  <span className={`font-semibold ${includeOpexInPnl ? '' : 'line-through opacity-40'}`}>
+                    -{formatQar(sum.totalOpex)}
                   </span>
-                  <span className="font-semibold">-{formatQar(sum.totalOpex)}</span>
                 </div>
-                <div className="flex justify-between py-1.5 border-b border-[#E2E8F0] text-rose-700">
-                  <span className="font-sans">
-                    5. Less: Supplier Return Losses ({sum.rtvLossCount || 0} below-cost RTVs)
+                <div className="flex justify-between items-center py-1.5 border-b border-[#E2E8F0] text-rose-700">
+                  <label className="font-sans inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeRtvLossInPnl}
+                      onChange={(e) => setIncludeRtvLossInPnl(e.target.checked)}
+                    />
+                    <span className={includeRtvLossInPnl ? '' : 'line-through opacity-50'}>
+                      5. Less: Supplier Return Losses ({sum.rtvLossCount || 0} below-cost RTVs)
+                    </span>
+                  </label>
+                  <span className={`font-semibold ${includeRtvLossInPnl ? '' : 'line-through opacity-40'}`}>
+                    -{formatQar(sum.totalRtvLoss || 0)}
                   </span>
-                  <span className="font-semibold">-{formatQar(sum.totalRtvLoss || 0)}</span>
                 </div>
                 <div
                   className={`flex justify-between py-2.5 px-3 rounded-lg border font-bold text-sm ${
-                    sum.netProfit >= 0
+                    effNetProfit >= 0
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                       : 'bg-rose-50 border-rose-200 text-rose-900'
                   }`}
                 >
                   <span className="font-sans">
-                    Net Operating Profit ({sum.netMargin.toFixed(1)}% Margin)
+                    Net Operating Profit ({effNetMargin.toFixed(1)}% Margin)
                   </span>
-                  <span>{formatQar(sum.netProfit)}</span>
+                  <span>{formatQar(effNetProfit)}</span>
                 </div>
               </div>
             </div>
@@ -711,7 +885,8 @@ export default function ReportsPage() {
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* Tab 3: All Orders Ledger */}
         {activeTab === 'ORDERS' && (
@@ -749,14 +924,46 @@ export default function ReportsPage() {
         {activeTab === 'CHANNELS' && report && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs p-4 space-y-2.5 text-xs">
-              <h3 className="font-bold text-[#0B1220] border-b border-[#E2E8F0] pb-2">
-                Performance by Sales Channel
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
+                <h3 className="font-bold text-[#0B1220]">
+                  Performance by Sales Channel
+                </h3>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleExportChannelTendersPdf}
+                    className="px-2 py-1 rounded border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] text-[10px] font-semibold hover:bg-[#DBEAFE] flex items-center gap-1 cursor-pointer"
+                    title="Export detailed PDF containing only Section 3 (Channels) & Section 4 (Payment Tenders)"
+                  >
+                    <FileText size={11} />
+                    <span>Channels &amp; Tenders PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportEachChannelPdfs}
+                    className="px-2 py-1 rounded bg-[#0B1220] text-white text-[10px] font-semibold hover:bg-[#131C2E] flex items-center gap-1 cursor-pointer"
+                    title="Download one standalone detailed PDF per sales channel"
+                  >
+                    <Download size={11} />
+                    <span>Each Channel PDFs</span>
+                  </button>
+                </div>
+              </div>
               {report.channelBreakdown.map((ch) => (
                 <div key={ch.channel} className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
-                  <div className="flex justify-between font-semibold text-[#0B1220]">
+                  <div className="flex justify-between items-center font-semibold text-[#0B1220]">
                     <span>{ch.channelLabel}</span>
-                    <span className="font-mono">{ch.count} orders</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono">{ch.count} orders</span>
+                      <button
+                        type="button"
+                        onClick={() => handleExportSingleChannelPdf(ch.channel)}
+                        className="px-1.5 py-0.5 rounded border border-[#E2E8F0] bg-white text-[#1D4ED8] text-[10px] font-semibold hover:bg-[#EFF6FF] cursor-pointer"
+                        title={`Download ${ch.channelLabel} only PDF`}
+                      >
+                        PDF
+                      </button>
+                    </div>
                   </div>
                   <div className="flex justify-between font-mono text-[11px]">
                     <span className="text-slate-500">Revenue: {formatQar(ch.total)}</span>
@@ -835,6 +1042,20 @@ export default function ReportsPage() {
           </div>
         )}
       </div>
+
+      {isCustomPdfOpen && (
+        <CustomPdfModal
+          key={`${includeOpexInPnl}-${includeRtvLossInPnl}-${isCustomPdfOpen}`}
+          open={true}
+          onClose={() => setIsCustomPdfOpen(false)}
+          initialOptions={pdfOptions}
+          onGeneratePdf={handleGenerateCustomPdf}
+          onExportCsv={(opts) => {
+            setPdfOptions(opts);
+            handleExportCustomCsv(opts);
+          }}
+        />
+      )}
     </Shell>
   );
 }

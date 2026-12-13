@@ -588,11 +588,18 @@ export async function allocateBackordersForBatchInTx(
 
   await tx.$executeRawUnsafe('SAVEPOINT sp_po_backorder_alloc');
   try {
+    const colRows = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+      `SELECT COUNT(*)::bigint AS cnt FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'OrderItem' AND column_name = 'allocatedQty'`
+    );
+    if (Number(colRows[0]?.cnt ?? 0) === 0) {
+      await tx.$executeRawUnsafe(`ALTER TABLE "OrderItem" ADD COLUMN IF NOT EXISTS "allocatedQty" INTEGER NOT NULL DEFAULT 0`);
+    }
+
     const backorders = await tx.$queryRawUnsafe<
-      { orderId: string; orderNumber: string; itemId: string; qty: number; totalPrice: string }[]
+      { orderId: string; orderNumber: string; itemId: string; qty: number; allocatedQty: number; totalPrice: string }[]
     >(
       `
-      SELECT o."id" AS "orderId", o."orderNumber", oi."id" AS "itemId", oi."quantity" AS "qty", COALESCE(oi."totalPriceQar", 0)::text AS "totalPrice"
+      SELECT o."id" AS "orderId", o."orderNumber", oi."id" AS "itemId", oi."quantity" AS "qty", COALESCE(oi."allocatedQty", 0) AS "allocatedQty", COALESCE(oi."totalPriceQar", 0)::text AS "totalPrice"
       FROM "Order" o
       JOIN "OrderItem" oi ON oi."orderId" = o."id"
       WHERE oi."productId" = $1
@@ -642,25 +649,33 @@ export async function allocateBackordersForBatchInTx(
     let remaining = opts.availableQty;
     for (const bo of backorders) {
       if (remaining <= 0) break;
-      const allocQty = Math.min(Number(bo.qty || 0), remaining);
+      const totalQty = Number(bo.qty || 0);
+      const prevAllocated = Number(bo.allocatedQty || 0);
+      const remainingNeed = Math.max(0, totalQty - prevAllocated);
+      const allocQty = Math.min(remainingNeed, remaining);
       if (allocQty <= 0) continue;
       remaining -= allocQty;
+      const newAllocatedQty = prevAllocated + allocQty;
+      const fullyAllocated = newAllocatedQty >= totalQty;
 
       const itemCost = opts.isFoc ? 0 : opts.unitCostQar;
-      const grossProfit = Number(bo.totalPrice || 0) - itemCost * Number(bo.qty || 0);
+      const grossProfit = Number(bo.totalPrice || 0) - itemCost * totalQty;
 
       await tx.$executeRawUnsafe(
         `
         UPDATE "OrderItem"
         SET "batchId" = $1,
-            "allocatedBatchId" = $1,
-            "isFoc" = $2,
-            "costPriceQar" = CASE WHEN $2 THEN 0.00 WHEN $3 > 0 THEN $3 ELSE "costPriceQar" END,
-            "grossProfitQar" = $4,
-            "isBackorder" = false
-        WHERE "id" = $5
+            "allocatedBatchId" = CASE WHEN $2 THEN $1 ELSE "allocatedBatchId" END,
+            "allocatedQty" = $3,
+            "isFoc" = $4,
+            "costPriceQar" = CASE WHEN $4 THEN 0.00 WHEN $5 > 0 THEN $5 ELSE "costPriceQar" END,
+            "grossProfitQar" = $6,
+            "isBackorder" = CASE WHEN $2 THEN false ELSE true END
+        WHERE "id" = $7
         `,
         opts.batchId,
+        fullyAllocated,
+        newAllocatedQty,
         opts.isFoc,
         itemCost,
         grossProfit,
@@ -679,32 +694,34 @@ export async function allocateBackordersForBatchInTx(
         opts.batchId
       );
 
-      const remRows = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
-        `SELECT COUNT(*)::bigint AS cnt FROM "OrderItem" WHERE "orderId" = $1 AND "isBackorder" = true`,
-        bo.orderId
-      );
-      if (Number(remRows[0]?.cnt ?? 0) === 0) {
-        const allocNote = ` [Stock Fulfilled: ${opts.productTitle} from PO ${opts.poNumber} LOT ${opts.batchNumber} @ ${itemCost.toFixed(2)} QAR]`;
-        await tx.$executeRawUnsafe(
-          `
-          UPDATE "Order"
-          SET "hasInventoryDeficit" = false,
-              "allocatedBatchId" = $1,
-              "unitCostQar" = $2,
-              "orderStatus" = CASE WHEN "orderStatus" IN ('OUT_FOR_DELIVERY', 'SHIPPED', 'DELIVERED', 'COMPLETED') THEN "orderStatus" ELSE 'READY_TO_DISPATCH' END,
-              "notes" = COALESCE("notes", '') || $3,
-              "updatedAt" = now()
-          WHERE "id" = $4
-          `,
-          opts.batchId,
-          itemCost,
-          allocNote,
+      if (fullyAllocated) {
+        const remRows = await tx.$queryRawUnsafe<{ cnt: bigint }[]>(
+          `SELECT COUNT(*)::bigint AS cnt FROM "OrderItem" WHERE "orderId" = $1 AND "isBackorder" = true`,
           bo.orderId
         );
-        await tx.$executeRawUnsafe(
-          `UPDATE "Invoice" SET "hasInventoryDeficit" = false, "updatedAt" = now() WHERE "orderId" = $1`,
-          bo.orderId
-        );
+        if (Number(remRows[0]?.cnt ?? 0) === 0) {
+          const allocNote = ` [Stock Fulfilled: ${opts.productTitle} from PO ${opts.poNumber} LOT ${opts.batchNumber} @ ${itemCost.toFixed(2)} QAR]`;
+          await tx.$executeRawUnsafe(
+            `
+            UPDATE "Order"
+            SET "hasInventoryDeficit" = false,
+                "allocatedBatchId" = $1,
+                "unitCostQar" = $2,
+                "orderStatus" = CASE WHEN "orderStatus" IN ('OUT_FOR_DELIVERY', 'SHIPPED', 'DELIVERED', 'COMPLETED') THEN "orderStatus" ELSE 'READY_TO_DISPATCH' END,
+                "notes" = COALESCE("notes", '') || $3,
+                "updatedAt" = now()
+            WHERE "id" = $4
+            `,
+            opts.batchId,
+            itemCost,
+            allocNote,
+            bo.orderId
+          );
+          await tx.$executeRawUnsafe(
+            `UPDATE "Invoice" SET "hasInventoryDeficit" = false, "updatedAt" = now() WHERE "orderId" = $1`,
+            bo.orderId
+          );
+        }
       }
     }
 

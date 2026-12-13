@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatQatarDateTime } from '@/lib/utils';
 import { writeAuditLog } from '@/lib/server-auth';
+import { extractSplitTenders } from '@/lib/pos-helpers';
 
 type TxClient = Prisma.TransactionClient;
 
@@ -209,21 +210,17 @@ export async function recalculateTreasuryLedgerInTx(
       const mRecv = noteStr.match(/Recv\s+([0-9.]+)\s*QAR/i);
       const recv = mRecv ? Number(mRecv[1]) || tot : tot;
       if (isSplit) {
-        const mCard = payRef.match(/Card\s+([0-9]+(?:\.[0-9]+)?)/i);
-        const sk = mCard ? Number(mCard[1]) || 0 : 0;
+        const t = extractSplitTenders(payRef, tot);
         chan = 'SPLIT';
-        bDelta = sk + recv;
+        bDelta = Math.round((t.card + t.fawran + recv) * 100) / 100;
       } else {
         bDelta = recv;
       }
     } else if (isSplit) {
-      const mCash = payRef.match(/Cash\s+([0-9]+(?:\.[0-9]+)?)/i);
-      const mCard = payRef.match(/Card\s+([0-9]+(?:\.[0-9]+)?)/i);
-      const sc = mCash ? Number(mCash[1]) || 0 : 0;
-      const sk = mCard ? Number(mCard[1]) || 0 : Math.max(0, tot - sc);
+      const t = extractSplitTenders(payRef, tot);
       chan = 'SPLIT';
-      cDelta = isPaid ? sc : 0;
-      bDelta = sk;
+      cDelta = isPaid ? t.cash : 0;
+      bDelta = Math.round((t.card + t.fawran) * 100) / 100;
       if (cDelta + bDelta <= 0) continue;
     } else if (payUp === 'STORE_CREDIT') {
       chan = 'STORE_CREDIT';

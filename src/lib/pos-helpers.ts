@@ -493,7 +493,7 @@ export async function restoreStockInTx(
 
     if (matchRows.length > 0) {
       await tx.$executeRawUnsafe(
-        `UPDATE "ProductBatch" SET "quantity" = "quantity" + $1, "updatedAt" = now() WHERE "id" = $2`,
+        `UPDATE "ProductBatch" SET "quantity" = "quantity" + $1, "status" = 'ACTIVE', "updatedAt" = now() WHERE "id" = $2`,
         opts.quantity,
         matchRows[0].id
       );
